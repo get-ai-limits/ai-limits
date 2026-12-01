@@ -151,6 +151,7 @@ export {
   providerCatalog,
   providerNames,
   providerPlanLabel,
+  providerPoolSpecs,
   providerPresentation,
   shouldDisplayBalance,
   type ProviderBalanceCategory,

@@ -21,7 +21,6 @@ import {
   fallbackPolicy,
   meterPolicy,
   paceStatus,
-  planExhaustion,
   providerAvailability,
   providerKinds,
   providerPresentation,
@@ -72,6 +71,7 @@ import { balanceMetrics, counterMetrics, historyMetrics, quotaMetrics } from "./
 import { instanceLabels } from "./instance-label";
 import { needsSignInSwitch } from "./sign-in-switch";
 import { mergeSubsetOrder, moveInstanceId } from "./arrangement";
+import { overviewModel } from "./model/overview";
 
 export interface ApiKeySubmission {
   providerKind: ApiKeyProviderKind;
@@ -708,6 +708,11 @@ export function Cockpit({
     needsSignInSwitch(instance, state.instances, state.providers)
       ? { ...card, attemptMessage: l10n.t("errors.savedSignInEnded") }
       : card;
+  const overview = overviewModel({
+    instances: connectedInstances,
+    hideExhausted: state.preferences.hideExhausted,
+    now,
+  });
   const overviewProviders = connectedInstances.map((instance) => {
     const card = withSignInSwitch(
       providerView(
@@ -723,28 +728,10 @@ export function Cockpit({
       instance.lastAttempt?.outcome.kind === "failure"
         ? instance.lastAttempt.outcome.category
         : undefined;
-    // A plan whose last refresh failed keeps its card, so its error and any
-    // reconnect or replace-key action stay on the Overview.
-    const exhaustion =
-      state.preferences.hideExhausted &&
-      instance.hidden !== true &&
-      failureCategory === undefined
-        ? planExhaustion(instance.snapshot, now)
-        : undefined;
     return {
       instanceId: instance.id,
       providerKind: instance.providerKind,
       card,
-      hidden: instance.hidden === true,
-      ...(exhaustion?.exhausted
-        ? {
-            exhausted: {
-              ...(exhaustion.reopensAt === undefined
-                ? {}
-                : { reopensLabel: formatReset(exhaustion.reopensAt) }),
-            },
-          }
-        : {}),
       needsSignIn: needsSignInSwitch(instance, state.instances, state.providers),
       needsApiKeyReplacement:
         providerAvailability(state, instance.providerKind).credentialKind === "api-key" &&
@@ -1073,6 +1060,7 @@ export function Cockpit({
       ) : (
         <OverviewView
           providers={overviewProviders}
+          model={overview}
           providerOperations={providerOperations}
           addProviderButtonRef={addProviderButton}
           onAddProvider={() =>
