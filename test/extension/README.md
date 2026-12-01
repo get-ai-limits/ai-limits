@@ -30,7 +30,8 @@ harness clicks Allow. On macOS that click needs assistive access for the
 process that runs the suite. On Linux the dialog ignores a click until a
 window manager is running. The harness starts Openbox, screenshots the
 browser window, and clicks only when OCR reads the Allow label beside
-Deny on the permission dialog that names cursor.com. Anything else is
+Deny on the permission dialog that names the host the scenario is
+granting, `cursor.com` or `chatgpt.com`. A dialog for any other host is
 left unclicked.
 That needs `xvfb`, `xauth`, `xdotool`, `openbox`, `imagemagick`, and
 `tesseract` (`tesseract-ocr`). A machine without a display runs
