@@ -618,8 +618,13 @@ export function Cockpit({
   const restoreFocusTarget = useRef<string | null>(null);
 
   useEffect(() => {
-    document.documentElement.scrollTop = 0;
-    document.body.scrollTop = 0;
+    // A provider page opened at an account or at Manage scrolls that target
+    // during layout. Leave that scroll position in place. Every other screen
+    // still opens at the top.
+    if (!(view.name === "provider" && view.deepLink)) {
+      document.documentElement.scrollTop = 0;
+      document.body.scrollTop = 0;
+    }
 
     const focusKey = restoreFocusTarget.current;
     if (focusKey) {

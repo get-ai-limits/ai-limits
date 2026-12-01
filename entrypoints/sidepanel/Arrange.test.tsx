@@ -7,6 +7,8 @@ import type {
   ProviderInstanceView,
 } from "../../domain/public-protocol";
 import { createEmptyFixtureState } from "../../providers/fixtures";
+import { l10n } from "../../i18n/index";
+import { installI18nLocale } from "../../test/i18n-harness";
 import { withInstanceHidden, withInstanceOrder } from "./arrangement";
 import { Cockpit } from "./Cockpit";
 
@@ -103,6 +105,11 @@ describe("provider arrangement", () => {
     expect(
       screen.getByRole("heading", { name: "Every provider is hidden" }),
     ).toBeVisible();
+    expect(
+      screen.getByText(
+        "They keep refreshing. Show them in Arrange or Manage.",
+      ),
+    ).toBeVisible();
     expect(screen.queryByText("2 hidden")).toBeNull();
 
     fireEvent.click(screen.getByRole("button", { name: "Show all" }));
@@ -110,6 +117,22 @@ describe("provider arrangement", () => {
       ["chatgpt:default", false],
       ["claude:default", false],
     ]);
+  });
+
+  it("names Arrange and Manage, not Settings, in both locales", () => {
+    expect(l10n.t("overview.allHiddenCopy")).toBe(
+      "They keep refreshing. Show them in Arrange or Manage.",
+    );
+    expect(l10n.t("overview.allHiddenCopy")).not.toMatch(/Settings/);
+    installI18nLocale("zh_CN");
+    try {
+      expect(l10n.t("overview.allHiddenCopy")).toBe(
+        "它们会继续刷新。可在排列或管理中重新显示。",
+      );
+      expect(l10n.t("overview.allHiddenCopy")).not.toMatch(/设置/);
+    } finally {
+      installI18nLocale("en");
+    }
   });
 
   it("dims a used-up plan in place and replaces its bar with when it resets", () => {

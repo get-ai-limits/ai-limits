@@ -1,4 +1,4 @@
-import React, { useEffect, useRef } from "react";
+import React, { useLayoutEffect, useRef } from "react";
 
 import { l10n } from "../../../i18n/index";
 import {
@@ -367,9 +367,11 @@ export function ProviderDetailView({
       : providerName;
   const pageRef = useRef<HTMLElement>(null);
 
-  // A deep link opens the page at one account or at Manage. The target can
-  // be gone: a dropped or disconnected account falls back to the page top.
-  useEffect(() => {
+  // A deep link opens the page at one account or at Manage during layout,
+  // before the cockpit's screen effect. That effect leaves this position in
+  // place. The target can be gone: a dropped or disconnected account falls
+  // back to the page top.
+  useLayoutEffect(() => {
     const page = pageRef.current;
     if (!page) return;
     const targetId =
