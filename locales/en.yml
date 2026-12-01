@@ -120,27 +120,27 @@ connections:
 addAccount:
   title: "Add another {provider} account"
   back: Back
-  step1Title: Allow AI Limits to save sign-ins
-  step1Copy: "Your browser will ask to let AI Limits use {provider} cookies. AI Limits saves each {provider} account's sign-in cookies (its HttpOnly cookies, except bot protection) on this device, sends them only to {provider}, and deletes them when you disconnect that account."
-  start: Allow and continue
+  step1Title: Allow, first time only
+  step1Copy: "Let AI Limits save each {provider} sign-in on this device."
+  start: Allow
   starting: Saving your current sign-in…
-  declined: "Nothing changed. Adding an account needs this permission."
-  step2Title: "Save your current account and sign this browser out"
-  step2Copy: "Saves this account, then signs this browser out of {provider}."
-  step2Done: "Saved. This browser is signed out of {provider}."
-  notSaved: "Couldn't save the current {provider} sign-in, so nothing changed. Try again, or sign in to {provider} again first."
-  step3Title: "Sign in to the other account"
-  step3Copy: "Sign in with the new account in the {provider} tab. With Continue with Google, pick that account's Google account. This moves on by itself."
-  step3Waiting: Waiting for you to sign in…
-  tabFailed: "The sign-in page didn't open. Open it here."
+  declined: "Nothing changed. This needs the permission."
+  step2Title: "Sign in to the other {provider} account"
+  step2Copy: "Your current account is saved. Sign in with the new one."
+  savedLine: "Saved {label}."
+  notSaved: "Couldn't save the current {provider} sign-in."
+  step2Waiting: Waiting for you to sign in…
+  tabFailed: "The sign-in page didn't open."
   openSignIn: "Open {provider} sign-in"
-  sameAccount: "You already added that account. Sign in with a different {provider} account; with Google, choose Use another account."
-  stillSignedIn: "A {provider} tab is still signed in to the saved account. Reload that tab, then try again. Don't use Log out there."
+  sameAccount: "You already added that {provider} account."
+  stillSignedIn: "A {provider} tab is still signed in."
   noLogout: "Don't use Log out on {provider}: it ends your other account's saved sign-in too."
-  step4Title: Done
-  step4Copy: Every account now refreshes on its own.
-  added: "Added {label}."
-  finish: Back to overview
+  step3Title: Name the new account
+  step3Copy: Every saved account is listed.
+  savedMark: Saved
+  nameLabel: Name
+  nameFailed: "Couldn't save that name. Try again."
+  finish: Done
   tryAgain: Try again
   cancel: Cancel
   failed: "Something went wrong. Nothing changed; try again."

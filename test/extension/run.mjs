@@ -4,10 +4,11 @@
  *
  * Run: pnpm test:extension [--only <scenario>]
  *
- *   --only <scenario>  first-connect, add-account, replay, log-out, or
- *                      still-signed-in. The first four are one story; an
- *                      earlier one runs the story up to that point.
- *                      still-signed-in runs on its own.
+ *   --only <scenario>  first-connect, add-account, replay, log-out,
+ *                      still-signed-in, or add-account-guide. The first four
+ *                      are one story; an earlier one runs the story up to
+ *                      that point. still-signed-in and add-account-guide run
+ *                      on their own.
  *
  * Chromium comes from playwright-core (`pnpm exec playwright-core install
  * chromium`) or AI_LIMITS_CHROME_PATH (Chrome for Testing; branded Chrome
@@ -37,10 +38,16 @@ const require = createRequire(import.meta.url);
 const { chromium } = require("playwright-core");
 
 const STORY = ["first-connect", "add-account", "replay", "log-out"];
-const SCENARIOS = [...STORY, "still-signed-in"];
+const SCENARIOS = [...STORY, "still-signed-in", "add-account-guide"];
 const CURSOR_ORIGINS = ["https://cursor.com/*"];
+const CHATGPT_ORIGINS = ["https://chatgpt.com/*"];
 const CONNECT_PERMISSIONS = { origins: CURSOR_ORIGINS, permissions: ["scripting"] };
 const ADD_ACCOUNT_PERMISSIONS = { origins: CURSOR_ORIGINS, permissions: ["cookies", "scripting"] };
+const CHATGPT_CONNECT_PERMISSIONS = { origins: CHATGPT_ORIGINS, permissions: ["scripting"] };
+const CHATGPT_ADD_ACCOUNT_PERMISSIONS = {
+  origins: CHATGPT_ORIGINS,
+  permissions: ["cookies", "scripting"],
+};
 
 function parseArgs(argv) {
   let only;
@@ -725,12 +732,12 @@ async function runStory(context, panel, errors, standIn, through) {
     await panel.getByRole("button", { name: "Add another Cursor account" }).click();
     await clickAndAllow(
       context,
-      panel.getByRole("button", { name: "Allow and continue" }),
+      panel.getByRole("button", { name: "Allow", exact: true }),
       ADD_ACCOUNT_PERMISSIONS,
     );
     const signInPage = await waitForSitePage(context, "https://cursor.com/api/auth/login");
     await signInPage.getByRole("button", { name: "Sign in" }).click();
-    await panel.getByRole("button", { name: "Back to overview" }).waitFor({ timeout: 45_000 });
+    await panel.getByRole("button", { name: "Done", exact: true }).waitFor({ timeout: 45_000 });
     assertSavedExcludesBotCookies(await savedCookieNames(context));
     const live = await liveCursor(context);
     if (!live.names.includes("__cf_bm")) throw new Error("bot-protection cookie was removed from the browser");
@@ -738,7 +745,7 @@ async function runStory(context, panel, errors, standIn, through) {
     if (liveAccount?.accountId !== "synthetic-cursor-2") {
       throw new Error(`browser is signed in as ${liveAccount?.accountId ?? "nobody"} after adding an account`);
     }
-    await panel.getByRole("button", { name: "Back to overview" }).click();
+    await panel.getByRole("button", { name: "Done", exact: true }).click();
     await panel.getByText("Business", { exact: true }).first().waitFor({ timeout: 20_000 });
     await panel.getByText("Pro", { exact: true }).first().waitFor({ timeout: 10_000 });
   });
@@ -874,10 +881,10 @@ async function runStillSignedIn(extensionDir, port, standIn) {
     await panel.getByRole("button", { name: "Add another Cursor account" }).click();
     await clickAndAllow(
       launched.context,
-      panel.getByRole("button", { name: "Allow and continue" }),
+      panel.getByRole("button", { name: "Allow", exact: true }),
       ADD_ACCOUNT_PERMISSIONS,
     );
-    await waitForText(panel, "still signed in");
+    await waitForText(panel, "still signed in.");
     assertSavedExcludesBotCookies(await savedCookieNames(launched.context));
     const live = await liveCursor(launched.context);
     if (live.token) throw new Error("the auth cookie was still in the browser");
@@ -889,6 +896,106 @@ async function runStillSignedIn(extensionDir, port, standIn) {
     await launched.context.close().catch(() => undefined);
     fs.rmSync(launched.userDataDir, { recursive: true, force: true });
   }
+}
+
+async function signInAt(context, url) {
+  const page = await context.newPage();
+  page.setDefaultTimeout(20_000);
+  await page.goto(url, { waitUntil: "domcontentloaded" });
+  await page.getByRole("button", { name: "Sign in" }).click();
+  await page.getByRole("button", { name: "Log out" }).waitFor({ timeout: 15_000 });
+  return page;
+}
+
+/**
+ * Drives the three-step Add account guide for one provider: connect the first
+ * account, then Allow, sign in, and Done. Done lists every saved account and
+ * prefills the new account's name with its plan.
+ */
+async function driveAddAccountGuide(extensionDir, port, provider) {
+  const launched = await launchExtension(extensionDir, port);
+  try {
+    const { panel, errors } = await openPanel(launched.context, extensionDir);
+    await signInAt(launched.context, provider.signInUrl);
+    await closeSiteTabs(launched.context);
+    await panel.bringToFront();
+    await panel.getByRole("button", { name: provider.connect }).waitFor({ timeout: 20_000 });
+    await clickAndAllow(launched.context, panel.getByRole("button", { name: provider.connect }), provider.connectPermissions);
+    await panel.getByText(provider.firstUsage, { exact: true }).first().waitFor({ timeout: 45_000 });
+    await closeSiteTabs(launched.context);
+    await panel.bringToFront();
+    await panel.getByRole("button", { name: "Add provider" }).click();
+    await panel.getByRole("button", { name: provider.addAnother }).click();
+    const steps = panel.locator(".add-account-guide .api-key-guide__steps > li");
+    if ((await steps.count()) !== 3) throw new Error(`${provider.name} guide is not three steps`);
+    await clickAndAllow(
+      launched.context,
+      panel.getByRole("button", { name: "Allow", exact: true }),
+      provider.addPermissions,
+    );
+    await waitForText(panel, "Saved");
+    const signInPage = await waitForSitePage(launched.context, provider.signInUrl);
+    await signInPage.getByRole("button", { name: "Sign in" }).click();
+    const name = panel.getByRole("textbox", { name: "Name" });
+    await name.waitFor({ timeout: 45_000 });
+    if ((await name.inputValue()) !== provider.secondPlan) {
+      throw new Error(
+        `${provider.name} name was not prefilled with ${provider.secondPlan} (${await name.inputValue()})`,
+      );
+    }
+    const listed = await panel.locator(".add-account-guide__accounts li").allTextContents();
+    if (listed.length !== 2 || !listed.every((line) => line.includes("Saved"))) {
+      throw new Error(`${provider.name} Done did not list both saved accounts (${listed.join(" | ")})`);
+    }
+    await name.fill(`${provider.name} two`);
+    await panel.getByRole("button", { name: "Done", exact: true }).click();
+    await panel.getByText(`${provider.name} two`, { exact: false }).first().waitFor({ timeout: 20_000 });
+    await panel.getByText(provider.firstUsage, { exact: true }).first().waitFor({ timeout: 20_000 });
+    if (errors.length > 0) throw new Error(`side panel error: ${errors[0]}`);
+    return { name: `add-account-guide:${provider.name}`, pass: true };
+  } finally {
+    await launched.context.close().catch(() => undefined);
+    fs.rmSync(launched.userDataDir, { recursive: true, force: true });
+  }
+}
+
+const GUIDE_PROVIDERS = [
+  {
+    name: "Cursor",
+    signInUrl: "https://cursor.com/api/auth/login",
+    connect: "Connect Cursor",
+    addAnother: "Add another Cursor account",
+    firstUsage: "25% used",
+    secondPlan: "Business",
+    connectPermissions: CONNECT_PERMISSIONS,
+    addPermissions: ADD_ACCOUNT_PERMISSIONS,
+  },
+  {
+    name: "ChatGPT",
+    signInUrl: "https://chatgpt.com/auth/login",
+    connect: "Connect ChatGPT",
+    addAnother: "Add another ChatGPT account",
+    firstUsage: "20% used",
+    secondPlan: "team",
+    connectPermissions: CHATGPT_CONNECT_PERMISSIONS,
+    addPermissions: CHATGPT_ADD_ACCOUNT_PERMISSIONS,
+  },
+];
+
+async function runAddAccountGuide(extensionDir, port) {
+  const results = [];
+  for (const provider of GUIDE_PROVIDERS) {
+    try {
+      results.push(await driveAddAccountGuide(extensionDir, port, provider));
+      console.log(`✓ add-account-guide ${provider.name}`);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      results.push({ name: `add-account-guide:${provider.name}`, pass: false, message });
+      console.log(`✗ add-account-guide ${provider.name}`);
+      console.log(`    ${message.split("\n").join("\n    ")}`);
+    }
+  }
+  return results;
 }
 
 async function proveRefuse(extensionDir, standIn) {
@@ -943,7 +1050,7 @@ async function main() {
       await proveRefuse(extensionDir, standIn);
       return;
     }
-    const through = !options.only || options.only === "still-signed-in"
+    const through = !options.only || options.only === "still-signed-in" || options.only === "add-account-guide"
       ? (options.only ? undefined : "log-out")
       : options.only;
     if (through) {
@@ -956,6 +1063,9 @@ async function main() {
         await launched.context.close().catch(() => undefined);
         fs.rmSync(launched.userDataDir, { recursive: true, force: true });
       }
+    }
+    if (!options.only || options.only === "add-account-guide") {
+      results.push(...await runAddAccountGuide(extensionDir, standIn.port));
     }
     if (!options.only || options.only === "still-signed-in") {
       try {

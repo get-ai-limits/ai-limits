@@ -5,7 +5,7 @@ Tier 1. Tiers 2 and 3 are out of scope here.
 
 | Tier | What it drives | Where it runs |
 | --- | --- | --- |
-| 1 | The built extension against the Cursor stand-in: background worker, declarativeNetRequest rules, the `cookies` API, and the permission prompt. The ChatGPT stand-in is self-checked and is not driven by a scenario. | This suite, `pnpm test:extension`. CI runs it next to the real-browser suite. |
+| 1 | The built extension against the Cursor stand-in: background worker, declarativeNetRequest rules, the `cookies` API, and the permission prompt. The add-account-guide scenario also drives the ChatGPT stand-in. | This suite, `pnpm test:extension`. CI runs it next to the real-browser suite. |
 | 2 | A live browser profile signed in to the real sites. | Not this suite. It needs a person and a real account. |
 | 3 | Cloud computers. | A separate research task, not this suite. |
 
@@ -44,9 +44,10 @@ pnpm test:extension --only first-connect
 pnpm test:extension --only still-signed-in
 ```
 
-`--only` takes `first-connect`, `add-account`, `replay`, `log-out`, or
-`still-signed-in`. The first four are one story, so naming one of them runs
-from the start through that scenario. `still-signed-in` runs on its own.
+`--only` takes `first-connect`, `add-account`, `replay`, `log-out`,
+`still-signed-in`, or `add-account-guide`. The first four are one story, so
+naming one of them runs from the start through that scenario.
+`still-signed-in` and `add-account-guide` run on their own.
 
 A failing scenario writes `artifacts/extension/<scenario>.png`.
 
@@ -70,14 +71,19 @@ A failing scenario writes `artifacts/extension/<scenario>.png`.
 5. **still-signed-in.** An open cursor.com tab is still signed in after the
    auth cookie is removed. Add account says so instead of waiting for a new
    sign-in.
+6. **add-account-guide.** A fresh profile for Cursor, then one for ChatGPT.
+   Each connects the first account, then walks the three visible steps:
+   Allow, sign in to the other account (the saved account shows as a done
+   line), and Done. Done lists both saved accounts and prefills the new
+   account's name with its plan. The name is saved and shows on Overview.
 
 The stand-ins are a real HTTPS server. Usage endpoints reject a website
 Origin other than the site itself or the extension. A cursor usage read
 with no Origin is accepted for the live browser jar, which includes the
 page cookie, and for the saved-session header, which is the auth cookie
 plus the bot cookie. The saved cookie on its own is rejected. The
-scenarios drive cursor.com. The chatgpt.com stand-in is checked at
-startup and is not driven by a scenario. Nothing here contacts the real
+scenarios drive cursor.com. `add-account-guide` also drives the
+chatgpt.com stand-in through the Add account guide. Nothing here contacts the real
 sites or uses a real cookie.
 
 ## Layout

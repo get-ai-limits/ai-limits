@@ -39,6 +39,14 @@ Disconnecting deletes that connection's saved credentials, configuration, usage,
 
 A browser holds one sign-in per site, so AI Limits keeps one for each Cursor or ChatGPT account. The browser asks for permission to use that service's cookies only when you add a second account, not for the first. Once that permission is granted, AI Limits saves each account's sign-in cookies (its HttpOnly cookies, except bot protection) on this device when the account is added or first read, including when it is the only connection. Without the permission, no sign-in is saved. A saved copy stays when you drop back to one account. It is sent only to that service and deleted when you disconnect that card. Don't use Log out on the service's site: it would end the saved sign-in too.
 
+When adding an account stops:
+
+- Permission declined: nothing changed. Allow the permission and try again.
+- Current sign-in not saved: nothing changed. Try again, or sign in to the service again first.
+- Sign-in page did not open: use Open sign-in in the guide.
+- Same account: sign in with a different account. With Google, choose Use another account.
+- A tab is still signed in: reload that tab, then try again. Don't use Log out there.
+
 ## Services
 
 ### ChatGPT
