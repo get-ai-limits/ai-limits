@@ -60,6 +60,37 @@ function originAllowed(origin, siteOrigin) {
   return origin.startsWith("chrome-extension://");
 }
 
+function cookieFlags(header) {
+  const present = (name) =>
+    (header ?? "").split(";").some((part) => part.trimStart().startsWith(`${name}=`));
+  return {
+    authCookie: present("WorkosCursorSessionToken") || present("__Secure-next-auth.session-token"),
+    pageCookie: present("cursor_page"),
+    botCookie: present("__cf_bm"),
+  };
+}
+
+function originClass(origin) {
+  if (!origin) return "none";
+  if (origin.startsWith("chrome-extension://")) return "extension";
+  if (origin === "https://cursor.com") return "cursor";
+  if (origin === "https://chatgpt.com") return "chatgpt";
+  return "other";
+}
+
+/** Failure output. Fixed fields only, so a cookie value cannot be printed. */
+export function publicRequestLog(entries) {
+  return entries.map((entry) => ({
+    method: entry.method,
+    path: entry.path,
+    status: entry.status,
+    origin: originClass(entry.origin),
+    authCookie: Boolean(entry.authCookie),
+    pageCookie: Boolean(entry.pageCookie),
+    botCookie: Boolean(entry.botCookie),
+  }));
+}
+
 function isSameOriginPage(req, siteOrigin) {
   const origin = req.headers.origin;
   const site = req.headers["sec-fetch-site"];
@@ -360,6 +391,15 @@ export async function startStandIn() {
       if (rejectOrigin(req, res, CURSOR_ORIGIN)) {
         return { accountId: null, status: 403, cookieNames: Object.keys(readCookies(req.headers.cookie)) };
       }
+      // A service-worker read has no Origin. The live browser jar includes the
+      // page cookie. The saved-session rule replaces the jar with the auth
+      // cookie plus the bot cookie. An auth cookie alone is not that request.
+      const usageOrigin = typeof req.headers.origin === "string" ? req.headers.origin : "";
+      const usageCookies = cookieFlags(typeof req.headers.cookie === "string" ? req.headers.cookie : "");
+      if (!usageOrigin && !usageCookies.pageCookie && !(usageCookies.authCookie && usageCookies.botCookie)) {
+        finish(res, 403, { error: "invalid_origin" }, { origin: usageOrigin });
+        return { accountId: null, status: 403, cookieNames: [] };
+      }
       const { cookies, session } = cursorAuthAccount(req);
       if (!session) {
         finish(res, 401, { error: "signed_out" }, { origin });
@@ -500,7 +540,7 @@ export async function startStandIn() {
       path: url.pathname,
       origin: typeof req.headers.origin === "string" ? req.headers.origin : "",
       secFetchSite: req.headers["sec-fetch-site"] ?? "",
-      cookieNames: result?.cookieNames ?? [],
+      ...cookieFlags(typeof req.headers.cookie === "string" ? req.headers.cookie : ""),
       accountId: result?.accountId ?? null,
       status: result?.status ?? res.statusCode,
     });
