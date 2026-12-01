@@ -23,6 +23,7 @@ import {
   normalizeLoginEmail,
   providerKeepsLoginEmail,
 } from "../domain/login-email";
+import { pruneSavedSignInEnds } from "../domain/saved-sign-in-ends";
 import { isProviderKind, type ProviderKind } from "../providers/catalog";
 import { providerRegistry } from "../providers/registry";
 
@@ -599,6 +600,12 @@ function normalizeInstance(
   const loginEmail = providerKeepsLoginEmail(value.providerKind)
     ? normalizeLoginEmail(value.loginEmail)
     : undefined;
+  const savedSignInEnds = providerRegistry[value.providerKind].savedSession
+    ? pruneSavedSignInEnds(
+        Array.isArray(value.savedSignInEnds) ? value.savedSignInEnds : undefined,
+        now,
+      )
+    : undefined;
   return {
     id: value.id,
     providerKind: value.providerKind,
@@ -619,6 +626,7 @@ function normalizeInstance(
     (value.readSource === "browser" || value.readSource === "saved")
       ? { readSource: value.readSource }
       : {}),
+    ...(savedSignInEnds === undefined ? {} : { savedSignInEnds }),
     ...(lastAttempt === undefined ? {} : { lastAttempt }),
   };
 }

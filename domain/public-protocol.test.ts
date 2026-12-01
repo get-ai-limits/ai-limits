@@ -187,6 +187,15 @@ describe("public side-panel protocol", () => {
     expect(() =>
       parseAppViewState(instance({ savedSignIn: false })),
     ).toThrow("Missing application state");
+    expect(
+      parseAppViewState(instance({ savedSignInEnds: 3 })).instances[0],
+    ).toMatchObject({ savedSignInEnds: 3 });
+    expect(() =>
+      parseAppViewState(instance({ savedSignInEnds: 0 })),
+    ).toThrow("Missing application state");
+    expect(() =>
+      parseAppViewState(instance({ savedSignInEnds: [1_700_000_000_000] })),
+    ).toThrow("Missing application state");
     expect(() =>
       parseAppViewState(instance({ cookie: "synthetic-session-cookie" })),
     ).toThrow("Missing application state");

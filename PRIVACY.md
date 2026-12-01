@@ -441,7 +441,11 @@ contains display, language, and automatic-refresh preferences, per-instance nons
 configuration such as a normalized configurable-provider base URL and label, provider
 order and Overview visibility, provider permission state, the normalized usage fields listed above, History,
 sanitized refresh-attempt metadata, and, for a ChatGPT or Cursor connection, the
-login email on that account record alone. The email is not copied into History,
+login email on that account record alone, plus a local count of how many times
+that account's saved sign-in ended in the last 30 days. The count is timestamps
+on the account record, pruned to that window, and cleared when the account is
+disconnected or all local data is deleted. It is shown only in that account's
+Manage section and is never sent, synced, or logged. The email is not copied into History,
 the snapshot, refresh-attempt metadata, logs, or the event log. It does not contain provider cookies,
 browser-session credentials, or API keys. Saved Cursor or ChatGPT sign-ins,
 kept once the `cookies` permission is granted, are in their own record, as

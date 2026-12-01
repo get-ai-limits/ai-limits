@@ -2499,6 +2499,14 @@ section[aria-labelledby="overview-title"] .provider-list {
   font-weight: 650;
 }
 
+.provider-manage__ended {
+  margin: 0;
+  max-width: 36ch;
+  color: var(--text-muted);
+  font-size: 10px;
+  line-height: 1.4;
+}
+
 .provider-manage__add {
   justify-self: start;
 }

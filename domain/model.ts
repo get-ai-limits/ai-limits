@@ -46,6 +46,13 @@ export interface ProviderInstanceRecord {
    * the account is disconnected and when all local data is deleted.
    */
   loginEmail?: string;
+  /**
+   * Times a saved sign-in ended in the last 30 days: a refresh finished
+   * `signed_out` or `other_account` and no working copy remained. Timestamps
+   * only. Pruned on write and on read. Cleared when the account is
+   * disconnected and when all local data is deleted. Never sent anywhere.
+   */
+  savedSignInEnds?: number[];
 }
 
 export interface InstanceAppState {

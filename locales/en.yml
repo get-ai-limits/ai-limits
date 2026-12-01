@@ -200,6 +200,13 @@ providerDetail:
   signInAgainNamed: "Sign in to {label} again"
   signInAgainReplaced: The browser is signed in to a different account.
   signInAgainEnded: The saved sign-in ended.
+  savedSignInEndedCount:
+    zero: "Saved sign-in ended {count} times in 30 days"
+    one: "Saved sign-in ended {count} time in 30 days"
+    two: "Saved sign-in ended {count} times in 30 days"
+    few: "Saved sign-in ended {count} times in 30 days"
+    many: "Saved sign-in ended {count} times in 30 days"
+    other: "Saved sign-in ended {count} times in 30 days"
   disconnectNamed: "Disconnect {label}"
   disconnectConfirmGroup: Confirm disconnect
   disconnectConfirmWarning: "Deletes this connection's saved credentials, settings, usage and history. This can't be undone."

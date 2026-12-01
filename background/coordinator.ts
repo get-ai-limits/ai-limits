@@ -14,6 +14,7 @@ import {
   type ProviderRefreshOutcome,
   type RefreshTrigger,
 } from "../domain/model";
+import { nextSavedSignInEnds } from "../domain/saved-sign-in-ends";
 import { normalizeUsageSnapshot } from "../storage/state-codec";
 import type {
   CollectionResult,
@@ -194,6 +195,7 @@ function applyGatedOutcome(
   startedAt: number,
   finishedAt: number,
   loginEmail?: string,
+  savedCopyRemains = true,
 ): { instance: ProviderInstanceRecord; outcome: ProviderRefreshOutcome } {
   const gated = gateAccountOutcome(instance, outcome, siblings);
   const { accountKey: _previous, ...applied } = applyOutcome(
@@ -203,6 +205,7 @@ function applyGatedOutcome(
     startedAt,
     finishedAt,
     gated.outcome.kind === "success" ? loginEmail : undefined,
+    savedCopyRemains,
   );
   return {
     instance:
@@ -220,9 +223,17 @@ function applyOutcome(
   startedAt: number,
   finishedAt: number,
   loginEmail?: string,
+  /** False when this refresh leaves no usable saved copy. */
+  savedCopyRemains = true,
 ): ProviderInstanceRecord {
   const lastAttempt = attemptFor(trigger, startedAt, finishedAt, outcome);
   if (!lastAttempt) return instance;
+  const savedSignInEnds = nextSavedSignInEnds(
+    instance,
+    outcome,
+    finishedAt,
+    savedCopyRemains,
+  );
   const keptEmail =
     outcome.kind === "success" && providerKeepsLoginEmail(instance.providerKind)
       ? normalizeLoginEmail(loginEmail)
@@ -242,6 +253,9 @@ function applyOutcome(
           ...(keptEmail === undefined ? {} : { loginEmail: keptEmail }),
         }
       : {}),
+    ...(savedSignInEnds === undefined
+      ? { savedSignInEnds: undefined }
+      : { savedSignInEnds }),
     lastAttempt,
   };
 }
@@ -254,6 +268,12 @@ export interface CollectedProviderOutcome {
    * it never becomes refresh metadata.
    */
   loginEmail?: string;
+  /**
+   * Whether a usable saved copy is still on this device after the read.
+   * Absent when the collector did not say, which counts as a copy remaining
+   * so a failure never invents an end.
+   */
+  savedCopyRemains?: boolean;
 }
 
 export async function collectProviderOutcome(
@@ -281,6 +301,13 @@ export async function collectProviderOutcome(
     ),
     finishedAt,
     ...(loginEmail === undefined ? {} : { loginEmail }),
+    // Only an explicit false means the copy is gone. Anything else, including
+    // a collector that does not keep copies, leaves the counter alone.
+    ...(!result.ok &&
+    "health" in result &&
+    result.savedCopyRemains === false
+      ? { savedCopyRemains: false }
+      : {}),
   };
 }
 
@@ -292,6 +319,7 @@ export async function commitProviderOutcome(
   finishedAt: number,
   shouldCommit: () => boolean,
   loginEmail?: string,
+  savedCopyRemains = true,
 ): Promise<ProviderRefreshOutcome> {
   if (!shouldCommit()) return { kind: "skipped", reason: "superseded" };
   let committedOutcome = outcome;
@@ -305,6 +333,7 @@ export async function commitProviderOutcome(
       startedAt,
       finishedAt,
       loginEmail,
+      savedCopyRemains,
     );
     committedOutcome = applied.outcome;
     return applied.instance;
@@ -339,6 +368,7 @@ export async function refreshProviderInstance(
     collected.finishedAt,
     shouldCommit,
     collected.loginEmail,
+    collected.savedCopyRemains,
   );
 }
 

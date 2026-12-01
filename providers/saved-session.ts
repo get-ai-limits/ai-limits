@@ -431,10 +431,15 @@ export async function collectWithSavedSession({
         );
         // A signed-out answer is kept, not deleted: it may be a brief or
         // replay-specific failure, and the browser is no longer signed in to
-        // this account to recover it. Disconnect or expiry removes it.
+        // this account to recover it. Disconnect or expiry removes it. The
+        // copy is still here, so this is not a saved sign-in ending.
         return result.ok ? { ...result, readSource: "saved" } : result;
       }
     }
+    // No usable copy remains: it was missing, or its session cookie had
+    // expired and was just removed. A live read that still fails has nothing
+    // left to fall back on.
+    const copyWasRemoved = instance.accountKey !== undefined && !savedSession;
     const result = await live();
     // An existing saved copy is kept fresh here. A first copy is saved by
     // saveLiveSession once the cookies permission is granted, including
@@ -447,7 +452,8 @@ export async function collectWithSavedSession({
     ) {
       await refreshSavedCopy(spec, instance, services, environment);
     }
-    return result.ok ? { ...result, readSource: "browser" } : result;
+    if (result.ok) return { ...result, readSource: "browser" };
+    return copyWasRemoved ? { ...result, savedCopyRemains: false } : result;
   });
 }
 

@@ -199,6 +199,11 @@ export interface ProviderInstanceView {
   /** A saved sign-in copy exists for this connection. Absent otherwise. */
   savedSignIn?: true;
   /**
+   * How many times this account's saved sign-in ended in the last 30 days.
+   * A count only. Present when it is at least one.
+   */
+  savedSignInEnds?: number;
+  /**
    * Login email kept as the default account name. Display text only.
    * Present for ChatGPT and Cursor when a sign-in response included one.
    */
@@ -947,7 +952,7 @@ function parseProviderInstanceView(value: unknown): ProviderInstanceView {
     !hasExactKeys(
       value,
       ["id", "providerKind", "access", "createdAt", "history"],
-      ["userLabel", "hidden", "pinned", "readSource", "savedSignIn", "loginEmail", "baseUrl", "origin", "snapshot", "lastAttempt"],
+      ["userLabel", "hidden", "pinned", "readSource", "savedSignIn", "savedSignInEnds", "loginEmail", "baseUrl", "origin", "snapshot", "lastAttempt"],
     ) ||
     !isProviderInstanceId(value.id) ||
     !isProviderKind(value.providerKind) ||
@@ -963,6 +968,10 @@ function parseProviderInstanceView(value: unknown): ProviderInstanceView {
       value.readSource !== "browser" &&
       value.readSource !== "saved") ||
     (Object.hasOwn(value, "savedSignIn") && value.savedSignIn !== true) ||
+    (Object.hasOwn(value, "savedSignInEnds") &&
+      (!Number.isSafeInteger(value.savedSignInEnds) ||
+        (value.savedSignInEnds as number) < 1 ||
+        (value.savedSignInEnds as number) > 512)) ||
     (Object.hasOwn(value, "loginEmail") &&
       normalizeLoginEmail(value.loginEmail) !== value.loginEmail) ||
     (Object.hasOwn(value, "baseUrl") && !isSafePublicBaseUrl(value.baseUrl)) ||
@@ -984,6 +993,9 @@ function parseProviderInstanceView(value: unknown): ProviderInstanceView {
       ? { readSource: value.readSource }
       : {}),
     ...(value.savedSignIn === true ? { savedSignIn: true as const } : {}),
+    ...(typeof value.savedSignInEnds === "number"
+      ? { savedSignInEnds: value.savedSignInEnds }
+      : {}),
     ...(value.loginEmail === undefined
       ? {}
       : { loginEmail: value.loginEmail as string }),

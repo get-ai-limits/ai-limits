@@ -949,6 +949,9 @@ export function Cockpit({
               ...(instance.userLabel ? { userLabel: instance.userLabel } : {}),
               hidden: instance.hidden === true,
               replaceKey: availability.credentialKind === "api-key",
+              ...(instance.savedSignInEnds
+                ? { savedSignInEnds: instance.savedSignInEnds }
+                : {}),
               reconnect,
               ...(reconnect
                 ? {

@@ -329,6 +329,7 @@ export const usageRepository = {
               snapshot: _snapshot,
               lastAttempt: _lastAttempt,
               loginEmail: _loginEmail,
+              savedSignInEnds: _savedSignInEnds,
               ...connection
             } = instance;
             return { ...connection, history: [] };
