@@ -1,0 +1,766 @@
+/**
+ * Tier 1 extension suite. Builds the extension, loads it in Chromium, and
+ * drives the side panel against the local HTTPS stand-ins.
+ *
+ * Run: pnpm test:extension [--only <scenario>]
+ *
+ *   --only <scenario>  first-connect, add-account, replay, log-out, or
+ *                      still-signed-in. The first four are one story; an
+ *                      earlier one runs the story up to that point.
+ *                      still-signed-in runs on its own.
+ *
+ * Chromium comes from playwright-core (`pnpm exec playwright-core install
+ * chromium`) or AI_LIMITS_CHROME_PATH (Chrome for Testing; branded Chrome
+ * rejects --load-extension). The permission prompt is a native dialog, so
+ * the browser is headed. On Linux without a display, run under xvfb-run.
+ * Set AI_LIMITS_EXTENSION_HEADLESS=1 to force headless.
+ */
+import { execFile, spawn } from "node:child_process";
+import fs from "node:fs";
+import https from "node:https";
+import os from "node:os";
+import path from "node:path";
+import { createRequire } from "node:module";
+import { fileURLToPath, pathToFileURL } from "node:url";
+import { promisify } from "node:util";
+
+import { startStandIn } from "./stand-in.mjs";
+
+const execFileAsync = promisify(execFile);
+const here = path.dirname(fileURLToPath(import.meta.url));
+const root = path.resolve(here, "../..");
+const require = createRequire(import.meta.url);
+const { chromium } = require("playwright-core");
+
+const STORY = ["first-connect", "add-account", "replay", "log-out"];
+const SCENARIOS = [...STORY, "still-signed-in"];
+const CURSOR_ORIGINS = ["https://cursor.com/*"];
+const CONNECT_PERMISSIONS = { origins: CURSOR_ORIGINS, permissions: ["scripting"] };
+const ADD_ACCOUNT_PERMISSIONS = { origins: CURSOR_ORIGINS, permissions: ["cookies", "scripting"] };
+
+function parseArgs(argv) {
+  let only;
+  for (let index = 0; index < argv.length; index += 1) {
+    const arg = argv[index];
+    if (arg === "--only") {
+      only = argv[++index];
+      if (!only || !SCENARIOS.includes(only)) {
+        throw new Error(`--only needs one of ${SCENARIOS.join(", ")}`);
+      }
+    } else {
+      throw new Error(`Unknown option ${arg}`);
+    }
+  }
+  return { only };
+}
+
+function sleep(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+function runCommand(command, args) {
+  return new Promise((resolve, reject) => {
+    const child = spawn(command, args, { cwd: root, stdio: "inherit", env: process.env });
+    child.on("error", reject);
+    child.on("exit", (code) => {
+      if (code === 0) resolve();
+      else reject(new Error(`${command} ${args.join(" ")} exited ${code}`));
+    });
+  });
+}
+
+async function httpsRequest({ port, host, method = "GET", path: requestPath, headers = {}, body }) {
+  return new Promise((resolve, reject) => {
+    const request = https.request(
+      {
+        host: "127.0.0.1",
+        port,
+        servername: host,
+        method,
+        path: requestPath,
+        rejectUnauthorized: false,
+        headers: { host, ...headers, ...(body ? { "content-length": Buffer.byteLength(body) } : {}) },
+      },
+      (response) => {
+        const chunks = [];
+        response.on("data", (chunk) => chunks.push(chunk));
+        response.on("end", () => {
+          resolve({
+            status: response.statusCode ?? 0,
+            headers: response.headers,
+            body: Buffer.concat(chunks).toString("utf8"),
+          });
+        });
+      },
+    );
+    request.on("error", reject);
+    if (body) request.write(body);
+    request.end();
+  });
+}
+
+function setCookieList(response) {
+  const raw = response.headers["set-cookie"] ?? [];
+  const lines = Array.isArray(raw) ? raw : [raw];
+  return lines.map((line) => {
+    const pair = line.split(";")[0] ?? "";
+    const index = pair.indexOf("=");
+    return { name: pair.slice(0, index), value: pair.slice(index + 1), line };
+  });
+}
+
+function cookieHeader(cookies, names) {
+  return cookies
+    .filter(({ name }) => !names || names.includes(name))
+    .map(({ name, value }) => `${name}=${value}`)
+    .join("; ");
+}
+
+async function checkStandIn(standIn) {
+  const port = standIn.port;
+  const foreign = await httpsRequest({
+    port,
+    host: "cursor.com",
+    path: "/api/usage-summary",
+    headers: { origin: "https://evil.example" },
+  });
+  if (foreign.status !== 403) throw new Error(`cursor usage accepted a foreign origin (${foreign.status})`);
+
+  const signedOut = await httpsRequest({ port, host: "cursor.com", path: "/api/auth/me" });
+  if (signedOut.status !== 401) throw new Error(`cursor identity without a session was ${signedOut.status}`);
+
+  const signedIn = await httpsRequest({
+    port,
+    host: "cursor.com",
+    method: "POST",
+    path: "/sign-in",
+    body: "",
+  });
+  const cookies = setCookieList(signedIn);
+  const names = cookies.map(({ name }) => name);
+  for (const name of ["WorkosCursorSessionToken", "cursor_page", "__cf_bm"]) {
+    if (!names.includes(name)) throw new Error(`cursor sign-in did not set ${name}`);
+  }
+  const auth = cookies.find(({ name }) => name === "WorkosCursorSessionToken");
+  const page = cookies.find(({ name }) => name === "cursor_page");
+  const bot = cookies.find(({ name }) => name === "__cf_bm");
+  if (!auth.line.includes("HttpOnly") || !bot.line.includes("HttpOnly")) {
+    throw new Error("cursor auth and bot cookies must be HttpOnly");
+  }
+  if (page.line.includes("HttpOnly")) throw new Error("cursor_page must stay visible to the page only");
+
+  const usage = await httpsRequest({
+    port,
+    host: "cursor.com",
+    path: "/api/usage-summary",
+    headers: {
+      origin: "chrome-extension://standincheck",
+      cookie: cookieHeader(cookies, ["WorkosCursorSessionToken"]),
+    },
+  });
+  if (usage.status !== 200 || !usage.body.includes("\"Pro\"")) {
+    throw new Error(`cursor usage with the auth cookie was ${usage.status}`);
+  }
+  const blocked = await httpsRequest({
+    port,
+    host: "cursor.com",
+    path: "/api/usage-summary",
+    headers: {
+      origin: "https://evil.example",
+      cookie: cookieHeader(cookies, ["WorkosCursorSessionToken"]),
+    },
+  });
+  if (blocked.status !== 403) throw new Error(`cursor usage with a foreign origin was ${blocked.status}`);
+
+  const pageIdentity = await httpsRequest({
+    port,
+    host: "cursor.com",
+    path: "/api/auth/me",
+    headers: {
+      origin: "https://cursor.com",
+      "sec-fetch-site": "same-origin",
+      cookie: cookieHeader(cookies, ["cursor_page"]),
+    },
+  });
+  if (pageIdentity.status !== 200) throw new Error("an open tab should still read identity from cursor_page");
+  const extensionIdentity = await httpsRequest({
+    port,
+    host: "cursor.com",
+    path: "/api/auth/me",
+    headers: {
+      origin: "chrome-extension://standincheck",
+      cookie: cookieHeader(cookies, ["cursor_page"]),
+    },
+  });
+  if (extensionIdentity.status !== 401) {
+    throw new Error("the extension must not treat cursor_page as a sign-in");
+  }
+
+  await httpsRequest({
+    port,
+    host: "cursor.com",
+    method: "POST",
+    path: "/logout",
+    headers: { cookie: cookieHeader(cookies, ["WorkosCursorSessionToken", "__cf_bm"]) },
+    body: "",
+  });
+  const replay = await httpsRequest({
+    port,
+    host: "cursor.com",
+    path: "/api/usage-summary",
+    headers: {
+      origin: "chrome-extension://standincheck",
+      cookie: cookieHeader(cookies, ["WorkosCursorSessionToken"]),
+    },
+  });
+  if (replay.status !== 401) throw new Error(`logout left the saved cursor session usable (${replay.status})`);
+
+  const chatForeign = await httpsRequest({
+    port,
+    host: "chatgpt.com",
+    path: "/backend-api/codex/usage",
+    headers: { origin: "https://evil.example" },
+  });
+  if (chatForeign.status !== 403) throw new Error(`chatgpt usage accepted a foreign origin (${chatForeign.status})`);
+  const chatSignIn = await httpsRequest({
+    port,
+    host: "chatgpt.com",
+    method: "POST",
+    path: "/sign-in",
+    body: "",
+  });
+  const chatCookies = setCookieList(chatSignIn);
+  const chatNames = chatCookies.map(({ name }) => name);
+  for (const name of ["__Secure-next-auth.session-token", "__cf_bm", "oai-did"]) {
+    if (!chatNames.includes(name)) throw new Error(`chatgpt sign-in did not set ${name}`);
+  }
+  const chatSession = await httpsRequest({
+    port,
+    host: "chatgpt.com",
+    path: "/api/auth/session",
+    headers: {
+      origin: "chrome-extension://standincheck",
+      cookie: cookieHeader(chatCookies, ["__Secure-next-auth.session-token"]),
+    },
+  });
+  if (chatSession.status !== 200 || !chatSession.body.includes("accessToken")) {
+    throw new Error(`chatgpt session was ${chatSession.status}`);
+  }
+  console.log("stand-in: cursor and chatgpt origins, cookies, and logout ok");
+}
+
+function resolverRules(port) {
+  return ["cursor.com", "*.cursor.com", "chatgpt.com", "*.chatgpt.com"]
+    .map((host) => `MAP ${host} 127.0.0.1:${port}`)
+    .join(", ");
+}
+
+async function launchExtension(extensionDir, port) {
+  const userDataDir = fs.mkdtempSync(path.join(os.tmpdir(), "ai-limits-ext-"));
+  const executablePath = process.env.AI_LIMITS_CHROME_PATH;
+  const headless = process.env.AI_LIMITS_EXTENSION_HEADLESS === "1";
+  try {
+    const context = await chromium.launchPersistentContext(userDataDir, {
+      headless,
+      executablePath: executablePath || undefined,
+      ignoreHTTPSErrors: true,
+      viewport: { width: 1100, height: 800 },
+      ignoreDefaultArgs: ["--disable-extensions"],
+      args: [
+        `--disable-extensions-except=${extensionDir}`,
+        `--load-extension=${extensionDir}`,
+        `--host-resolver-rules=${resolverRules(port)}`,
+        "--ignore-certificate-errors",
+        "--no-proxy-server",
+      ],
+    });
+    return { context, userDataDir, headless };
+  } catch (error) {
+    fs.rmSync(userDataDir, { recursive: true, force: true });
+    const reason = error instanceof Error ? error.message : String(error);
+    throw new Error(
+      `Chromium did not start (${reason}). Install it with: pnpm exec playwright-core install chromium, or set AI_LIMITS_CHROME_PATH to Chrome for Testing.`,
+    );
+  }
+}
+
+async function waitForWorker(context) {
+  const deadline = Date.now() + 20_000;
+  while (Date.now() < deadline) {
+    const worker = context.serviceWorkers()[0];
+    if (worker) return worker;
+    await sleep(200);
+  }
+  return context.waitForEvent("serviceworker", { timeout: 10_000 });
+}
+
+async function openPanel(context, extensionDir) {
+  const worker = await waitForWorker(context);
+  const id = new URL(worker.url()).host;
+  const manifest = JSON.parse(fs.readFileSync(path.join(extensionDir, "manifest.json"), "utf8"));
+  const sidePanel = manifest.side_panel?.default_path ?? "sidepanel.html";
+  const panel = await context.newPage();
+  panel.setDefaultTimeout(20_000);
+  const errors = [];
+  panel.on("pageerror", (error) => errors.push(error.message));
+  await panel.goto(`chrome-extension://${id}/${sidePanel}`, { waitUntil: "domcontentloaded" });
+  return { panel, errors };
+}
+
+async function hasPermissions(context, expected) {
+  const worker = context.serviceWorkers()[0];
+  if (!worker) return false;
+  try {
+    return await worker.evaluate(async ({ origins, permissions }) => {
+      return chrome.permissions.contains({ origins, permissions });
+    }, expected);
+  } catch {
+    return false;
+  }
+}
+
+let keySenderNote = "";
+
+async function sendKeys(sequence) {
+  if (process.platform === "darwin") {
+    const lines = sequence.map((key) => {
+      if (key === "return") return "key code 36\ndelay 0.12";
+      if (key === "tab") return "key code 48\ndelay 0.12";
+      if (key === "shift-tab") return "key code 48 using shift down\ndelay 0.12";
+      return "";
+    });
+    await execFileAsync("osascript", ["-e", `
+      tell application "System Events"
+        set targetName to ""
+        repeat with n in {"Google Chrome for Testing", "Chromium"}
+          if exists process (n as text) then
+            set targetName to n as text
+            exit repeat
+          end if
+        end repeat
+        if targetName is "" then error "browser process not found"
+        set frontmost of process targetName to true
+        delay 0.2
+        ${lines.join("\n")}
+      end tell
+    `]);
+    return;
+  }
+  const map = { return: "Return", tab: "Tab", "shift-tab": "shift+Tab" };
+  await execFileAsync("xdotool", ["search", "--class", "Chromium", "windowactivate", "--sync"]).catch(
+    () => execFileAsync("xdotool", ["search", "--class", "Google-chrome", "windowactivate", "--sync"]),
+  );
+  await execFileAsync("xdotool", ["key", "--delay", "150", ...sequence.map((key) => map[key])]);
+}
+
+const ALLOW_SCRIPT = `using terms from application "System Events"
+  on btnName(el)
+    set resultText to ""
+    try
+      set resultText to (name of el) as text
+    end try
+    if resultText is "" then
+      try
+        set resultText to (description of el) as text
+      end try
+    end if
+    return resultText
+  end btnName
+
+  on findAllow(el)
+    try
+      set elRole to (role of el) as text
+      if elRole is "AXButton" then
+        set label to my btnName(el)
+        if label is "Allow" then
+          tell application "System Events" to click el
+          return "clicked"
+        end if
+      end if
+    end try
+    try
+      set children to UI elements of el
+      repeat with child in children
+        set found to my findAllow(child)
+        if found is "clicked" then return "clicked"
+      end repeat
+    end try
+    return "miss"
+  end findAllow
+end using terms from
+
+tell application "System Events"
+  set targetName to ""
+  if exists process "Google Chrome for Testing" then
+    set targetName to "Google Chrome for Testing"
+  else if exists process "Chromium" then
+    set targetName to "Chromium"
+  end if
+  if targetName is "" then error "browser process not found"
+  set frontmost of process targetName to true
+  tell process targetName
+    repeat with w in windows
+      set found to my findAllow(w)
+      if found is "clicked" then return "clicked"
+    end repeat
+  end tell
+end tell
+return "miss"
+`;
+
+function clickFailure(error) {
+  const message = error instanceof Error ? error.message : String(error);
+  const line = message.split("\n").map((part) => part.trim()).filter(Boolean).at(-1) ?? message;
+  return line.replace(/\S+\.applescript:\d+:\d+:\s*/, "");
+}
+
+async function clickAllow() {
+  if (process.platform !== "darwin") {
+    await execFileAsync("xdotool", ["key", "alt+a"]).catch(() => undefined);
+    return;
+  }
+  const script = path.join(os.tmpdir(), "ai-limits-allow.applescript");
+  fs.writeFileSync(script, ALLOW_SCRIPT);
+  const { stdout } = await execFileAsync("osascript", [script]);
+  if (!stdout.includes("clicked")) throw new Error(`Allow button not found (${stdout.trim() || "no output"})`);
+}
+
+async function acceptPermissionPrompt(context, expected) {
+  if (await hasPermissions(context, expected)) return "already-granted";
+  const deadline = Date.now() + 15_000;
+  while (Date.now() < deadline) {
+    try {
+      await clickAllow();
+      await sleep(300);
+      if (await hasPermissions(context, expected)) return "clicked-allow";
+    } catch (error) {
+      keySenderNote = clickFailure(error);
+      if (/1002|assistive access|-1728|not allowed to send keystrokes/.test(keySenderNote)) break;
+    }
+    if (process.platform !== "darwin") {
+      try {
+        await sendKeys(["return"]);
+        await sleep(200);
+        if (await hasPermissions(context, expected)) return "keys:return";
+        await sendKeys(["tab", "return"]);
+        await sleep(300);
+        if (await hasPermissions(context, expected)) return "keys:tab+return";
+      } catch (error) {
+        keySenderNote = clickFailure(error);
+      }
+    }
+    await sleep(250);
+  }
+  throw new Error(
+    `Permission prompt was not accepted${keySenderNote ? ` (${keySenderNote})` : ""}. The browser is headed; the dialog is native, so the operating system has to click Allow.`,
+  );
+}
+
+async function clickAndAllow(context, locator, expected) {
+  if (await hasPermissions(context, expected)) {
+    await locator.click();
+    return "already-granted";
+  }
+  const click = locator.click({ timeout: 20_000 });
+  await sleep(700);
+  const allow = acceptPermissionPrompt(context, expected);
+  const [how, clickError] = await Promise.all([
+    allow,
+    click.then(() => undefined).catch((error) => error),
+  ]);
+  if (!(await hasPermissions(context, expected))) throw clickError ?? new Error("permission was not granted");
+  console.log(`  permission prompt: ${how}`);
+  return how;
+}
+
+async function waitForText(page, text, timeout = 45_000) {
+  try {
+    await page.getByText(text, { exact: false }).first().waitFor({ state: "visible", timeout });
+  } catch {
+    const body = await page.locator("body").innerText().catch(() => "");
+    throw new Error(`Timed out waiting for ${JSON.stringify(text)}.\n${body.slice(0, 1_500)}`);
+  }
+}
+
+async function signIn(context) {
+  const page = await context.newPage();
+  page.setDefaultTimeout(20_000);
+  await page.goto("https://cursor.com/api/auth/login", { waitUntil: "domcontentloaded" });
+  await page.getByRole("button", { name: "Sign in" }).click();
+  await page.getByRole("button", { name: "Log out" }).waitFor({ timeout: 15_000 });
+  return page;
+}
+
+async function closeSiteTabs(context) {
+  for (const page of [...context.pages()]) {
+    const url = page.url();
+    if (url.startsWith("https://cursor.com/") || url.startsWith("https://chatgpt.com/")) {
+      await page.close().catch(() => undefined);
+    }
+  }
+}
+
+async function savedCookieNames(context) {
+  const worker = context.serviceWorkers()[0];
+  return worker.evaluate(async () => {
+    const stored = await chrome.storage.local.get("aiLimitsSavedSessions");
+    const sessions = stored.aiLimitsSavedSessions?.sessions ?? {};
+    return Object.values(sessions).map((session) => session.cookies.map((cookie) => cookie.name));
+  });
+}
+
+async function liveCursor(context) {
+  const worker = context.serviceWorkers()[0];
+  return worker.evaluate(async () => {
+    const cookies = await chrome.cookies.getAll({ domain: "cursor.com" });
+    return {
+      names: cookies.map((cookie) => cookie.name).sort(),
+      token: cookies.find((cookie) => cookie.name === "WorkosCursorSessionToken")?.value ?? null,
+    };
+  });
+}
+
+function assertSavedExcludesBotCookies(groups) {
+  if (groups.length === 0) throw new Error("no saved sign-in");
+  for (const names of groups) {
+    if (names.includes("__cf_bm") || names.includes("oai-did") || names.includes("cursor_page")) {
+      throw new Error(`saved sign-in parked a non-session cookie (${names.join(", ")})`);
+    }
+    if (!names.includes("WorkosCursorSessionToken")) {
+      throw new Error(`saved sign-in has no auth cookie (${names.join(", ")})`);
+    }
+  }
+}
+
+async function shot(page, name) {
+  const directory = path.join(root, "artifacts", "extension");
+  fs.mkdirSync(directory, { recursive: true });
+  const file = path.join(directory, `${name}.png`);
+  await page.screenshot({ path: file, fullPage: true }).catch(() => undefined);
+  if (process.platform === "darwin") {
+    await execFileAsync("screencapture", ["-x", path.join(directory, `${name}-screen.png`)]).catch(() => undefined);
+  }
+  return path.relative(root, file);
+}
+
+async function runStory(context, panel, standIn, through) {
+  const results = [];
+  const wanted = new Set(STORY.slice(0, STORY.indexOf(through) + 1));
+  const record = async (name, fn) => {
+    if (!wanted.has(name)) return;
+    try {
+      await fn();
+      results.push({ name, pass: true });
+      console.log(`✓ ${name}`);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      const screenshot = await shot(panel, name).catch(() => undefined);
+      results.push({ name, pass: false, message, screenshot });
+      console.log(`✗ ${name}`);
+      console.log(`    ${message.split("\n").join("\n    ")}`);
+      if (screenshot) console.log(`    screenshot: ${screenshot}`);
+      const recent = standIn.requests().slice(-8);
+      if (recent.length > 0) console.log(`    recent: ${JSON.stringify(recent)}`);
+    }
+  };
+
+  let storyFailed = false;
+  const stop = () => storyFailed;
+
+  await record("first-connect", async () => {
+    await signIn(context);
+    await panel.getByRole("button", { name: "Connect Cursor" }).waitFor({ timeout: 20_000 });
+    await clickAndAllow(
+      context,
+      panel.getByRole("button", { name: "Connect Cursor" }),
+      CONNECT_PERMISSIONS,
+    );
+    await panel.getByText("25% used", { exact: true }).first().waitFor({ timeout: 45_000 });
+    await panel.getByText("Pro", { exact: true }).first().waitFor({ timeout: 10_000 });
+  });
+  storyFailed = results.some((result) => !result.pass);
+
+  await record("add-account", async () => {
+    if (stop()) throw new Error("skipped because an earlier scenario failed");
+    await closeSiteTabs(context);
+    await panel.getByRole("button", { name: "Add provider" }).click();
+    await panel.getByRole("button", { name: "Add another Cursor account" }).click();
+    await clickAndAllow(
+      context,
+      panel.getByRole("button", { name: "Allow and continue" }),
+      ADD_ACCOUNT_PERMISSIONS,
+    );
+    const signInPage = await waitForSitePage(context, "https://cursor.com/api/auth/login");
+    await signInPage.getByRole("button", { name: "Sign in" }).click();
+    await panel.getByRole("button", { name: "Back to overview" }).waitFor({ timeout: 45_000 });
+    assertSavedExcludesBotCookies(await savedCookieNames(context));
+    const live = await liveCursor(context);
+    if (!live.names.includes("__cf_bm")) throw new Error("bot-protection cookie was removed from the browser");
+    const liveAccount = standIn.accountFor(live.token);
+    if (liveAccount?.accountId !== "synthetic-cursor-2") {
+      throw new Error(`browser is signed in as ${liveAccount?.accountId ?? "nobody"} after adding an account`);
+    }
+    await panel.getByRole("button", { name: "Back to overview" }).click();
+    await panel.getByText("Business", { exact: true }).first().waitFor({ timeout: 20_000 });
+    await panel.getByText("Pro", { exact: true }).first().waitFor({ timeout: 10_000 });
+  });
+  storyFailed = results.some((result) => !result.pass);
+
+  await record("replay", async () => {
+    if (stop()) throw new Error("skipped because an earlier scenario failed");
+    const mark = standIn.requests().length;
+    const card = panel.locator("article", { hasText: "Pro" }).first();
+    await card.getByRole("button", { name: /^Refresh / }).click();
+    await waitForUsage(standIn, mark, "synthetic-cursor-1");
+    const live = await liveCursor(context);
+    const liveAccount = standIn.accountFor(live.token);
+    if (liveAccount?.accountId !== "synthetic-cursor-2") {
+      throw new Error(`replay changed the browser sign-in to ${liveAccount?.accountId ?? "nobody"}`);
+    }
+    await panel.getByText("25% used", { exact: true }).first().waitFor({ timeout: 20_000 });
+    await panel.getByText("70% used", { exact: true }).first().waitFor({ timeout: 20_000 });
+  });
+  storyFailed = results.some((result) => !result.pass);
+
+  await record("log-out", async () => {
+    if (stop()) throw new Error("skipped because an earlier scenario failed");
+    const page = await context.newPage();
+    page.setDefaultTimeout(20_000);
+    await page.goto("https://cursor.com/dashboard", { waitUntil: "domcontentloaded" });
+    await page.getByRole("button", { name: "Log out" }).click();
+    await page.getByText("Signed out", { exact: false }).first().waitFor({ timeout: 15_000 });
+    await page.close().catch(() => undefined);
+    const mark = standIn.requests().length;
+    const card = panel.locator("article", { hasText: "Pro" }).first();
+    await card.getByRole("button", { name: /^Refresh / }).click();
+    await waitForStatus(standIn, mark, "/api/usage-summary", 401);
+    await waitForText(panel, "saved sign-in is missing or has ended");
+  });
+
+  return results;
+}
+
+async function waitForSitePage(context, prefix) {
+  const deadline = Date.now() + 20_000;
+  while (Date.now() < deadline) {
+    const page = context.pages().find((candidate) => candidate.url().startsWith(prefix));
+    if (page) {
+      await page.getByRole("button", { name: "Sign in" }).waitFor({ timeout: 15_000 });
+      return page;
+    }
+    await sleep(200);
+  }
+  throw new Error(`sign-in tab did not open (${prefix})`);
+}
+
+async function waitForUsage(standIn, mark, accountId) {
+  const deadline = Date.now() + 30_000;
+  while (Date.now() < deadline) {
+    const hit = standIn.requests().slice(mark).find(
+      (entry) => entry.path === "/api/usage-summary" && entry.accountId === accountId && entry.status === 200,
+    );
+    if (hit) return hit;
+    await sleep(250);
+  }
+  throw new Error(`no successful usage read for ${accountId}`);
+}
+
+async function waitForStatus(standIn, mark, requestPath, status) {
+  const deadline = Date.now() + 30_000;
+  while (Date.now() < deadline) {
+    const hit = standIn.requests().slice(mark).find(
+      (entry) => entry.path === requestPath && entry.status === status,
+    );
+    if (hit) return hit;
+    await sleep(250);
+  }
+  throw new Error(`no ${requestPath} response with status ${status}`);
+}
+
+async function runStillSignedIn(extensionDir, port, standIn) {
+  const launched = await launchExtension(extensionDir, port);
+  try {
+    const { panel } = await openPanel(launched.context, extensionDir);
+    await signIn(launched.context);
+    await panel.getByRole("button", { name: "Connect Cursor" }).waitFor({ timeout: 20_000 });
+    await clickAndAllow(
+      launched.context,
+      panel.getByRole("button", { name: "Connect Cursor" }),
+      CONNECT_PERMISSIONS,
+    );
+    await panel.getByText("25% used", { exact: true }).first().waitFor({ timeout: 45_000 });
+    await panel.getByRole("button", { name: "Add provider" }).click();
+    await panel.getByRole("button", { name: "Add another Cursor account" }).click();
+    await clickAndAllow(
+      launched.context,
+      panel.getByRole("button", { name: "Allow and continue" }),
+      ADD_ACCOUNT_PERMISSIONS,
+    );
+    await waitForText(panel, "still signed in");
+    assertSavedExcludesBotCookies(await savedCookieNames(launched.context));
+    const live = await liveCursor(launched.context);
+    if (live.token) throw new Error("the auth cookie was still in the browser");
+    if (!live.names.includes("cursor_page")) throw new Error("the open tab's page cookie was cleared");
+    if (!live.names.includes("__cf_bm")) throw new Error("the bot-protection cookie was cleared");
+    return { name: "still-signed-in", pass: true };
+  } finally {
+    await launched.context.close().catch(() => undefined);
+    fs.rmSync(launched.userDataDir, { recursive: true, force: true });
+  }
+}
+
+async function main() {
+  const options = parseArgs(process.argv.slice(2));
+  if (process.platform !== "darwin" && !process.env.DISPLAY && process.env.AI_LIMITS_EXTENSION_HEADLESS !== "1") {
+    throw new Error("No DISPLAY. Run under xvfb-run so the permission prompt can be accepted, or set AI_LIMITS_EXTENSION_HEADLESS=1.");
+  }
+  console.log("building the extension");
+  await runCommand("pnpm", ["exec", "wxt", "build"]);
+  const extensionDir = path.join(root, ".output", "chrome-mv3");
+  if (!fs.existsSync(path.join(extensionDir, "manifest.json"))) {
+    throw new Error("Extension build did not produce a manifest");
+  }
+
+  const standIn = await startStandIn();
+  const results = [];
+  try {
+    await checkStandIn(standIn);
+    standIn.reset();
+    const through = !options.only || options.only === "still-signed-in"
+      ? (options.only ? undefined : "log-out")
+      : options.only;
+    if (through) {
+      const launched = await launchExtension(extensionDir, standIn.port);
+      console.log(`browser: ${launched.headless ? "headless" : "headed"}`);
+      try {
+        const { panel } = await openPanel(launched.context, extensionDir);
+        results.push(...await runStory(launched.context, panel, standIn, through));
+      } finally {
+        await launched.context.close().catch(() => undefined);
+        fs.rmSync(launched.userDataDir, { recursive: true, force: true });
+      }
+    }
+    if (!options.only || options.only === "still-signed-in") {
+      try {
+        const result = await runStillSignedIn(extensionDir, standIn.port, standIn);
+        results.push(result);
+        console.log(`✓ ${result.name}`);
+      } catch (error) {
+        const message = error instanceof Error ? error.message : String(error);
+        results.push({ name: "still-signed-in", pass: false, message });
+        console.log("✗ still-signed-in");
+        console.log(`    ${message.split("\n").join("\n    ")}`);
+      }
+    }
+  } finally {
+    await standIn.close();
+  }
+
+  const failed = results.filter((result) => !result.pass);
+  console.log(`${results.length - failed.length} passed, ${failed.length} failed`);
+  if (failed.length > 0 || results.length === 0) process.exitCode = 1;
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  await main();
+}
