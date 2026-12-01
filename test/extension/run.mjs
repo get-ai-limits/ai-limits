@@ -44,10 +44,12 @@ const CURSOR_ORIGINS = ["https://cursor.com/*"];
 const CHATGPT_ORIGINS = ["https://chatgpt.com/*"];
 const CONNECT_PERMISSIONS = { origins: CURSOR_ORIGINS, permissions: ["scripting"] };
 const ADD_ACCOUNT_PERMISSIONS = { origins: CURSOR_ORIGINS, permissions: ["cookies", "scripting"] };
-const CHATGPT_CONNECT_PERMISSIONS = { origins: CHATGPT_ORIGINS, permissions: ["scripting"] };
+// ChatGPT's package asks for its origin only. Add account also asks for the
+// cookies permission. It does not ask for scripting, unlike Cursor.
+const CHATGPT_CONNECT_PERMISSIONS = { origins: CHATGPT_ORIGINS };
 const CHATGPT_ADD_ACCOUNT_PERMISSIONS = {
   origins: CHATGPT_ORIGINS,
-  permissions: ["cookies", "scripting"],
+  permissions: ["cookies"],
 };
 
 function parseArgs(argv) {
