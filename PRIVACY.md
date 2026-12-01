@@ -35,7 +35,15 @@ extension reads and normalizes:
 - for ChatGPT and Cursor connections, an opaque login key: a SHA-256 hash of
   the provider's stable user ID (for ChatGPT, together with the workspace ID),
   used only to keep each connection on its own
-  account when you connect more than one.
+  account when you connect more than one; and
+- for those same ChatGPT and Cursor connections, the login email already
+  present in the sign-in response the extension reads (ChatGPT's session, and
+  Cursor's own request to `cursor.com/api/auth/me`). It is stored on that
+  connection only as the default account name in the panel. A name you set
+  yourself is shown instead. It is display text: it is not an account
+  identifier, it is not hashed, and it is not sent anywhere. It is not written
+  into History, refresh status, logs, or the event log. Disconnect and
+  **Delete all local data** delete it with the account.
 
 The extension also handles provider session, usage, subscription, and
 organization-response JSON in memory. A ChatGPT account identifier derived
@@ -47,12 +55,17 @@ held with its session in memory-backed session storage, as described below, and
 is not written to persistent storage. The raw Gumloop project, credit, and
 subscription replies are request-local and are not persisted. A Claude organization
 name may be normalized and stored as the visible plan label. The extension
-discards email-shaped account labels and does not query the Claude email
+discards email-shaped account labels from providers other than the ChatGPT
+and Cursor login email described above, and does not query the Claude email
 endpoint. To tell several accounts apart, the ChatGPT user ID (`sub` from the
 access credential, or the session reply's user ID) with the workspace ID and the Cursor user ID (`sub`) from `cursor.com/api/auth/me`
 are hashed into the login key described above; the raw IDs are not persisted.
-That Cursor reply also contains the account's email, name, and picture, which
-are discarded in memory and never stored or shown. For ElevenLabs, the extension retains only normalized
+That Cursor reply also contains the account's email, name, and picture. The
+email is the login email stored on the connection as display text; the name
+and picture are discarded in memory and never stored or shown. The ChatGPT
+session reply's email is stored the same way; that reply's name and picture
+are not stored. A provider that does not include a login email keeps the
+previous account name. For ElevenLabs, the extension retains only normalized
 monthly credit and voice-capacity fields from the subscription response; it
 does not retain invoices, payment attempts, coupons, payment identifiers, or
 currency overage fields. It does not read prompts, conversations, generated
@@ -426,8 +439,10 @@ failure never loses an account; the connection shows that it is signed out.
 AI Limits stores one application-state record in `chrome.storage.local`. It
 contains display, language, and automatic-refresh preferences, per-instance nonsecret
 configuration such as a normalized configurable-provider base URL and label, provider
-order and Overview visibility, provider permission state, the normalized usage fields listed above, History, and
-sanitized refresh-attempt metadata. It does not contain provider cookies,
+order and Overview visibility, provider permission state, the normalized usage fields listed above, History,
+sanitized refresh-attempt metadata, and, for a ChatGPT or Cursor connection, the
+login email on that account record alone. The email is not copied into History,
+the snapshot, refresh-attempt metadata, logs, or the event log. It does not contain provider cookies,
 browser-session credentials, or API keys. Saved Cursor or ChatGPT sign-ins,
 kept once the `cookies` permission is granted, are in their own record, as
 described above. That permission is still requested only when you add a
@@ -479,16 +494,18 @@ instance's prior key after the new key validates; a failed replacement leaves
 the prior key unchanged.
 
 - **Disconnect** invalidates active work and unconditionally deletes that
-  instance's saved credential, nonsecret configuration, snapshot, History, and
+  instance's saved credential, nonsecret configuration, snapshot, History,
+  login email, and
   refresh-attempt metadata before separately attempting permission cleanup.
   Disconnect deletes that instance's credential, configuration, usage, refresh
-  status, and History before permission cleanup; a shared origin remains
+  status, login email, and History before permission cleanup; a shared origin remains
   granted while another active instance owns it, and final-owner removal is
   best-effort with durable retry evidence. If Chrome cannot revoke the final
   permission, local deletion remains authoritative and the extension reports
   and retries that cleanup problem.
 - **Delete all local data** stops refresh work, clears the refresh alarm,
-  attempts to revoke every provider permission, removes saved usage, and writes
+  attempts to revoke every provider permission, removes saved usage and any
+  stored login email, and writes
   a clean default settings record with no History. It also deletes the
   credential record. If any permission cannot be revoked, local usage,
   credentials, and History are still removed, affected providers remain

@@ -219,6 +219,9 @@ export function projectAppViewState(
         ? { readSource: instance.readSource }
         : {}),
       ...(savedSignInIds.has(instance.id) ? { savedSignIn: true as const } : {}),
+      ...(instance.loginEmail === undefined
+        ? {}
+        : { loginEmail: instance.loginEmail }),
       ...(instance.config.kind === "dynamic-origin"
         ? {
             baseUrl: instance.config.baseUrl,

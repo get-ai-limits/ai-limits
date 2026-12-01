@@ -55,7 +55,7 @@ When adding an account stops:
 
 ### ChatGPT
 
-Reads usage from your signed-in browser session, stores normalized usage locally, and refreshes about every 15 minutes.
+Reads usage from your signed-in browser session, stores normalized usage locally, and refreshes about every 15 minutes. The panel names the account with the login email from that session, unless you set your own name. The email stays on this device as display text and is deleted when you disconnect the account or delete all local data.
 
 ### Claude
 
@@ -69,7 +69,7 @@ Connect and manual Refresh may briefly open one inactive Kimi tab when recovery 
 
 ### Cursor
 
-Reads base usage from your signed-in Cursor session and refreshes it about every 15 minutes. To request Grok Bot and extra-credit JSON, AI Limits may run bundled read-only code in one already-open cursor.com page, including during scheduled refresh. Only Connect or manual Refresh may briefly open one inactive spending tab when none is open. It does not inspect page content, browser storage, or cookie values directly; the browser attaches signed-in Cursor cookies to those fixed same-origin requests. For a card the browser isn't signed in to, those requests carry that card's saved sign-in instead, through an already-open cursor.com tab only.
+Reads base usage from your signed-in Cursor session and refreshes it about every 15 minutes. The panel names the account with the login email from that sign-in, unless you set your own name. The email stays on this device as display text and is deleted when you disconnect the account or delete all local data. To request Grok Bot and extra-credit JSON, AI Limits may run bundled read-only code in one already-open cursor.com page, including during scheduled refresh. Only Connect or manual Refresh may briefly open one inactive spending tab when none is open. It does not inspect page content, browser storage, or cookie values directly; the browser attaches signed-in Cursor cookies to those fixed same-origin requests. For a card the browser isn't signed in to, those requests carry that card's saved sign-in instead, through an already-open cursor.com tab only.
 
 Connect and manual Refresh prefer an already-open Cursor tab. Scheduled refresh never opens one.
 

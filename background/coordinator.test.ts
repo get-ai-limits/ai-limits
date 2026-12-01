@@ -14,7 +14,7 @@ import {
   commitProviderOutcome,
   refreshProviderInstance,
 } from "./coordinator";
-import { projectAppViewState } from "./view-state";
+import { projectAppViewState, projectRefreshReport } from "./view-state";
 
 const NOW = Date.parse("2030-04-15T12:00:00.000Z");
 const FIRST = "newapi:550e8400-e29b-41d4-a716-446655440000";
@@ -362,5 +362,168 @@ describe("instance coordinator", () => {
     );
 
     expect(outcome).toEqual({ kind: "skipped", reason: "superseded" });
+  });
+
+  test("stores a login email only on the account, and only for ChatGPT and Cursor", async () => {
+    const email = "user@example.test";
+    const chatgptId = "chatgpt:550e8400-e29b-41d4-a716-446655440000" as const;
+    const claudeId = "claude:default" as const;
+    await connectionRepository.create({
+      id: chatgptId,
+      providerKind: "chatgpt",
+      config: { kind: "fixed" },
+      access: "granted",
+      createdAt: NOW,
+      history: [],
+    });
+    await connectionRepository.create({
+      id: claudeId,
+      providerKind: "claude",
+      config: { kind: "fixed" },
+      access: "granted",
+      createdAt: NOW,
+      history: [],
+    });
+    const logs: unknown[] = [];
+    for (const method of ["debug", "info", "log", "warn", "error"] as const) {
+      vi.spyOn(console, method).mockImplementation((...args: unknown[]) => {
+        logs.push(args);
+      });
+    }
+    const reading = (kind: "chatgpt" | "claude"): CollectionResult => {
+      const base = collection();
+      if (!base.ok) throw new Error("fixture");
+      return {
+        ok: true,
+        loginEmail: `  ${email}  `,
+        snapshot: {
+          ...base.snapshot,
+          providerKind: kind,
+          source: "web-session",
+          accountLabel: email,
+          planLabel: "plus",
+        },
+      };
+    };
+    const asPackage = (
+      kind: "chatgpt" | "claude",
+      collect: ProviderPackage["collect"],
+    ): ProviderPackage => ({
+      ...providerPackage(collect),
+      kind,
+      cardinality: kind === "chatgpt" ? "multiple" : "single",
+      credentialKind: "none",
+      configKind: "fixed",
+      normalizeConfig: () => ({ kind: "fixed" }),
+    });
+
+    const outcome = await refreshProviderInstance(
+      asPackage("chatgpt", async () => reading("chatgpt")),
+      (await connectionRepository.get(chatgptId))!,
+      services(),
+      "manual_provider",
+      () => true,
+      undefined,
+      () => NOW + 5,
+    );
+    await refreshProviderInstance(
+      asPackage("claude", async () => reading("claude")),
+      (await connectionRepository.get(claudeId))!,
+      services(),
+      "manual_provider",
+      () => true,
+      undefined,
+      () => NOW + 6,
+    );
+
+    expect(JSON.stringify(outcome)).not.toContain(email);
+    expect(JSON.stringify(logs)).not.toContain(email);
+    const stored = (await connectionRepository.get(chatgptId))!;
+    expect(stored.loginEmail).toBe(email);
+    expect(JSON.stringify(stored.history)).not.toContain(email);
+    expect(JSON.stringify(stored.snapshot)).not.toContain(email);
+    expect(JSON.stringify(stored.lastAttempt)).not.toContain(email);
+    expect(stored.snapshot).not.toHaveProperty("accountLabel");
+    const serialized = JSON.stringify(await loadInstanceAppState());
+    expect(serialized.split(email).length - 1).toBe(1);
+    expect((await connectionRepository.get(claudeId))?.loginEmail).toBeUndefined();
+
+    const view = projectAppViewState(await loadInstanceAppState());
+    expect(view.instances.find(({ id }) => id === chatgptId)?.loginEmail).toBe(email);
+    expect(JSON.stringify(view.instances.find(({ id }) => id === chatgptId)?.history)).not.toContain(email);
+    expect(JSON.stringify(view.instances.find(({ id }) => id === chatgptId)?.snapshot)).not.toContain(email);
+    expect(JSON.stringify(view.instances.find(({ id }) => id === chatgptId)?.lastAttempt)).not.toContain(email);
+    expect(
+      JSON.stringify(
+        projectRefreshReport({
+          trigger: "manual_provider",
+          startedAt: NOW,
+          finishedAt: NOW + 5,
+          results: [{ instanceId: chatgptId, outcome }],
+        }),
+      ),
+    ).not.toContain(email);
+
+    await refreshProviderInstance(
+      asPackage("chatgpt", async () => ({ ok: false, health: { kind: "signed_out" } })),
+      stored,
+      services(),
+      "manual_provider",
+      () => true,
+      undefined,
+      () => NOW + 7,
+    );
+    expect((await connectionRepository.get(chatgptId))?.loginEmail).toBe(email);
+  });
+
+  test("does not store another account's login email", async () => {
+    const email = "user@example.test";
+    const foreign = "other@example.test";
+    const own = "a".repeat(64);
+    const other = "b".repeat(64);
+    const cursor = "cursor:550e8400-e29b-41d4-a716-446655440000" as const;
+    await connectionRepository.create({
+      id: cursor,
+      providerKind: "cursor",
+      config: { kind: "fixed" },
+      access: "granted",
+      createdAt: NOW,
+      history: [],
+      accountKey: own,
+      loginEmail: email,
+    });
+    const base = collection();
+    if (!base.ok) throw new Error("fixture");
+    const outcome = await refreshProviderInstance(
+      {
+        ...providerPackage(async () => ({
+          ok: true,
+          loginEmail: foreign,
+          snapshot: {
+            ...base.snapshot,
+            providerKind: "cursor",
+            source: "web-session",
+            accountKey: other,
+          },
+        })),
+        kind: "cursor",
+        cardinality: "multiple",
+        credentialKind: "none",
+        configKind: "fixed",
+        normalizeConfig: () => ({ kind: "fixed" }),
+      },
+      (await connectionRepository.get(cursor))!,
+      services(),
+      "manual_provider",
+      () => true,
+      undefined,
+      () => NOW + 8,
+    );
+
+    expect(outcome).toMatchObject({ kind: "failure", category: "other_account" });
+    const stored = (await connectionRepository.get(cursor))!;
+    expect(stored.loginEmail).toBe(email);
+    expect(JSON.stringify(stored)).not.toContain(foreign);
+    expect(JSON.stringify(outcome)).not.toContain(foreign);
   });
 });

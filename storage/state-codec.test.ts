@@ -549,4 +549,79 @@ describe("V5 instance state codec", () => {
     ]);
     expect(JSON.stringify(state)).not.toContain("replay");
   });
+
+  test("keeps a ChatGPT or Cursor login email only on the account record", () => {
+    const email = "user@example.test";
+    const row = (
+      id: string,
+      providerKind: string,
+      loginEmail: unknown,
+    ) => ({
+      id,
+      providerKind,
+      loginEmail,
+      config: { kind: "fixed" },
+      access: "granted",
+      createdAt: 1,
+      history: [
+        {
+          observedAt: 1,
+          metrics: [{ type: "quota", metricId: "primary", usedRatio: 0.1 }],
+        },
+      ],
+      snapshot: {
+        providerKind,
+        accountLabel: email,
+        source: "web-session",
+        fetchedAt: 1,
+        metrics: [
+          {
+            type: "quota",
+            id: "primary",
+            label: "Primary",
+            scope: "general",
+            usedRatio: 0.1,
+          },
+        ],
+      },
+      lastAttempt: {
+        trigger: "manual_provider",
+        startedAt: 1,
+        finishedAt: 1,
+        outcome: { kind: "success" },
+      },
+    });
+    const state = normalizeInstanceAppState(
+      {
+        version: 5,
+        preferences: { displayMode: "used", autoRefresh: true },
+        instances: [
+          row("chatgpt:default", "chatgpt", `  ${email}  `),
+          row("cursor:default", "cursor", email),
+          row("claude:default", "claude", email),
+          row(
+            "chatgpt:550e8400-e29b-41d4-a716-446655440000",
+            "chatgpt",
+            "not an email",
+          ),
+        ],
+      },
+      now,
+    );
+
+    expect(state.instances.map(({ id, loginEmail }) => ({ id, loginEmail }))).toEqual([
+      { id: "chatgpt:default", loginEmail: email },
+      { id: "cursor:default", loginEmail: email },
+      { id: "claude:default", loginEmail: undefined },
+      {
+        id: "chatgpt:550e8400-e29b-41d4-a716-446655440000",
+        loginEmail: undefined,
+      },
+    ]);
+    const chatgpt = state.instances[0]!;
+    expect(JSON.stringify(chatgpt.history)).not.toContain(email);
+    expect(JSON.stringify(chatgpt.snapshot)).not.toContain(email);
+    expect(JSON.stringify(chatgpt.lastAttempt)).not.toContain(email);
+    expect(JSON.stringify(state).split(email).length - 1).toBe(2);
+  });
 });

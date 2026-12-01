@@ -57,6 +57,42 @@ describe("instanceLabel", () => {
     );
   });
 
+  it("prefers a user label, then the login email, then the plan fallback", () => {
+    const email = "user@example.test";
+    const chatGpt: ProviderInstanceView = {
+      ...baseInstance,
+      id: "chatgpt:default",
+      providerKind: "chatgpt",
+      loginEmail: email,
+      snapshot: {
+        providerKind: "chatgpt",
+        accountLabel: "ChatGPT Plus",
+        source: "web-session",
+        fetchedAt: 1,
+        metrics: [],
+      },
+    };
+    expect(instanceLabel({ ...chatGpt, userLabel: " Personal " })).toBe(
+      "Personal",
+    );
+    expect(instanceLabel(chatGpt)).toBe(email);
+    expect(instanceLabel({ ...chatGpt, loginEmail: "   " })).toBe("ChatGPT Plus");
+
+    const claude: ProviderInstanceView = {
+      ...baseInstance,
+      id: "claude:default",
+      providerKind: "claude",
+      snapshot: {
+        providerKind: "claude",
+        accountLabel: "Claude Max",
+        source: "web-session",
+        fetchedAt: 1,
+        metrics: [],
+      },
+    };
+    expect(instanceLabel(claude)).toBe("Claude Max");
+  });
+
   it("never exposes URL credentials or paths as the dynamic-origin fallback", () => {
     expect(
       dynamicOriginHostname({

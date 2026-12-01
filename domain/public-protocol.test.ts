@@ -190,6 +190,15 @@ describe("public side-panel protocol", () => {
     expect(() =>
       parseAppViewState(instance({ cookie: "synthetic-session-cookie" })),
     ).toThrow("Missing application state");
+    expect(
+      parseAppViewState(instance({ loginEmail: "user@example.test" })).instances[0],
+    ).toMatchObject({ loginEmail: "user@example.test" });
+    expect(() =>
+      parseAppViewState(instance({ loginEmail: "not an email" })),
+    ).toThrow("Missing application state");
+    expect(() =>
+      parseAppViewState(instance({ loginEmail: " user@example.test " })),
+    ).toThrow("Missing application state");
   });
 
   test("rejects an unsafe public New API base URL", () => {

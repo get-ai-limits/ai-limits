@@ -19,6 +19,10 @@ import {
   type InstanceAppState,
   type ProviderInstanceRecord,
 } from "../domain/model";
+import {
+  normalizeLoginEmail,
+  providerKeepsLoginEmail,
+} from "../domain/login-email";
 import { isProviderKind, type ProviderKind } from "../providers/catalog";
 import { providerRegistry } from "../providers/registry";
 
@@ -592,10 +596,14 @@ function normalizeInstance(
     value.userLabel.trim().length <= 128
       ? value.userLabel.trim()
       : undefined;
+  const loginEmail = providerKeepsLoginEmail(value.providerKind)
+    ? normalizeLoginEmail(value.loginEmail)
+    : undefined;
   return {
     id: value.id,
     providerKind: value.providerKind,
     ...(userLabel === undefined ? {} : { userLabel }),
+    ...(loginEmail === undefined ? {} : { loginEmail }),
     ...(value.hidden === true ? { hidden: true as const } : {}),
     ...(value.pinned === true ? { pinned: true as const } : {}),
     config,

@@ -2412,4 +2412,52 @@ describe("generic provider instance service", () => {
       "savedSignIn",
     );
   });
+
+  test("disconnect and delete-all remove a stored login email", async () => {
+    const chatgptEmail = "user@example.test";
+    const cursorEmail = "other@example.test";
+    const chatgpt = "chatgpt:550e8400-e29b-41d4-a716-446655440010" as const;
+    const cursor = "cursor:550e8400-e29b-41d4-a716-446655440011" as const;
+    const record = (
+      id: typeof chatgpt | typeof cursor,
+      providerKind: "chatgpt" | "cursor",
+      loginEmail: string,
+    ): ProviderInstanceRecord => ({
+      id,
+      providerKind,
+      loginEmail,
+      config: { kind: "fixed" },
+      access: "granted",
+      createdAt: NOW,
+      history: [
+        {
+          observedAt: NOW,
+          metrics: [{ type: "quota", metricId: "primary", usedRatio: 0.2 }],
+        },
+      ],
+    });
+    await seed(record(chatgpt, "chatgpt", chatgptEmail));
+    await seed(record(cursor, "cursor", cursorEmail));
+    let permissionPresent = true;
+    vi.mocked(browser.permissions.contains).mockImplementation(
+      async () => permissionPresent as never,
+    );
+    vi.spyOn(browser.permissions, "remove").mockImplementation(async () => {
+      permissionPresent = false;
+      return true as never;
+    });
+    const service = createProviderService({ clock: () => NOW });
+
+    await expect(service.disconnectInstance(chatgpt)).resolves.toMatchObject({
+      localDataDeleted: true,
+    });
+
+    const afterDisconnect = JSON.stringify(await browser.storage.local.get(null));
+    expect(afterDisconnect).not.toContain(chatgptEmail);
+    expect((await connectionRepository.get(cursor))?.loginEmail).toBe(cursorEmail);
+
+    await expect(service.deleteAllLocalData()).resolves.toEqual({ result: "deleted" });
+    expect(JSON.stringify(await browser.storage.local.get(null))).not.toContain(cursorEmail);
+    expect(JSON.stringify(await browser.storage.local.get(null))).not.toContain(chatgptEmail);
+  });
 });

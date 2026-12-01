@@ -36,6 +36,11 @@ export type CollectionResult =
        * served it, `saved` when the stored copy did.
        */
       readSource?: "browser" | "saved";
+      /**
+       * Login email from a sign-in response this adapter already read.
+       * Display text for the account name. Never part of the snapshot.
+       */
+      loginEmail?: string;
     }
   | { ok: false; health: ProviderHealth }
   | {
