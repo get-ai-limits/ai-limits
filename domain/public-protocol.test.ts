@@ -159,6 +159,39 @@ describe("public side-panel protocol", () => {
     );
   });
 
+  test("carries a read source and a saved sign-in flag, and nothing else", () => {
+    const instance = (extra: Record<string, unknown>) => ({
+      preferences: { displayMode: "used", autoRefresh: true, hideExhausted: false },
+      providers,
+      instances: [
+        {
+          id: "cursor:default",
+          providerKind: "cursor",
+          access: "granted",
+          createdAt: 10,
+          history: [],
+          ...extra,
+        },
+      ],
+    });
+    const parsed = parseAppViewState(
+      instance({ readSource: "saved", savedSignIn: true }),
+    );
+    expect(parsed.instances[0]).toMatchObject({
+      readSource: "saved",
+      savedSignIn: true,
+    });
+    expect(() => parseAppViewState(instance({ readSource: "replay" }))).toThrow(
+      "Missing application state",
+    );
+    expect(() =>
+      parseAppViewState(instance({ savedSignIn: false })),
+    ).toThrow("Missing application state");
+    expect(() =>
+      parseAppViewState(instance({ cookie: "synthetic-session-cookie" })),
+    ).toThrow("Missing application state");
+  });
+
   test("rejects an unsafe public New API base URL", () => {
     const baseUrl = "https://relay.example/gateway?token=synthetic-secret";
     expect(() =>

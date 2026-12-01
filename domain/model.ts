@@ -33,6 +33,12 @@ export interface ProviderInstanceRecord {
    * used to keep another signed-in account's usage out of this connection.
    */
   accountKey?: string;
+  /**
+   * Which path served the last successful read for a provider that keeps a
+   * saved sign-in. Absent for every other provider, and left unchanged when a
+   * later read fails. Never a cookie or an account identifier.
+   */
+  readSource?: "browser" | "saved";
 }
 
 export interface InstanceAppState {
@@ -219,7 +225,12 @@ export function sanitizedFailureGuidance(
 }
 
 export type ProviderRefreshOutcome =
-  | { kind: "success"; snapshot: UsageSnapshot }
+  | {
+      kind: "success";
+      snapshot: UsageSnapshot;
+      /** Which path served this read. Absent unless the provider saves sign-ins. */
+      readSource?: "browser" | "saved";
+    }
   | { kind: "deferred"; reason: DeferredReason; retryAt?: number }
   | {
       kind: "failure";

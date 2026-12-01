@@ -183,7 +183,11 @@ export function projectRefreshReport(report: RefreshReport): RefreshReport {
   };
 }
 
-export function projectAppViewState(state: InstanceAppState): AppViewState {
+export function projectAppViewState(
+  state: InstanceAppState,
+  /** Connections that currently have a saved sign-in copy. */
+  savedSignInIds: ReadonlySet<string> = new Set(),
+): AppViewState {
   return {
     preferences: {
       displayMode: state.preferences.displayMode,
@@ -211,6 +215,11 @@ export function projectAppViewState(state: InstanceAppState): AppViewState {
         : { userLabel: instance.userLabel }),
       ...(instance.hidden ? { hidden: true as const } : {}),
       ...(instance.pinned ? { pinned: true as const } : {}),
+      ...(providerRegistry[instance.providerKind].savedSession &&
+      instance.readSource !== undefined
+        ? { readSource: instance.readSource }
+        : {}),
+      ...(savedSignInIds.has(instance.id) ? { savedSignIn: true as const } : {}),
       ...(instance.config.kind === "dynamic-origin"
         ? {
             baseUrl: instance.config.baseUrl,

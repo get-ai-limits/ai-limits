@@ -155,7 +155,7 @@ describe("collectWithSavedSession", () => {
       environment: env,
     });
 
-    expect(result).toEqual(success(KEY_A));
+    expect(result).toEqual({ ...success(KEY_A), readSource: "browser" });
     expect(saved).not.toHaveBeenCalled();
     await expect(readSavedSession(A)).resolves.toEqual({
       cookies: [{ name: "Session", value: "live-a", expirationDate: 4_000_000_000 }],
@@ -212,7 +212,7 @@ describe("collectWithSavedSession", () => {
       environment: env,
     });
 
-    expect(result).toEqual(success(KEY_A));
+    expect(result).toEqual({ ...success(KEY_A), readSource: "saved" });
     expect(live).not.toHaveBeenCalled();
     expect(credentials).toBe("omit");
     expect(ruleDuringRequest).toEqual({

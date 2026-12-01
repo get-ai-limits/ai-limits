@@ -24,6 +24,7 @@ import { savedSessionSpecs } from "../providers/saved-session-specs";
 import { providerRegistry } from "../providers/registry";
 import type { ProviderPackage } from "../providers/types";
 import { initializeCredentialVault } from "../storage/credentials";
+import { savedSignInInstanceIds } from "../storage/saved-sessions";
 import { migrateLegacyStorageInPlace } from "../storage/migration";
 import { PERMISSION_INTENT_SWEEP_ALARM } from "../background/permission-intents";
 import { registerToolbarPanel } from "../background/toolbar-panel";
@@ -116,7 +117,12 @@ async function activateBackground(
   await service.reconcilePermissions();
   await reconcileAlarm();
 
-  const currentView = async () => projectAppViewState(await service.getState());
+  const viewOf = async (state: InstanceAppState) =>
+    projectAppViewState(
+      state,
+      new Set(await savedSignInInstanceIds(options.now())),
+    );
+  const currentView = async () => viewOf(await service.getState());
   const stateAfterAlarmReconciliation = async () => {
     await reconcileAlarm();
     return service.getState();
@@ -126,7 +132,7 @@ async function activateBackground(
       const report = await service.refreshAll("manual_all");
       const state = await stateAfterAlarmReconciliation();
       return {
-        state: projectAppViewState(state),
+        state: await viewOf(state),
         report: projectRefreshReport(report),
       };
     },
@@ -150,7 +156,7 @@ async function activateBackground(
       );
       const state = await stateAfterAlarmReconciliation();
       return {
-        state: projectAppViewState(state),
+        state: await viewOf(state),
         report: projectRefreshReport(report),
         ...(signIn === undefined ? {} : { signIn }),
       };
@@ -165,7 +171,7 @@ async function activateBackground(
       return {
         ...result,
         report: projectRefreshReport(result.report),
-        state: projectAppViewState(state),
+        state: await viewOf(state),
       };
     },
     async refreshInstance(instanceId) {
@@ -175,7 +181,7 @@ async function activateBackground(
       );
       const state = await stateAfterAlarmReconciliation();
       return {
-        state: projectAppViewState(state),
+        state: await viewOf(state),
         report: projectRefreshReport(report),
       };
     },
@@ -198,7 +204,7 @@ async function activateBackground(
     async disconnectInstance(instanceId) {
       const result = await service.disconnectInstance(instanceId);
       const state = await stateAfterAlarmReconciliation();
-      return { state: projectAppViewState(state), result };
+      return { state: await viewOf(state), result };
     },
     getState: currentView,
     async setDisplayMode(mode) {
@@ -220,7 +226,7 @@ async function activateBackground(
     async deleteLocalData() {
       const result = await service.deleteAllLocalData();
       const state = await stateAfterAlarmReconciliation();
-      return { state: projectAppViewState(state), ...result };
+      return { state: await viewOf(state), ...result };
     },
   });
 

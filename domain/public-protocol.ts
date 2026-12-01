@@ -193,6 +193,10 @@ export interface ProviderInstanceView {
   userLabel?: string;
   hidden?: true;
   pinned?: true;
+  /** Last successful read path. Present only for providers with saved sign-ins. */
+  readSource?: "browser" | "saved";
+  /** A saved sign-in copy exists for this connection. Absent otherwise. */
+  savedSignIn?: true;
   baseUrl?: string;
   origin?: string;
   access: "required" | "granted";
@@ -939,7 +943,7 @@ function parseProviderInstanceView(value: unknown): ProviderInstanceView {
     !hasExactKeys(
       value,
       ["id", "providerKind", "access", "createdAt", "history"],
-      ["userLabel", "hidden", "pinned", "baseUrl", "origin", "snapshot", "lastAttempt"],
+      ["userLabel", "hidden", "pinned", "readSource", "savedSignIn", "baseUrl", "origin", "snapshot", "lastAttempt"],
     ) ||
     !isProviderInstanceId(value.id) ||
     !isProviderKind(value.providerKind) ||
@@ -951,6 +955,10 @@ function parseProviderInstanceView(value: unknown): ProviderInstanceView {
       (!isSafeText(value.userLabel, 128) || value.userLabel.trim() !== value.userLabel)) ||
     (Object.hasOwn(value, "hidden") && value.hidden !== true) ||
     (Object.hasOwn(value, "pinned") && value.pinned !== true) ||
+    (Object.hasOwn(value, "readSource") &&
+      value.readSource !== "browser" &&
+      value.readSource !== "saved") ||
+    (Object.hasOwn(value, "savedSignIn") && value.savedSignIn !== true) ||
     (Object.hasOwn(value, "baseUrl") && !isSafePublicBaseUrl(value.baseUrl)) ||
     (Object.hasOwn(value, "origin") && !isNormalizedOrigin(value.origin)) ||
     (Object.hasOwn(value, "snapshot") && !isUsageSnapshot(value.snapshot)) ||
@@ -966,6 +974,10 @@ function parseProviderInstanceView(value: unknown): ProviderInstanceView {
     ...(value.userLabel === undefined ? {} : { userLabel: value.userLabel as string }),
     ...(value.hidden === true ? { hidden: true as const } : {}),
     ...(value.pinned === true ? { pinned: true as const } : {}),
+    ...(value.readSource === "browser" || value.readSource === "saved"
+      ? { readSource: value.readSource }
+      : {}),
+    ...(value.savedSignIn === true ? { savedSignIn: true as const } : {}),
     ...(value.baseUrl === undefined ? {} : { baseUrl: value.baseUrl as string }),
     ...(value.origin === undefined ? {} : { origin: value.origin as string }),
     access: value.access,
