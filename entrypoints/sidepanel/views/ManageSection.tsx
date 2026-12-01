@@ -13,8 +13,14 @@ export interface ManageAccount {
   hidden: boolean;
   /** An API-key account offers Replace key. */
   replaceKey: boolean;
-  /** A session account offers Reconnect when Settings would. */
+  /** A session account offers sign-in again when Settings would. */
   reconnect: boolean;
+  /**
+   * Why the account needs signing in again. Absent when reconnect is false.
+   * `replaced` is another account in the browser; `ended` is a saved sign-in
+   * that is missing or finished.
+   */
+  reconnectReason?: "replaced" | "ended";
 }
 
 export const MANAGE_SECTION_ID = "provider-manage";
@@ -246,16 +252,30 @@ export function ManageSection({
                   </button>
                 ) : null}
                 {account.reconnect ? (
-                  <button
-                    type="button"
-                    aria-label={l10n.t("settings.reconnectNamed", {
-                      label: account.label,
-                    })}
-                    data-focus-key={`manage-reconnect-${account.instanceId}`}
-                    onClick={() => onReconnectInstance(account.instanceId)}
-                  >
-                    <span aria-hidden="true">{l10n.t("common.reconnect")}</span>
-                  </button>
+                  <div className="provider-manage__signin">
+                    <button
+                      type="button"
+                      className="provider-manage__signin-action"
+                      aria-label={l10n.t("providerDetail.signInAgainNamed", {
+                        label: account.label,
+                      })}
+                      data-focus-key={`manage-reconnect-${account.instanceId}`}
+                      onClick={() => onReconnectInstance(account.instanceId)}
+                    >
+                      <span aria-hidden="true">
+                        {l10n.t("providerDetail.signInAgain")}
+                      </span>
+                    </button>
+                    {account.reconnectReason ? (
+                      <p className="provider-manage__signin-reason">
+                        {l10n.t(
+                          account.reconnectReason === "replaced"
+                            ? "providerDetail.signInAgainReplaced"
+                            : "providerDetail.signInAgainEnded",
+                        )}
+                      </p>
+                    ) : null}
+                  </div>
                 ) : null}
                 {confirmingDisconnect ? null : (
                   <button

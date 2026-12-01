@@ -471,6 +471,9 @@ export function providerView(
     detailTables: snapshot?.detailTables,
     now,
     usagePageUrl: providerPresentation(provider.providerKind).usagePageUrl,
+    ...(provider.readSource === "browser" || provider.readSource === "saved"
+      ? { readSource: provider.readSource }
+      : {}),
   };
 }
 
@@ -929,6 +932,9 @@ export function Cockpit({
             return [];
           }
           const availability = providerAvailability(state, instance.providerKind);
+          const reconnect =
+            availability.credentialKind !== "api-key" &&
+            needsSignInSwitch(instance, state.instances, state.providers);
           return [
             {
               instanceId: instance.id,
@@ -936,9 +942,16 @@ export function Cockpit({
               ...(instance.userLabel ? { userLabel: instance.userLabel } : {}),
               hidden: instance.hidden === true,
               replaceKey: availability.credentialKind === "api-key",
-              reconnect:
-                availability.credentialKind !== "api-key" &&
-                needsSignInSwitch(instance, state.instances, state.providers),
+              reconnect,
+              ...(reconnect
+                ? {
+                    reconnectReason:
+                      instance.lastAttempt?.outcome.kind === "failure" &&
+                      instance.lastAttempt.outcome.category === "signed_out"
+                        ? ("ended" as const)
+                        : ("replaced" as const),
+                  }
+                : {}),
             },
           ];
         })
