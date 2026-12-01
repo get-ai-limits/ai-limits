@@ -55,6 +55,10 @@ import {
   screenUsesInstance,
   type CockpitNavigationState,
   type CockpitScreen,
+  loadNavigation,
+  navigationDepth,
+  parseHistoryState,
+  saveNavigation,
 } from "./navigation";
 import { AddProviderView } from "./views/AddProviderView";
 import { FirstRunView } from "./views/FirstRunView";
@@ -525,11 +529,81 @@ export function Cockpit({
   onSetInstanceHidden = () => undefined,
 }: CockpitProps) {
   const mode = state.preferences.displayMode;
-  const [navigation, setNavigation] = useState<CockpitNavigationState>({
-    current: { name: "overview" },
-    backStack: [],
+  // One marker for this mount. The initializer reads it to tell this
+  // panel's history entry from one an earlier mount left behind.
+  const historyMarker = useRef<object | null>(null);
+  if (historyMarker.current === null) historyMarker.current = {};
+  const [navigation, setNavigation] = useState<CockpitNavigationState>(() => {
+    const stored = loadNavigation(
+      typeof sessionStorage === "undefined" ? undefined : sessionStorage,
+    );
+    if (typeof history === "undefined") return stored;
+    const marker = historyMarker.current;
+    const current = history.state as { marker?: object } | null;
+    const sameMarker = current?.marker === marker;
+    const fromHistory = sameMarker ? parseHistoryState(history.state) : undefined;
+    return fromHistory ?? stored;
   });
   const view = navigation.current;
+  const navigationRef = useRef(navigation);
+  navigationRef.current = navigation;
+  // The panel reloads into the same screen. The browser back button walks
+  // the same stack, so every change is one history entry.
+  const historyReady = useRef(false);
+  const applyingHistory = useRef(false);
+  const suppressHistory = useRef(false);
+  useEffect(() => {
+    saveNavigation(
+      typeof sessionStorage === "undefined" ? undefined : sessionStorage,
+      navigation,
+    );
+    if (typeof history === "undefined") return;
+    // A popstate, or the in-panel Back, already moved the browser history.
+    if (applyingHistory.current) {
+      applyingHistory.current = false;
+      return;
+    }
+    const entry = { cockpit: navigation, marker: historyMarker.current };
+    if (!historyReady.current) {
+      const current = history.state as { marker?: object } | null;
+      if (current?.marker !== historyMarker.current) {
+        history.replaceState(entry, "");
+      }
+      historyReady.current = true;
+      return;
+    }
+    // Only a screen that actually changed earns a browser history entry.
+    if (parseHistoryState(history.state)) {
+      const same =
+        JSON.stringify(parseHistoryState(history.state)) ===
+        JSON.stringify(navigation);
+      if (same) return;
+    }
+    if (suppressHistory.current) {
+      suppressHistory.current = false;
+      history.replaceState(entry, "");
+      return;
+    }
+    history.pushState(entry, "");
+  }, [navigation]);
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const onPopState = (event: PopStateEvent) => {
+      const restored = parseHistoryState(event.state);
+      if (!restored) return;
+      applyingHistory.current = true;
+      const depth = navigationDepth(navigationRef.current, restored);
+      if (depth > 0) {
+        restoreFocusTarget.current =
+          focusBackStack.current[focusBackStack.current.length - depth] ?? null;
+        focusBackStack.current = focusBackStack.current.slice(0, -depth);
+      }
+      setConfirmDelete(false);
+      setNavigation(restored);
+    };
+    window.addEventListener("popstate", onPopState);
+    return () => window.removeEventListener("popstate", onPopState);
+  }, []);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [historySelection, setHistorySelection] = useState<
     Partial<Record<ProviderInstanceId, string>>
@@ -590,9 +664,16 @@ export function Cockpit({
       return;
     }
 
+    // The in-panel Back and the browser Back land on the same screen. The
+    // browser Back restores the entry it already holds, so this one only
+    // moves the browser history without pushing a new entry.
+    suppressHistory.current = true;
     restoreFocusTarget.current = focusBackStack.current.pop() ?? null;
     setConfirmDelete(false);
     setNavigation(next);
+    if (typeof history !== "undefined" && historyReady.current) {
+      history.back();
+    }
   };
 
   const goHome = () => {
@@ -604,9 +685,23 @@ export function Cockpit({
 
   const disconnectInstance = (instanceId: ProviderInstanceId) => {
     onDisconnectInstance(instanceId);
+    const providerKind = state.instances.find(
+      (instance) => instance.id === instanceId,
+    )?.providerKind;
+    const remainingProviderAccounts = providerKind
+      ? state.instances.filter(
+          (instance) =>
+            instance.providerKind === providerKind &&
+            instance.id !== instanceId &&
+            instance.access === "granted",
+        ).length
+      : undefined;
     const next = navigateCockpit(navigation, {
       type: "dropInstance",
       instanceId,
+      ...(remainingProviderAccounts !== undefined
+        ? { remainingProviderAccounts }
+        : {}),
     });
     if (next === navigation) {
       return;
@@ -778,7 +873,7 @@ export function Cockpit({
   };
   const historyBackLabel =
     previousScreen?.name === "provider"
-      ? labelForInstance(previousScreen.instanceId)
+      ? localizeProviderName(previousScreen.providerKind)
       : previousScreen?.name === "overview"
         ? l10n.t("common.overview")
         : previousScreen?.name === "settings"
@@ -786,7 +881,7 @@ export function Cockpit({
           : l10n.t("common.back");
   const apiKeyBackLabel =
     previousScreen?.name === "provider"
-      ? labelForInstance(previousScreen.instanceId)
+      ? localizeProviderName(previousScreen.providerKind)
       : previousScreen?.name === "add-provider"
         ? l10n.t("common.addProvider")
       : previousScreen?.name === "settings"
@@ -798,26 +893,35 @@ export function Cockpit({
                 "dynamic-origin"
             ? l10n.t("navigation.connectYourProviders")
           : l10n.t("common.overview");
-  const detailRecord =
+  const providerAccounts =
     view.name === "provider"
-      ? state.instances.find(
-          (instance) =>
-            instance.id === view.instanceId &&
-            instance.access === "granted",
+      ? state.instances.flatMap((instance) =>
+          instance.providerKind === view.providerKind &&
+          instance.access === "granted"
+            ? [
+                withSignInSwitch(
+                  providerView(
+                    instance,
+                    mode,
+                    now,
+                    labelsByInstance.get(instance.id)!,
+                    providerAvailability(state, instance.providerKind)
+                      .recoveryGuidance,
+                  ),
+                  instance,
+                ),
+              ]
+            : [],
         )
-      : undefined;
-  const detailProvider = detailRecord
-    ? withSignInSwitch(
-        providerView(
-          detailRecord,
-          mode,
-          now,
-          labelsByInstance.get(detailRecord.id)!,
-          providerAvailability(state, detailRecord.providerKind).recoveryGuidance,
-        ),
-        detailRecord,
-      )
-    : undefined;
+      : [];
+  // A provider page opened at an account that has since gone stays on the
+  // page while another account remains. With none left, Overview is the
+  // sensible landing: the page has nothing to show.
+  const providerPageEmpty =
+    view.name === "provider" && providerAccounts.length === 0;
+  useEffect(() => {
+    if (providerPageEmpty) goHome();
+  }, [providerPageEmpty]);
   const activeHistoryInstanceId =
     view.name === "history" ? view.instanceId : undefined;
   const activeHistoryMetricId = activeHistoryInstanceId
@@ -1006,11 +1110,31 @@ export function Cockpit({
           highlightInstanceId={view.instanceId}
           addProviderButtonRef={settingsAddProviderButton}
           closeLabel={
-            previousScreen?.name === "provider"
-              ? labelForInstance(previousScreen.instanceId)
+            previousScreen?.name === "provider" &&
+            state.instances.some(
+              (instance) =>
+                instance.providerKind === previousScreen.providerKind &&
+                instance.access === "granted",
+            )
+              ? localizeProviderName(previousScreen.providerKind)
               : l10n.t("common.overview")
           }
-          onClose={popScreen}
+          onClose={() => {
+            // The provider page behind Settings is gone when its last
+            // account was just disconnected. Back then means Overview.
+            if (
+              previousScreen?.name === "provider" &&
+              !state.instances.some(
+                (instance) =>
+                  instance.providerKind === previousScreen.providerKind &&
+                  instance.access === "granted",
+              )
+            ) {
+              goHome();
+              return;
+            }
+            popScreen();
+          }}
           onAddProvider={() =>
             pushScreen({ name: "add-provider" }, "settings-add-provider")
           }
@@ -1038,8 +1162,10 @@ export function Cockpit({
         />
       ) : view.name === "provider" ? (
         <ProviderDetailView
-          provider={detailProvider}
-          operation={providerOperations[view.instanceId]}
+          providerKind={view.providerKind}
+          accounts={providerAccounts}
+          operations={providerOperations}
+          deepLink={view.deepLink}
           onBack={popScreen}
           onHome={goHome}
           onRefreshInstance={onRefreshInstance}
@@ -1047,10 +1173,7 @@ export function Cockpit({
             openHistory(
               instanceId,
               focusKey ?? `provider-history-${instanceId}`,
-              metricId ??
-                (detailRecord?.snapshot
-                  ? historyMetrics(detailRecord.snapshot, detailRecord.providerKind)[0]?.id
-                  : undefined),
+              metricId,
             )
           }
           onOpenSettings={(instanceId) =>
@@ -1094,12 +1217,20 @@ export function Cockpit({
             pushScreen({ name: "add-provider" }, "overview-add-provider")
           }
           onRefreshInstance={onRefreshInstance}
-          onOpenProvider={(instanceId) =>
+          onOpenProvider={(instanceId) => {
+            const kind = state.instances.find(
+              (instance) => instance.id === instanceId,
+            )?.providerKind;
+            if (!kind) return;
             pushScreen(
-              { name: "provider", instanceId },
+              {
+                name: "provider",
+                providerKind: kind,
+                deepLink: { at: "account", instanceId },
+              },
               `overview-provider-${instanceId}`,
-            )
-          }
+            );
+          }}
           onOpenHistory={(instanceId, metricId) =>
             openHistory(
               instanceId,
