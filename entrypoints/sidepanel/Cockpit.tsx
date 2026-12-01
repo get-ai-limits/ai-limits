@@ -729,9 +729,13 @@ export function Cockpit({
     const focusKey =
       view.name === "settings"
         ? `settings-replace-api-key-${instanceId}`
-        : mode === "replace"
-          ? `overview-replace-api-key-${instanceId}`
-          : `connect-provider-${providerKind}`;
+        : view.name === "provider"
+          ? mode === "replace"
+            ? `manage-replace-${instanceId}`
+            : `manage-add-account-${providerKind}`
+          : mode === "replace"
+            ? `overview-replace-api-key-${instanceId}`
+            : `connect-provider-${providerKind}`;
     pushScreen(
       {
         name: "api-key-connect",
@@ -768,7 +772,9 @@ export function Cockpit({
           name: "add-account",
           providerKind: providerKind as BrowserSessionProviderKind,
         },
-        `connect-provider-${providerKind}`,
+        view.name === "provider"
+          ? `manage-add-account-${providerKind}`
+          : `connect-provider-${providerKind}`,
       );
       return;
     }
@@ -914,6 +920,36 @@ export function Cockpit({
             : [],
         )
       : [];
+  const manageAccounts =
+    view.name === "provider"
+      ? state.instances.flatMap((instance) => {
+          if (
+            instance.providerKind !== view.providerKind ||
+            instance.access !== "granted"
+          ) {
+            return [];
+          }
+          const availability = providerAvailability(state, instance.providerKind);
+          return [
+            {
+              instanceId: instance.id,
+              label: labelsByInstance.get(instance.id)!,
+              ...(instance.userLabel ? { userLabel: instance.userLabel } : {}),
+              hidden: instance.hidden === true,
+              replaceKey: availability.credentialKind === "api-key",
+              reconnect:
+                availability.credentialKind !== "api-key" &&
+                needsSignInSwitch(instance, state.instances, state.providers),
+            },
+          ];
+        })
+      : [];
+  const onAddAccount =
+    view.name === "provider" &&
+    providerAvailability(state, view.providerKind).cardinality === "multiple" &&
+    canCreateProviderInstance(state, view.providerKind)
+      ? () => connectProvider(view.providerKind)
+      : undefined;
   // A provider page opened at an account that has since gone stays on the
   // page while another account remains. With none left, Overview is the
   // sensible landing: the page has nothing to show.
@@ -1164,6 +1200,7 @@ export function Cockpit({
         <ProviderDetailView
           providerKind={view.providerKind}
           accounts={providerAccounts}
+          manageAccounts={manageAccounts}
           operations={providerOperations}
           deepLink={view.deepLink}
           onBack={popScreen}
@@ -1176,12 +1213,19 @@ export function Cockpit({
               metricId,
             )
           }
-          onOpenSettings={(instanceId) =>
-            pushScreen(
-              { name: "settings", instanceId },
-              `provider-settings-${instanceId}`,
+          onRenameInstance={onRenameInstance}
+          onSetInstanceHidden={onSetInstanceHidden}
+          onReconnectInstance={(instanceId) =>
+            connectProvider(view.providerKind, instanceId)
+          }
+          onReplaceApiKey={(instanceId) =>
+            openApiKeyConnect(
+              view.providerKind as ApiKeyProviderKind,
+              "replace",
+              instanceId,
             )
           }
+          onAddAccount={onAddAccount}
           onDisconnectInstance={disconnectInstance}
         />
       ) : view.name === "history" ? (

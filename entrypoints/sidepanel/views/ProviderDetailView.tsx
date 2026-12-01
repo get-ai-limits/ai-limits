@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useRef } from "react";
 
 import { l10n } from "../../../i18n/index";
 import {
@@ -20,11 +20,21 @@ import { DetailTables } from "../components/DetailTables";
 import { QuotaBars } from "../components/QuotaBars";
 import { StatusChip } from "../components/StatusChip";
 import type { ProviderDeepLink } from "../navigation";
+import {
+  MANAGE_SECTION_ID,
+  ManageSection,
+  manageRowId,
+  type ManageAccount,
+} from "./ManageSection";
+
+export { MANAGE_SECTION_ID };
 
 export interface ProviderDetailViewProps {
   providerKind: ProviderKind;
   /** Every connected account of this provider, in saved order. */
   accounts: ProviderCardProps[];
+  /** The same accounts, with the options Manage needs. */
+  manageAccounts: ManageAccount[];
   operations: Partial<Record<ProviderInstanceId, ProviderOperation>>;
   /** Opens the page at one account, or at the Manage anchor. */
   deepLink?: ProviderDeepLink;
@@ -36,7 +46,15 @@ export interface ProviderDetailViewProps {
     metricId?: string,
     focusKey?: string,
   ) => void;
-  onOpenSettings: (instanceId: ProviderInstanceId) => void;
+  onRenameInstance: (
+    instanceId: ProviderInstanceId,
+    userLabel?: string,
+  ) => Promise<boolean>;
+  onSetInstanceHidden: (instanceId: ProviderInstanceId, hidden: boolean) => void;
+  onReconnectInstance: (instanceId: ProviderInstanceId) => void;
+  onReplaceApiKey: (instanceId: ProviderInstanceId) => void;
+  /** Absent when this provider cannot take another account. */
+  onAddAccount?: () => void;
   onDisconnectInstance: (instanceId: ProviderInstanceId) => void;
 }
 
@@ -44,8 +62,6 @@ export interface ProviderDetailViewProps {
 export function accountSectionId(instanceId: ProviderInstanceId): string {
   return `provider-account-${instanceId.replace(/[^a-zA-Z0-9_-]/g, "-")}`;
 }
-
-export const MANAGE_SECTION_ID = "provider-manage";
 
 function statusFor(
   provider: ProviderCardProps,
@@ -82,11 +98,30 @@ function statusFor(
   };
 }
 
+function scrollToManage(instanceId: ProviderInstanceId): void {
+  const row = document.getElementById(manageRowId(instanceId));
+  const target = row ?? document.getElementById(MANAGE_SECTION_ID);
+  if (!target) return;
+  const reduced =
+    typeof window.matchMedia === "function" &&
+    window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  if (typeof target.scrollIntoView === "function") {
+    target.scrollIntoView({
+      block: "start",
+      inline: "nearest",
+      behavior: reduced ? "auto" : "smooth",
+    });
+  }
+  const rename = row?.querySelector<HTMLElement>(
+    `[data-focus-key="manage-rename-${instanceId}"]`,
+  );
+  (rename ?? target).focus({ preventScroll: true });
+}
+
 function accountActions(
   provider: ProviderCardProps,
   operation: ProviderOperation | undefined,
   onRefreshInstance: (instanceId: ProviderInstanceId) => void,
-  onOpenSettings: (instanceId: ProviderInstanceId) => void,
 ): React.ReactNode {
   return (
     <>
@@ -108,14 +143,14 @@ function accountActions(
       <button
         className="icon-button"
         type="button"
-        aria-label={l10n.t("providerDetail.settingsNamed", {
+        aria-label={l10n.t("providerDetail.manageNamed", {
           label: provider.instanceLabel,
         })}
-        title={l10n.t("providerDetail.settingsNamed", {
+        title={l10n.t("providerDetail.manageNamed", {
           label: provider.instanceLabel,
         })}
-        data-focus-key={`provider-settings-${provider.instanceId}`}
-        onClick={() => onOpenSettings(provider.instanceId)}
+        data-focus-key={`provider-manage-${provider.instanceId}`}
+        onClick={() => scrollToManage(provider.instanceId)}
       >
         <Icon name="settings" />
       </button>
@@ -128,10 +163,7 @@ function AccountSection({
   operation,
   headed = true,
   actions,
-  onRefreshInstance,
   onOpenHistory,
-  onOpenSettings,
-  onDisconnectInstance,
 }: {
   provider: ProviderCardProps;
   operation?: ProviderOperation;
@@ -142,26 +174,12 @@ function AccountSection({
    * each account holds its own when the page lists several.
    */
   actions?: React.ReactNode;
-  onRefreshInstance: (instanceId: ProviderInstanceId) => void;
   onOpenHistory: (
     instanceId: ProviderInstanceId,
     metricId?: string,
     focusKey?: string,
   ) => void;
-  onOpenSettings: (instanceId: ProviderInstanceId) => void;
-  onDisconnectInstance: (instanceId: ProviderInstanceId) => void;
 }) {
-  const [confirmDisconnect, setConfirmDisconnect] = useState(false);
-  const disconnectTriggerRef = useRef<HTMLButtonElement>(null);
-  const restoreDisconnectFocus = useRef(false);
-
-  useEffect(() => {
-    if (!confirmDisconnect && restoreDisconnectFocus.current) {
-      restoreDisconnectFocus.current = false;
-      disconnectTriggerRef.current?.focus();
-    }
-  }, [confirmDisconnect]);
-
   const status = statusFor(provider, operation);
   const showingLastKnown =
     provider.hasSnapshot &&
@@ -318,54 +336,6 @@ function AccountSection({
               {l10n.t("connections.howItConnects")}
             </a>
           </p>
-          {confirmDisconnect ? (
-            <div
-              className="delete-confirmation connection-surface__confirm"
-              role="group"
-              aria-label={l10n.t("providerDetail.disconnectConfirmGroup")}
-            >
-              <p>{l10n.t("providerDetail.disconnectConfirmWarning")}</p>
-              <div className="confirmation-actions">
-                <button
-                  className="button button--danger"
-                  type="button"
-                  aria-label={l10n.t("providerDetail.disconnectConfirmNamed", {
-                    label: provider.instanceLabel,
-                  })}
-                  autoFocus
-                  onClick={() => onDisconnectInstance(provider.instanceId)}
-                >
-                  {l10n.t("providerDetail.disconnectConfirm")}
-                </button>
-                <button
-                  className="button button--secondary"
-                  type="button"
-                  aria-label={l10n.t("providerDetail.disconnectCancelNamed", {
-                    label: provider.instanceLabel,
-                  })}
-                  onClick={() => {
-                    restoreDisconnectFocus.current = true;
-                    setConfirmDisconnect(false);
-                  }}
-                >
-                  {l10n.t("common.cancel")}
-                </button>
-              </div>
-            </div>
-          ) : (
-            <button
-              ref={disconnectTriggerRef}
-              className="connection-surface__disconnect"
-              type="button"
-              aria-label={l10n.t("providerDetail.disconnectNamed", {
-                label: provider.instanceLabel,
-              })}
-              data-focus-key={`provider-disconnect-${provider.instanceId}`}
-              onClick={() => setConfirmDisconnect(true)}
-            >
-              <span aria-hidden="true">{l10n.t("common.disconnect")}</span>
-            </button>
-          )}
         </section>
       </article>
   );
@@ -374,13 +344,18 @@ function AccountSection({
 export function ProviderDetailView({
   providerKind,
   accounts,
+  manageAccounts,
   operations,
   deepLink,
   onBack,
   onHome,
   onRefreshInstance,
   onOpenHistory,
-  onOpenSettings,
+  onRenameInstance,
+  onSetInstanceHidden,
+  onReconnectInstance,
+  onReplaceApiKey,
+  onAddAccount,
   onDisconnectInstance,
 }: ProviderDetailViewProps) {
   const providerName = localizeProviderName(providerKind);
@@ -470,7 +445,6 @@ export function ProviderDetailView({
                 accounts[0],
                 operations[accounts[0].instanceId],
                 onRefreshInstance,
-                onOpenSettings,
               )
             : undefined
         }
@@ -488,24 +462,22 @@ export function ProviderDetailView({
                     account,
                     operations[account.instanceId],
                     onRefreshInstance,
-                    onOpenSettings,
                   )
                 : undefined
             }
-            onRefreshInstance={onRefreshInstance}
             onOpenHistory={onOpenHistory}
-            onOpenSettings={onOpenSettings}
-            onDisconnectInstance={onDisconnectInstance}
           />
         ))}
-        {/* #97 fills this anchor. The page only needs it as a scroll target. */}
-        <section
-          className="provider-manage"
-          id={MANAGE_SECTION_ID}
-          aria-label={l10n.t("providerDetail.manageTitle")}
-        >
-          <h2>{l10n.t("providerDetail.manageTitle")}</h2>
-        </section>
+        <ManageSection
+          providerKind={providerKind}
+          accounts={manageAccounts}
+          onRenameInstance={onRenameInstance}
+          onSetInstanceHidden={onSetInstanceHidden}
+          onReconnectInstance={onReconnectInstance}
+          onReplaceApiKey={onReplaceApiKey}
+          onAddAccount={onAddAccount}
+          onDisconnectInstance={onDisconnectInstance}
+        />
       </div>
     </section>
   );

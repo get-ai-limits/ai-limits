@@ -372,7 +372,7 @@ describe("Cockpit", () => {
       screen.queryByRole("heading", { name: "ChatGPT", level: 2 }),
     ).not.toBeInTheDocument();
     expect(screen.getByRole("region", { name: "ChatGPT detail" })).toBeVisible();
-    expect(screen.getByRole("button", { name: "Settings for ChatGPT" })).toBeVisible();
+    expect(screen.getByRole("button", { name: "Manage ChatGPT" })).toBeVisible();
     expect(screen.getByRole("button", { name: "Disconnect ChatGPT" })).toBeVisible();
     expect(screen.getByRole("region", { name: "Manage" })).toBeVisible();
   });
@@ -1512,7 +1512,7 @@ describe("Cockpit", () => {
       "href",
       "https://get-ai-limits.com/connections/#claude",
     );
-    expect(screen.getByRole("button", { name: "Settings for Claude" })).toBeVisible();
+    expect(screen.getByRole("button", { name: "Manage Claude" })).toBeVisible();
     expect(screen.getByRole("button", { name: "Disconnect Claude" })).toBeVisible();
   });
 
@@ -1808,32 +1808,7 @@ describe("Cockpit", () => {
     expectWindow("5-hour messages");
   });
 
-  it("returns from Settings to the Provider that invoked it", () => {
-    renderCockpit();
-
-    fireEvent.click(
-      screen.getByRole("button", { name: "Open ChatGPT details" }),
-    );
-    const settings = screen.getByRole("button", {
-      name: "Settings for ChatGPT",
-    });
-    settings.focus();
-    fireEvent.click(settings);
-
-    expect(
-      screen.getByRole("region", { name: "Provider settings" }),
-    ).toBeVisible();
-    expect(screen.queryByRole("article", { name: "ChatGPT" })).not.toBeInTheDocument();
-
-    fireEvent.click(screen.getByRole("button", { name: "ChatGPT" }));
-
-    expect(screen.getByRole("article", { name: "ChatGPT" })).toBeVisible();
-    expect(
-      screen.getByRole("button", { name: "Settings for ChatGPT" }),
-    ).toHaveFocus();
-  });
-
-  it("scrolls, highlights, and focuses the provider row opened from that provider", () => {
+  it("scrolls to that account in Manage from the provider gear", () => {
     const scrollIntoView = vi.fn();
     const originalScrollIntoView = HTMLElement.prototype.scrollIntoView;
     HTMLElement.prototype.scrollIntoView = scrollIntoView;
@@ -1842,24 +1817,27 @@ describe("Cockpit", () => {
       fireEvent.click(
         screen.getByRole("button", { name: "Open Demo relay A details" }),
       );
+      scrollIntoView.mockClear();
       document.documentElement.scrollTop = 180;
       document.body.scrollTop = 180;
       fireEvent.click(
-        screen.getByRole("button", { name: "Settings for Demo relay A" }),
+        screen.getByRole("button", { name: "Manage Demo relay A" }),
       );
 
-      const row = document.querySelector(
-        "[data-settings-instance='newapi:default']",
-      );
-      expect(row).toHaveClass("settings-provider-row--target");
+      const row = document.getElementById("manage-account-newapi-default");
+      expect(
+        screen.queryByRole("region", { name: "Provider settings" }),
+      ).not.toBeInTheDocument();
+      expect(document.querySelector(".settings-provider-row--target")).toBeNull();
       expect(
         screen.getByRole("button", { name: "Rename Demo relay A" }),
       ).toHaveFocus();
       expect(scrollIntoView).toHaveBeenCalledWith({
-        block: "nearest",
+        block: "start",
         inline: "nearest",
         behavior: "smooth",
       });
+      expect(scrollIntoView.mock.instances.at(-1)).toBe(row);
       expect(document.documentElement.scrollTop).toBe(180);
       expect(document.body.scrollTop).toBe(180);
     } finally {
@@ -1867,7 +1845,7 @@ describe("Cockpit", () => {
     }
   });
 
-  it("highlights the provider row without smooth scrolling when reduced motion is set", () => {
+  it("scrolls Manage without a smooth animation when reduced motion is set", () => {
     const scrollIntoView = vi.fn();
     const originalScrollIntoView = HTMLElement.prototype.scrollIntoView;
     const originalMatchMedia = window.matchMedia;
@@ -1884,49 +1862,50 @@ describe("Cockpit", () => {
       fireEvent.click(
         screen.getByRole("button", { name: "Open Demo relay A details" }),
       );
+      scrollIntoView.mockClear();
       fireEvent.click(
-        screen.getByRole("button", { name: "Settings for Demo relay A" }),
+        screen.getByRole("button", { name: "Manage Demo relay A" }),
       );
 
       expect(
-        document.querySelector("[data-settings-instance='newapi:default']"),
-      ).toHaveClass("settings-provider-row--target");
+        screen.queryByRole("region", { name: "Provider settings" }),
+      ).not.toBeInTheDocument();
+      expect(document.querySelector(".settings-provider-row--target")).toBeNull();
       expect(scrollIntoView).toHaveBeenCalledWith({
-        block: "nearest",
+        block: "start",
         inline: "nearest",
         behavior: "auto",
       });
+      expect(
+        screen.getByRole("button", { name: "Rename Demo relay A" }),
+      ).toHaveFocus();
     } finally {
       HTMLElement.prototype.scrollIntoView = originalScrollIntoView;
       window.matchMedia = originalMatchMedia;
     }
   });
 
-  it("removes the provider-row highlight so it does not linger", () => {
-    vi.useFakeTimers();
+  it("scrolls Manage again when the gear is used twice", () => {
+    const scrollIntoView = vi.fn();
+    const originalScrollIntoView = HTMLElement.prototype.scrollIntoView;
+    HTMLElement.prototype.scrollIntoView = scrollIntoView;
     try {
       renderCockpit();
       fireEvent.click(
         screen.getByRole("button", { name: "Open ChatGPT details" }),
       );
-      fireEvent.click(
-        screen.getByRole("button", { name: "Settings for ChatGPT" }),
-      );
+      scrollIntoView.mockClear();
+      const gear = screen.getByRole("button", { name: "Manage ChatGPT" });
+      fireEvent.click(gear);
+      fireEvent.click(gear);
 
-      const row = document.querySelector(
-        "[data-settings-instance='chatgpt:default']",
-      );
-      expect(row).toHaveClass("settings-provider-row--target");
-      act(() => {
-        vi.advanceTimersByTime(1599);
-      });
-      expect(row).toHaveClass("settings-provider-row--target");
-      act(() => {
-        vi.advanceTimersByTime(1);
-      });
-      expect(row).not.toHaveClass("settings-provider-row--target");
+      expect(scrollIntoView).toHaveBeenCalledTimes(2);
+      expect(
+        screen.queryByRole("region", { name: "Provider settings" }),
+      ).not.toBeInTheDocument();
+      expect(screen.getByRole("region", { name: "ChatGPT detail" })).toBeVisible();
     } finally {
-      vi.useRealTimers();
+      HTMLElement.prototype.scrollIntoView = originalScrollIntoView;
     }
   });
 
@@ -2108,45 +2087,229 @@ describe("Cockpit", () => {
     ).not.toBeInTheDocument();
   });
 
-  it("returns to Overview from Settings after disconnecting the provider that opened it", () => {
-    const onDisconnectInstance = vi.fn();
+  it("offers each account's Settings actions from Manage", async () => {
+    const onRenameInstance = vi.fn(async () => false);
+    const onSetInstanceHidden = vi.fn();
+    const onConnectProvider = vi.fn();
+    const onStartAddAccount = vi.fn(async () => ({ kind: "failed" as const }));
     render(
       <Cockpit
         state={createFixtureState(NOW)}
         now={NOW}
         onDisplayModeChange={vi.fn()}
         onRefresh={vi.fn()}
-        onConnectProvider={vi.fn()}
-        onDisconnectInstance={onDisconnectInstance}
+        onConnectProvider={onConnectProvider}
+        onRenameInstance={onRenameInstance}
+        onSetInstanceHidden={onSetInstanceHidden}
       />,
     );
 
     fireEvent.click(
       screen.getByRole("button", { name: "Open ChatGPT details" }),
     );
-    fireEvent.click(screen.getByRole("button", { name: "Settings for ChatGPT" }));
-    fireEvent.click(screen.getByRole("button", { name: "Disconnect ChatGPT" }));
-    expect(onDisconnectInstance).not.toHaveBeenCalled();
-    fireEvent.click(
-      screen.getByRole("button", { name: "Confirm disconnect ChatGPT" }),
-    );
-
-    expect(onDisconnectInstance).toHaveBeenCalledWith("chatgpt:default");
+    const manage = screen.getByRole("region", { name: "Manage" });
     expect(
-      screen.getByRole("region", { name: "Provider settings" }),
+      within(manage).getByRole("button", { name: "Rename ChatGPT" }),
     ).toBeVisible();
     expect(
-      screen.queryByRole("button", { name: "Disconnect ChatGPT" }),
-    ).not.toBeInTheDocument();
-
-    // The fixture still lists ChatGPT, so the page behind Settings remains
-    // and Back is named for it. An empty provider page is covered above.
-    fireEvent.click(screen.getByRole("button", { name: "ChatGPT" }));
-
-    expect(screen.getByRole("region", { name: "ChatGPT detail" })).toBeVisible();
+      within(manage).getByRole("switch", { name: "Show on Overview: ChatGPT" }),
+    ).toBeChecked();
     expect(
-      screen.queryByRole("heading", { name: "Provider unavailable" }),
+      within(manage).queryByRole("button", { name: "Replace ChatGPT API key" }),
     ).not.toBeInTheDocument();
+    expect(
+      within(manage).queryByRole("button", { name: "Reconnect ChatGPT" }),
+    ).not.toBeInTheDocument();
+    expect(
+      within(manage).getByRole("button", { name: "Disconnect ChatGPT" }),
+    ).toBeVisible();
+    expect(
+      within(manage).getByRole("button", { name: "Add another ChatGPT account" }),
+    ).toBeVisible();
+    expect(
+      within(manage).queryByRole("button", { name: "Move ChatGPT up" }),
+    ).not.toBeInTheDocument();
+
+    fireEvent.click(within(manage).getByRole("button", { name: "Rename ChatGPT" }));
+    const label = screen.getByLabelText("Instance label");
+    expect(label).toHaveFocus();
+    expect(label).toHaveValue("");
+    fireEvent.click(
+      screen.getByRole("button", { name: "Cancel renaming ChatGPT" }),
+    );
+    expect(screen.getByRole("button", { name: "Rename ChatGPT" })).toHaveFocus();
+
+    fireEvent.click(screen.getByRole("button", { name: "Rename ChatGPT" }));
+    fireEvent.click(
+      screen.getByRole("button", { name: "Save label for ChatGPT" }),
+    );
+    await waitFor(() => expect(screen.getByLabelText("Instance label")).toHaveFocus());
+    expect(screen.getByRole("alert")).toHaveTextContent(/rename this connection/i);
+    expect(onRenameInstance).toHaveBeenCalledWith("chatgpt:default", undefined);
+
+    fireEvent.click(
+      within(manage).getByRole("switch", { name: "Show on Overview: ChatGPT" }),
+    );
+    expect(onSetInstanceHidden).toHaveBeenCalledWith("chatgpt:default", true);
+
+    fireEvent.click(
+      within(manage).getByRole("button", { name: "Add another ChatGPT account" }),
+    );
+    expect(onConnectProvider).toHaveBeenCalledWith("chatgpt");
+
+    fireEvent.click(screen.getByRole("button", { name: "Overview" }));
+    fireEvent.click(screen.getByRole("button", { name: "Open Claude details" }));
+    expect(
+      screen.queryByRole("button", { name: "Add another Claude account" }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Replace Claude API key" }),
+    ).not.toBeInTheDocument();
+
+    const saved = createFixtureState(NOW);
+    saved.providers = saved.providers.map((provider) =>
+      provider.providerKind === "chatgpt"
+        ? { ...provider, savedSignIns: true }
+        : provider,
+    );
+    sessionStorage.clear();
+    cleanup();
+    render(
+      <Cockpit
+        state={saved}
+        now={NOW}
+        onDisplayModeChange={vi.fn()}
+        onRefresh={vi.fn()}
+        onConnectProvider={onConnectProvider}
+        onStartAddAccount={onStartAddAccount}
+      />,
+    );
+    fireEvent.click(
+      screen.getByRole("button", { name: "Open ChatGPT details" }),
+    );
+    fireEvent.click(
+      screen.getByRole("button", { name: "Add another ChatGPT account" }),
+    );
+    expect(
+      screen.getByRole("region", { name: "Add another ChatGPT account" }),
+    ).toBeVisible();
+    expect(onStartAddAccount).not.toHaveBeenCalled();
+  });
+
+  it("replaces an API key and reconnects from Manage with the Settings handlers", () => {
+    const onConnectProvider = vi.fn();
+    render(
+      <InstanceCockpit
+        state={twoNewApiInstances()}
+        now={NOW}
+        onDisplayModeChange={vi.fn()}
+        onRefresh={vi.fn()}
+        onConnectProvider={onConnectProvider}
+      />,
+    );
+
+    fireEvent.click(
+      screen.getByRole("button", { name: "Open Personal relay details" }),
+    );
+    const manage = screen.getByRole("region", { name: "Manage" });
+    expect(
+      within(manage).getByRole("button", { name: "Replace Personal relay API key" }),
+    ).toBeVisible();
+    expect(
+      within(manage).getByRole("button", { name: "Replace Work relay API key" }),
+    ).toBeVisible();
+    expect(within(manage).queryByRole("button", { name: /Reconnect/ })).not.toBeInTheDocument();
+    fireEvent.click(
+      within(manage).getByRole("button", { name: "Replace Work relay API key" }),
+    );
+    expect(
+      screen.getByRole("heading", { name: "Replace New API connection" }),
+    ).toBeVisible();
+
+    const state = createFixtureState(NOW);
+    state.providers = state.providers.map((provider) =>
+      provider.providerKind === "cursor"
+        ? { ...provider, cardinality: "multiple", savedSignIns: true }
+        : provider,
+    );
+    const cursor = state.instances.find((instance) => instance.providerKind === "cursor")!;
+    state.instances = [
+      ...state.instances.map((instance) =>
+        instance.id === cursor.id
+          ? {
+              ...instance,
+              lastAttempt: {
+                trigger: "scheduled" as const,
+                startedAt: NOW - 2_000,
+                finishedAt: NOW - 1_000,
+                outcome: { kind: "failure" as const, category: "other_account" as const },
+              },
+            }
+          : instance,
+      ),
+      {
+        ...cursor,
+        id: "cursor:33333333-3333-4333-8333-333333333333" as ProviderInstanceId,
+        lastAttempt: undefined,
+      },
+    ];
+    sessionStorage.clear();
+    cleanup();
+    render(
+      <Cockpit
+        state={state}
+        now={NOW}
+        onDisplayModeChange={vi.fn()}
+        onRefresh={vi.fn()}
+        onConnectProvider={onConnectProvider}
+      />,
+    );
+    fireEvent.click(screen.getAllByRole("button", { name: /^Open Cursor.*details$/ })[0]!);
+    fireEvent.click(screen.getByRole("button", { name: /^Reconnect Cursor/ }));
+    expect(onConnectProvider).toHaveBeenCalledWith("cursor", cursor.id);
+  });
+
+  it("focuses Manage after a disconnected account leaves the page", () => {
+    const state = twoNewApiInstances();
+    const view = render(
+      <InstanceCockpit
+        state={state}
+        now={NOW}
+        onDisplayModeChange={vi.fn()}
+        onRefresh={vi.fn()}
+        onConnectProvider={vi.fn()}
+        onDisconnectInstance={vi.fn()}
+      />,
+    );
+
+    fireEvent.click(
+      screen.getByRole("button", { name: "Open Personal relay details" }),
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Disconnect Work relay" }));
+    fireEvent.click(
+      screen.getByRole("button", { name: "Confirm disconnect Work relay" }),
+    );
+    view.rerender(
+      <InstanceCockpit
+        state={{
+          ...state,
+          instances: state.instances.filter(
+            (instance) => instance.id !== WORK_NEW_API_ID,
+          ),
+        }}
+        now={NOW}
+        onDisplayModeChange={vi.fn()}
+        onRefresh={vi.fn()}
+        onConnectProvider={vi.fn()}
+        onDisconnectInstance={vi.fn()}
+      />,
+    );
+
+    expect(screen.getByRole("region", { name: "Manage" })).toHaveFocus();
+    expect(
+      screen.queryByRole("button", { name: "Disconnect Work relay" }),
+    ).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Disconnect Personal relay" })).toBeVisible();
   });
 
   it("keeps Settings open when disconnect is cancelled", () => {
