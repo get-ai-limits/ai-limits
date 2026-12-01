@@ -4,21 +4,15 @@ import { l10n } from "../../../i18n/index";
 import type {
   ProviderInstanceId,
   ProviderKind,
-  ProviderOperation,
 } from "../../../domain/public-protocol";
 import { PageHeader } from "../components/PageHeader";
-import { ProviderConnectRow } from "../components/ProviderConnectRow";
+import {
+  ProviderPicker,
+  type ProviderPickerEntry,
+} from "../components/ProviderPicker";
 
 export interface AddProviderViewProps {
-  providers: Array<{
-    providerKind: ProviderKind;
-    credentialKind: "none" | "api-key";
-    isReconnect?: boolean;
-    reconnectInstanceId?: ProviderInstanceId;
-    connectedCount?: number;
-    savedSignIns?: boolean;
-    operation?: ProviderOperation;
-  }>;
+  providers: ProviderPickerEntry[];
   origin: "overview" | "settings";
   onBack: () => void;
   onConnectProvider: (
@@ -45,41 +39,13 @@ export function AddProviderView({
         onBack={onBack}
       />
       <div className="screen-body screen-body--connections">
-        <h2 className="section-label">
-          {l10n.t("addProvider.available", { count: providers.length })}
-        </h2>
-        {providers.length ? (
-          <div className="provider-list">
-            {providers.map(
-              ({
-                providerKind,
-                credentialKind,
-                isReconnect,
-                reconnectInstanceId,
-                connectedCount,
-                savedSignIns,
-                operation,
-              }) => (
-                <ProviderConnectRow
-                  key={providerKind}
-                  providerKind={providerKind}
-                  credentialKind={credentialKind}
-                  isReconnect={isReconnect}
-                  connectedCount={connectedCount}
-                  savedSignIns={savedSignIns}
-                  operation={operation}
-                  onConnect={(kind) =>
-                    reconnectInstanceId
-                      ? onConnectProvider(kind, reconnectInstanceId)
-                      : onConnectProvider(kind)
-                  }
-                />
-              ),
-            )}
-          </div>
-        ) : (
-          <p className="empty-surface">{l10n.t("addProvider.allConnected")}</p>
-        )}
+        <ProviderPicker
+          providers={providers}
+          heading={l10n.t("addProvider.available", {
+            count: providers.length,
+          })}
+          onConnectProvider={onConnectProvider}
+        />
       </div>
     </section>
   );

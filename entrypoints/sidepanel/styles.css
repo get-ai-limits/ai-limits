@@ -2212,6 +2212,55 @@ section[aria-labelledby="overview-title"] .provider-list {
   gap: 8px;
 }
 
+.provider-search {
+  display: grid;
+  gap: 4px;
+}
+
+.provider-search__label {
+  color: var(--text-muted);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.provider-search__input {
+  width: 100%;
+  min-height: 36px;
+  padding: 6px 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+}
+
+.provider-search__input:focus-visible {
+  outline: 2px solid var(--quota);
+  outline-offset: 1px;
+}
+
+.provider-groups {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+
+.provider-group {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+
+.provider-group__label {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 11px;
+  font-weight: 650;
+}
+
 .provider-connect-row {
   min-width: 0;
   padding: 8px 10px;

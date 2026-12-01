@@ -4,19 +4,15 @@ import { l10n } from "../../../i18n/index";
 import type {
   ProviderInstanceId,
   ProviderKind,
-  ProviderOperation,
 } from "../../../domain/public-protocol";
 import { OpenSourceFooter } from "../components/OpenSourceFooter";
-import { ProviderConnectRow } from "../components/ProviderConnectRow";
+import {
+  ProviderPicker,
+  type ProviderPickerEntry,
+} from "../components/ProviderPicker";
 
 export interface FirstRunViewProps {
-  providers: Array<{
-    providerKind: ProviderKind;
-    credentialKind: "none" | "api-key";
-    isReconnect?: boolean;
-    reconnectInstanceId?: ProviderInstanceId;
-    operation?: ProviderOperation;
-  }>;
+  providers: ProviderPickerEntry[];
   onConnectProvider: (
     providerKind: ProviderKind,
     instanceId?: ProviderInstanceId,
@@ -39,33 +35,13 @@ export function FirstRunView({
         </ul>
       </header>
       <div className="screen-body screen-body--connections">
-        <h2 className="section-label">
-          {l10n.t("firstRun.supportedProviders", { count: providers.length })}
-        </h2>
-        <div className="provider-list">
-          {providers.map(
-            ({
-              providerKind,
-              credentialKind,
-              isReconnect,
-              reconnectInstanceId,
-              operation,
-            }) => (
-              <ProviderConnectRow
-                key={providerKind}
-                providerKind={providerKind}
-                credentialKind={credentialKind}
-                isReconnect={isReconnect}
-                operation={operation}
-                onConnect={(kind) =>
-                  reconnectInstanceId
-                    ? onConnectProvider(kind, reconnectInstanceId)
-                    : onConnectProvider(kind)
-                }
-              />
-            ),
-          )}
-        </div>
+        <ProviderPicker
+          providers={providers}
+          heading={l10n.t("firstRun.supportedProviders", {
+            count: providers.length,
+          })}
+          onConnectProvider={onConnectProvider}
+        />
         <OpenSourceFooter showIssues={false} />
       </div>
     </section>
