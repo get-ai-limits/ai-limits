@@ -339,6 +339,15 @@ describe("pool roles", () => {
       "on-demand": "overflow",
       "extra-usage-credits": "overflow",
     });
+    // One present allowance is still its own lane. A full bar does not gate
+    // the plan while the other Cursor lanes are unreported.
+    expect(
+      poolRoles(
+        snapshot("cursor", [
+          quota("grok-bot-weekly", 1, { scope: "feature" }),
+        ]),
+      ),
+    ).toEqual({ "grok-bot-weekly": "lane" });
   });
 
   it("lanes each Grok chat mode until the shared pool is reported", () => {
@@ -354,6 +363,10 @@ describe("pool roles", () => {
       "2-hour-think-queries": "lane",
       "extra-usage-credits": "overflow",
     });
+    // One chat mode is still a lane. The shared pool is what makes Grok a gate.
+    expect(
+      poolRoles(snapshot("grok", [quota("2-hour-think-queries", 0.9)])),
+    ).toEqual({ "2-hour-think-queries": "lane" });
     expect(
       poolRoles(
         snapshot("grok", [
@@ -447,6 +460,22 @@ describe("pool roles", () => {
       included: "gate",
       "add-on": "overflow",
     });
+  });
+
+  it("keeps a single-pool spec as a gate when only one window is present", () => {
+    expect(
+      poolRoles(snapshot("chatgpt", [quota("five-hour", 1)])),
+    ).toEqual({ "five-hour": "gate" });
+    expect(
+      poolRoles(
+        snapshot("perplexity", [
+          quota("recurring-credits", 1, { scope: "product" }),
+        ]),
+      ),
+    ).toEqual({ "recurring-credits": "lane" });
+    expect(
+      poolRoles(snapshot("factory", [quota("standard-five-hour", 1)])),
+    ).toEqual({ "standard-five-hour": "lane" });
   });
 
   it("gates Gumloop on its one credit pool", () => {
