@@ -498,6 +498,28 @@ freshness:
   updatedJustNow: Updated just now
   updatedAge: "Updated {age}"
   noSuccessfulRead: No successful read yet
+  poolAge: "{age} ago"
+  poolMinutesAgo:
+    zero: "{count} min"
+    one: "{count} min"
+    two: "{count} min"
+    few: "{count} min"
+    many: "{count} min"
+    other: "{count} min"
+  hoursAgo:
+    zero: "{count} h"
+    one: "{count} h"
+    two: "{count} h"
+    few: "{count} h"
+    many: "{count} h"
+    other: "{count} h"
+  daysAgo:
+    zero: "{count} d"
+    one: "{count} d"
+    two: "{count} d"
+    few: "{count} d"
+    many: "{count} d"
+    other: "{count} d"
   minutesAgo:
     zero: "{count} minutes ago"
     one: "{count} minute ago"
@@ -515,6 +537,11 @@ pace:
   behind: "{points} pts under pace"
 
 quota:
+  whatFullMeans: "What 100% means"
+  whatFullMeansAnchor: "what-100-means"
+  roleGate: "Blocks the plan"
+  roleLane: "One lane"
+  roleOverflow: Overflow
   percentMode: "{percent}% {mode}"
   percentUsed: "{percent}% used"
   percentLeft: "{percent}% left"

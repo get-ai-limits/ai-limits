@@ -891,6 +891,62 @@ describe("Cockpit", () => {
     expect(screen.getByRole("status")).toHaveClass("visually-hidden");
   });
 
+  it("maps pool roles onto quota cues and leaves side pools without one", () => {
+    const claude = createFixtureState(NOW).instances.find(
+      (instance) => instance.providerKind === "claude",
+    )!;
+    claude.snapshot!.metrics.push({
+      type: "quota",
+      id: "weekly-scoped-opus",
+      label: "Opus",
+      scope: "model",
+      usedRatio: 0.3,
+    });
+    claude.snapshot!.usageGroups![0]!.metricIds.push("weekly-scoped-opus");
+    const view = providerView(claude, "used", NOW);
+    const roles = view.usageGroups
+      .flatMap((group) => group.quotas)
+      .map((quota) => [quota.id, quota.role]);
+    expect(roles).toContainEqual(["weekly", "gate"]);
+    // A scoped window sits beside the plan and is not counted, so no icon.
+    expect(roles).toContainEqual(["weekly-scoped-opus", "side"]);
+  });
+
+  it("shows a role icon, the help link, and a pool age only when it trails the read", () => {
+    const hour = 60 * 60 * 1_000;
+    const state = createFixtureState(NOW);
+    const cursor = state.instances.find(
+      (instance) => instance.providerKind === "cursor",
+    )!;
+    cursor.snapshot!.fetchedAt = NOW;
+    cursor.snapshot!.metrics.push({
+      type: "quota",
+      id: "other-models-monthly",
+      label: "Other models",
+      scope: "model",
+      usedRatio: 0.2,
+      observedAt: NOW,
+    });
+    for (const metric of cursor.snapshot!.metrics) {
+      if (metric.id === "monthly") metric.observedAt = NOW - 3 * hour;
+    }
+
+    renderCockpit(state);
+
+    const card = within(screen.getByRole("article", { name: "Cursor" }));
+    // Cursor's allowances are separate lanes. Only the one read earlier ages.
+    expect(card.getAllByRole("img", { name: "One lane" }).length).toBeGreaterThan(0);
+    expect(card.getAllByText("3 h ago")).toHaveLength(1);
+    expect(card.getByRole("link", { name: "What 100% means" })).toHaveAttribute(
+      "href",
+      "https://get-ai-limits.com/connections/#what-100-means",
+    );
+
+    const claude = within(screen.getByRole("article", { name: "Claude" }));
+    expect(claude.getAllByRole("img", { name: "Blocks the plan" }).length).toBeGreaterThan(0);
+    expect(claude.queryByText(/ago$/)).not.toBeInTheDocument();
+  });
+
   it("carries provider-authored usage groups into the typed provider view", () => {
     const provider = createFixtureState(NOW).instances[0]!;
     provider.snapshot!.usageGroups = [

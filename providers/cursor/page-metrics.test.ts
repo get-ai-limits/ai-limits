@@ -127,7 +127,7 @@ describe("Cursor page-metric carry-forward", () => {
       snapshot: {
         fetchedAt: NOW,
         metrics: expect.arrayContaining([
-          monthly,
+          expect.objectContaining({ ...monthly, observedAt: NOW }),
           expect.objectContaining({
             id: "grok-bot-weekly",
             usedRatio: 0.92,
@@ -341,6 +341,21 @@ describe("Cursor page-metric carry-forward", () => {
     if (result.ok) {
       expect(result.snapshot.usageGroups?.[0]?.description).toBeUndefined();
     }
+  });
+
+  test("stamps the base usage and a fresh Grok Bot at this collection time", () => {
+    const result = applyCursorPageMetrics(baseResult(), undefined, { kind: "skipped" }, NOW);
+    expect(result).toMatchObject({
+      snapshot: {
+        fetchedAt: NOW,
+        metrics: [
+          expect.objectContaining({
+            id: "cursor-models-monthly",
+            observedAt: NOW,
+          }),
+        ],
+      },
+    });
   });
 
   test("stamps a fresh Grok Bot with this collection time", () => {

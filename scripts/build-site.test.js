@@ -168,6 +168,9 @@ describe("connections help page", () => {
         (match) => match[1],
       );
       expect(historyAnchors).toHaveLength(2);
+      const fullBarAnchor = catalog.match(/^ +whatFullMeansAnchor: "?([^"\n]+)"?$/m)?.[1];
+      expect(fullBarAnchor, `${path} full-bar anchor`).toBeTruthy();
+      historyAnchors.push(fullBarAnchor);
       for (const anchor of historyAnchors) {
         expect(sections, `${path} ${anchor}`).toContain(anchor);
       }
