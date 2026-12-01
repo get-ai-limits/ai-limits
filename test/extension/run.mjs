@@ -15,7 +15,8 @@
  * rejects --load-extension). The permission prompt is a native dialog, so
  * the browser is headed. On Linux, run under xvfb-run. The harness starts
  * Openbox, screenshots the browser window, and clicks only after OCR reads
- * Allow on the permission dialog for cursor.com. That needs xdotool, xauth,
+ * Allow on the permission dialog for the host that scenario is granting
+ * (cursor.com or chatgpt.com). That needs xdotool, xauth,
  * openbox, ImageMagick, and tesseract.
  * Set AI_LIMITS_EXTENSION_HEADLESS=1 to force headless.
  * --prove-refuse reads that label and does not click it.
@@ -468,10 +469,31 @@ function parseTsv(tsv) {
   return words;
 }
 
-function allowWord(words) {
+function sitePattern(host) {
+  if (typeof host !== "string" || !/^[a-z0-9-]+(?:\.[a-z0-9-]+)+$/i.test(host)) return null;
+  const source = host
+    .split(".")
+    .map((label) => label.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"))
+    .join("\\.?");
+  return new RegExp(source, "i");
+}
+
+/** Host named by the single origin the scenario is about to grant. */
+function permissionHost(expected) {
+  const origins = expected?.origins ?? [];
+  const match = origins.length === 1 ? /^https:\/\/([a-z0-9.-]+)\/\*$/i.exec(origins[0]) : null;
+  if (!match || match[1].includes("..") || match[1].startsWith(".") || match[1].endsWith(".")) {
+    throw new Error("permission dialog needs one expected host");
+  }
+  return match[1];
+}
+
+export function allowWord(words, host) {
+  const siteName = sitePattern(host);
+  if (!siteName) return null;
   const text = words.map((word) => word.text).join(" ");
-  if (!/additional permissions/i.test(text) || !/cursor\.?com/i.test(text)) return null;
-  const site = words.filter((word) => /cursor\.?com/i.test(word.text) && word.conf >= 40);
+  if (!/additional permissions/i.test(text) || !siteName.test(text)) return null;
+  const site = words.filter((word) => siteName.test(word.text) && word.conf >= 40);
   if (site.length === 0) return null;
   const siteBottom = Math.max(...site.map((word) => word.top + word.height));
   const siteLeft = Math.min(...site.map((word) => word.left));
@@ -506,7 +528,7 @@ async function windowOrigin(windowId) {
 
 const PROMPT_SCALE = 3;
 
-async function clickAllowLinux() {
+async function clickAllowLinux(host) {
   await ensureWindowManager();
   const windows = await chromiumWindows();
   if (windows.length === 0) throw new Error("Chromium window was not found");
@@ -528,7 +550,7 @@ async function clickAllowLinux() {
     const { stdout } = await execFileAsync("tesseract", [scaled, "stdout", "-l", "eng", "--psm", "11", "tsv"], {
       timeout: 20_000,
     });
-    const word = allowWord(parseTsv(stdout));
+    const word = allowWord(parseTsv(stdout), host);
     if (!word) continue;
     verified = { origin, word };
     break;
@@ -567,9 +589,9 @@ async function chromiumWindows() {
   return [...new Set(ids)];
 }
 
-async function clickAllow() {
+async function clickAllow(host) {
   if (process.platform !== "darwin") {
-    await clickAllowLinux();
+    await clickAllowLinux(host);
     return;
   }
   const script = path.join(os.tmpdir(), "ai-limits-allow.applescript");
@@ -579,11 +601,12 @@ async function clickAllow() {
 }
 
 async function acceptPermissionPrompt(context, expected) {
+  const host = permissionHost(expected);
   if (await hasPermissions(context, expected)) return "already-granted";
   const deadline = Date.now() + 25_000;
   while (Date.now() < deadline) {
     try {
-      await clickAllow();
+      await clickAllow(host);
       await sleep(300);
       if (await hasPermissions(context, expected)) return "clicked-allow";
     } catch (error) {
