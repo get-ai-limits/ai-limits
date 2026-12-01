@@ -816,7 +816,11 @@ async function runStory(context, panel, errors, standIn, through) {
     const card = panel.locator("article", { hasText: "Pro" }).first();
     await card.getByRole("button", { name: /^Refresh / }).click();
     await waitForStatus(standIn, mark, "/api/usage-summary", 401);
-    await waitForText(panel, "The saved sign-in ended.");
+    // The ended sentence is on the account whose saved copy was rejected.
+    // A card that only never had a copy does not say this.
+    await card.getByText("The saved sign-in ended.", { exact: true }).waitFor({
+      timeout: 45_000,
+    });
   });
 
   return results;

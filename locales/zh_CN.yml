@@ -136,8 +136,9 @@ addAccount:
   stillSignedIn: "某个 {provider} 标签页仍处于登录状态。"
   noLogout: "不要在 {provider} 上点击退出登录：那样也会让另一个账号保存的登录失效。"
   step3Title: 为新账号命名
-  step3Copy: 已列出每个已保存的账号。
+  step3Copy: 已列出此服务的每个账号。
   savedMark: 已保存
+  unsavedMark: 未保存
   nameLabel: 名称
   nameFailed: "无法保存这个名称。请重试。"
   finish: 完成
@@ -723,6 +724,7 @@ dynamicApi:
 errors:
   signedOut: 请登录该服务后再试。
   savedSignInEnded: 保存的登录已失效。
+  savedSignInMissing: 没有保存的登录。
   credentialInvalid: API 密钥无效。请输入有效密钥后再试。
   credentialScopeRequired: 此 API 密钥无法读取用量。请更新其权限后再试。
   challengeBlocked: 请打开该服务并完成安全验证后再试。

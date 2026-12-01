@@ -8,12 +8,18 @@ import { AddAccountView, type AddAccountStart } from "./AddAccountView";
 afterEach(cleanup);
 
 const SAVED = "cursor:11111111-1111-4111-8111-111111111111" as const;
+const OLDER = "cursor:22222222-2222-4222-8222-222222222222" as const;
 const WAITING = "cursor:8d0fec33-3f1f-4637-93a5-4e9f976dc204" as const;
 
 function card(
-  id: typeof SAVED | typeof WAITING,
+  id: typeof SAVED | typeof OLDER | typeof WAITING,
   outcome: "signed_out" | "success" | "none",
-  extras: { savedSignIn?: true; planLabel?: string; userLabel?: string } = {},
+  extras: {
+    savedSignIn?: true;
+    planLabel?: string;
+    userLabel?: string;
+    readSource?: "browser" | "saved";
+  } = {},
 ): ProviderInstanceView {
   return {
     id,
@@ -22,6 +28,7 @@ function card(
     hidden: false,
     history: [],
     ...(extras.savedSignIn ? { savedSignIn: true } : {}),
+    ...(extras.readSource ? { readSource: extras.readSource } : {}),
     ...(extras.userLabel ? { userLabel: extras.userLabel } : {}),
     ...(extras.planLabel
       ? { snapshot: { planLabel: extras.planLabel, fetchedAt: 1 } }
@@ -43,7 +50,11 @@ function card(
 }
 
 function savedCurrent() {
-  return card(SAVED, "success", { savedSignIn: true, userLabel: "Cursor · work" });
+  return card(SAVED, "success", {
+    savedSignIn: true,
+    userLabel: "Cursor · work",
+    readSource: "browser",
+  });
 }
 
 function renderView(
@@ -167,17 +178,57 @@ describe("AddAccountView", () => {
     await waitFor(() => expect(props.onRename).toHaveBeenCalledWith(WAITING, "Mine"));
   });
 
-  it("does not list an account that has no saved sign-in", async () => {
-    const { props, view } = renderView({ kind: "added", instanceId: WAITING }, [
+  it("names the account saved for this attempt when an older account is already saved", async () => {
+    const older = card(OLDER, "success", {
+      savedSignIn: true,
+      userLabel: "Cursor · older",
+      readSource: "saved",
+    });
+    const { props, view } = renderView(
+      { kind: "waiting", instanceId: WAITING },
+      [older, savedCurrent()],
+      {
+        labelForInstance: (instanceId) =>
+          instanceId === OLDER
+            ? "Cursor · older"
+            : instanceId === SAVED
+              ? "Cursor · work"
+              : "Cursor",
+      },
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Allow" }));
+    await screen.findByText("Waiting for you to sign in…");
+    view.rerender(
+      <AddAccountView
+        {...props}
+        instances={[
+          older,
+          savedCurrent(),
+          card(WAITING, "signed_out", { savedSignIn: true }),
+        ]}
+      />,
+    );
+    expect(screen.getByText("Saved Cursor · work.")).toBeInTheDocument();
+    expect(screen.queryByText("Saved Cursor · older.")).not.toBeInTheDocument();
+  });
+
+  it("lists every account and marks only the ones with a saved sign-in", async () => {
+    const { view } = renderView({ kind: "added", instanceId: WAITING }, [
       card(SAVED, "success", { userLabel: "Cursor · work" }),
       card(WAITING, "success", { savedSignIn: true, planLabel: "Pro" }),
     ]);
     fireEvent.click(screen.getByRole("button", { name: "Allow" }));
     await screen.findByRole("textbox", { name: "Name" });
-    const accountList = screen.getByRole("textbox", { name: "Name" }).closest("ul");
-    expect(accountList?.textContent).not.toContain("Cursor · work");
-    expect(accountList?.textContent).toContain("Saved");
-    expect(view.container.querySelectorAll(".add-account-guide__accounts > li")).toHaveLength(1);
+    const items = [
+      ...view.container.querySelectorAll(".add-account-guide__accounts > li"),
+    ];
+    expect(items).toHaveLength(2);
+    const unsaved = items.find((item) => item.textContent?.includes("Cursor · work"));
+    const saved = items.find((item) => item.textContent?.includes("Pro") || item.querySelector("input"));
+    expect(unsaved?.textContent).toContain("Not saved");
+    expect(unsaved?.textContent).not.toContain("Saved");
+    expect(saved?.textContent).toContain("Saved");
+    expect(saved?.textContent).not.toContain("Not saved");
   });
 
   it("says so when the same account signs in again, and offers to try again", async () => {
