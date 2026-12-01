@@ -2450,6 +2450,43 @@ section[aria-labelledby="overview-title"] .provider-list {
   justify-self: start;
 }
 
+.provider-accounts {
+  display: grid;
+  gap: 18px;
+}
+
+.provider-account__heading {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  gap: 8px;
+}
+
+.provider-account__heading h2 {
+  margin: 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-size: 14px;
+  font-weight: 650;
+}
+
+.provider-account__heading > span {
+  color: var(--text-muted);
+  font-size: 11px;
+}
+
+.provider-account__actions {
+  display: flex;
+  margin-left: auto;
+  gap: 4px;
+}
+
+.provider-manage h2 {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 650;
+}
+
 .provider-detail__status {
   display: flex;
   align-items: center;

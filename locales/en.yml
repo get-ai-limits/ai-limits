@@ -180,6 +180,8 @@ providerDetail:
   unavailableNote: "Connect it again from Add provider."
   returnToOverview: Return to Overview
   screenNamed: "{label} detail"
+  accountsHeading: Accounts
+  manageTitle: Manage
   subtitle: "{provider}"
   subtitleWithPlan: "{provider} · {plan}"
   refreshNamed: "Refresh {label}"

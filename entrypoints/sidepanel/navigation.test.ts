@@ -2,7 +2,11 @@ import { describe, expect, it } from "vitest";
 
 import type { ProviderInstanceId } from "../../domain/model";
 import {
+  loadNavigation,
   navigateCockpit,
+  navigationDepth,
+  parseHistoryState,
+  saveNavigation,
   type CockpitNavigationState,
   type CockpitScreen,
 } from "./navigation";
@@ -15,21 +19,47 @@ const workRelay: ProviderInstanceId =
   "newapi:22222222-2222-4222-8222-222222222222";
 
 describe("navigateCockpit", () => {
-  it("treats same-kind provider routes as distinct instance routes", () => {
+  it("keeps one page per provider and treats a different account as a deep link", () => {
     const personal: CockpitNavigationState = {
-      current: { name: "provider", instanceId: personalRelay },
+      current: {
+        name: "provider",
+        providerKind: "newapi",
+        deepLink: { at: "account", instanceId: personalRelay },
+      },
       backStack: [overview],
     };
 
     const work = navigateCockpit(personal, {
       type: "push",
-      screen: { name: "provider", instanceId: workRelay },
+      screen: {
+        name: "provider",
+        providerKind: "newapi",
+        deepLink: { at: "account", instanceId: workRelay },
+      },
     });
 
     expect(work).toEqual({
-      current: { name: "provider", instanceId: workRelay },
-      backStack: [overview, { name: "provider", instanceId: personalRelay }],
+      current: {
+        name: "provider",
+        providerKind: "newapi",
+        deepLink: { at: "account", instanceId: workRelay },
+      },
+      backStack: [overview, personal.current],
     });
+  });
+
+  it("treats the same provider page without a deep link as the same screen", () => {
+    const page: CockpitNavigationState = {
+      current: { name: "provider", providerKind: "chatgpt" },
+      backStack: [overview],
+    };
+
+    expect(
+      navigateCockpit(page, {
+        type: "push",
+        screen: { name: "provider", providerKind: "chatgpt" },
+      }),
+    ).toBe(page);
   });
 
   it("pushes Provider and History so Back returns to the exact provider origin", () => {
@@ -40,7 +70,11 @@ describe("navigateCockpit", () => {
 
     const provider = navigateCockpit(initial, {
       type: "push",
-      screen: { name: "provider", instanceId: chatGptInstance },
+      screen: {
+        name: "provider",
+        providerKind: "chatgpt",
+        deepLink: { at: "account", instanceId: chatGptInstance },
+      },
     });
     const history = navigateCockpit(provider, {
       type: "push",
@@ -57,14 +91,18 @@ describe("navigateCockpit", () => {
         instanceId: chatGptInstance,
         metricId: "weekly",
       },
-      backStack: [overview, { name: "provider", instanceId: chatGptInstance }],
+      backStack: [overview, provider.current],
     });
     expect(navigateCockpit(history, { type: "pop" })).toEqual(provider);
   });
 
   it("returns from Settings to the Provider that opened it", () => {
     const provider: CockpitNavigationState = {
-      current: { name: "provider", instanceId: chatGptInstance },
+      current: {
+        name: "provider",
+        providerKind: "chatgpt",
+        deepLink: { at: "account", instanceId: chatGptInstance },
+      },
       backStack: [overview],
     };
 
@@ -103,7 +141,14 @@ describe("navigateCockpit", () => {
   it("treats Settings for two instances as different screens", () => {
     const personal: CockpitNavigationState = {
       current: { name: "settings", instanceId: personalRelay },
-      backStack: [overview, { name: "provider", instanceId: personalRelay }],
+      backStack: [
+        overview,
+        {
+          name: "provider",
+          providerKind: "newapi",
+          deepLink: { at: "account", instanceId: personalRelay },
+        },
+      ],
     };
 
     const work = navigateCockpit(personal, {
@@ -157,7 +202,11 @@ describe("navigateCockpit", () => {
 
   it("does not add the current screen to the stack twice", () => {
     const provider: CockpitNavigationState = {
-      current: { name: "provider", instanceId: chatGptInstance },
+      current: {
+        name: "provider",
+        providerKind: "chatgpt",
+        deepLink: { at: "account", instanceId: chatGptInstance },
+      },
       backStack: [overview],
     };
 
@@ -178,7 +227,14 @@ describe("navigateCockpit", () => {
   it("clears the stack when returning home", () => {
     const history: CockpitNavigationState = {
       current: { name: "history", instanceId: chatGptInstance },
-      backStack: [overview, { name: "provider", instanceId: chatGptInstance }],
+      backStack: [
+        overview,
+        {
+          name: "provider",
+          providerKind: "chatgpt",
+          deepLink: { at: "account", instanceId: chatGptInstance },
+        },
+      ],
     };
 
     expect(navigateCockpit(history, { type: "home" })).toEqual({
@@ -190,7 +246,14 @@ describe("navigateCockpit", () => {
   it("drops the disconnected provider from Settings so Back returns to Overview", () => {
     const settings: CockpitNavigationState = {
       current: { name: "settings" },
-      backStack: [overview, { name: "provider", instanceId: chatGptInstance }],
+      backStack: [
+        overview,
+        {
+          name: "provider",
+          providerKind: "chatgpt",
+          deepLink: { at: "account", instanceId: chatGptInstance },
+        },
+      ],
     };
 
     expect(
@@ -200,13 +263,39 @@ describe("navigateCockpit", () => {
       }),
     ).toEqual({
       current: { name: "settings" },
-      backStack: [overview],
+      backStack: [overview, { name: "provider", providerKind: "chatgpt" }],
     });
   });
 
-  it("returns home when the current provider is disconnected", () => {
+  it("leaves the provider page when its last account is dropped", () => {
     const provider: CockpitNavigationState = {
-      current: { name: "provider", instanceId: chatGptInstance },
+      current: {
+        name: "provider",
+        providerKind: "chatgpt",
+        deepLink: { at: "account", instanceId: chatGptInstance },
+      },
+      backStack: [overview],
+    };
+
+    expect(
+      navigateCockpit(provider, {
+        type: "dropInstance",
+        instanceId: chatGptInstance,
+        remainingProviderAccounts: 0,
+      }),
+    ).toEqual({
+      current: overview,
+      backStack: [],
+    });
+  });
+
+  it("keeps the provider page and clears the deep link when that account is dropped", () => {
+    const provider: CockpitNavigationState = {
+      current: {
+        name: "provider",
+        providerKind: "chatgpt",
+        deepLink: { at: "account", instanceId: chatGptInstance },
+      },
       backStack: [overview],
     };
 
@@ -216,15 +305,22 @@ describe("navigateCockpit", () => {
         instanceId: chatGptInstance,
       }),
     ).toEqual({
-      current: overview,
-      backStack: [],
+      current: { name: "provider", providerKind: "chatgpt" },
+      backStack: [overview],
     });
   });
 
   it("keeps Settings opened for a provider when that provider disconnects", () => {
     const settings: CockpitNavigationState = {
       current: { name: "settings", instanceId: chatGptInstance },
-      backStack: [overview, { name: "provider", instanceId: chatGptInstance }],
+      backStack: [
+        overview,
+        {
+          name: "provider",
+          providerKind: "chatgpt",
+          deepLink: { at: "account", instanceId: chatGptInstance },
+        },
+      ],
     };
 
     expect(
@@ -234,8 +330,97 @@ describe("navigateCockpit", () => {
       }),
     ).toEqual({
       current: { name: "settings", instanceId: chatGptInstance },
-      backStack: [overview],
+      backStack: [overview, { name: "provider", providerKind: "chatgpt" }],
     });
+  });
+
+  it("keeps the provider page when a different account of it is dropped", () => {
+    const page: CockpitNavigationState = {
+      current: {
+        name: "provider",
+        providerKind: "newapi",
+        deepLink: { at: "account", instanceId: personalRelay },
+      },
+      backStack: [overview],
+    };
+
+    expect(
+      navigateCockpit(page, {
+        type: "dropInstance",
+        instanceId: workRelay,
+      }),
+    ).toBe(page);
+  });
+
+  it("keeps a provider page opened at Manage when an account is dropped", () => {
+    const page: CockpitNavigationState = {
+      current: { name: "provider", providerKind: "chatgpt", deepLink: { at: "manage" } },
+      backStack: [overview],
+    };
+
+    expect(
+      navigateCockpit(page, {
+        type: "dropInstance",
+        instanceId: chatGptInstance,
+      }),
+    ).toBe(page);
+  });
+
+  it("round-trips a provider deep link through panel storage", () => {
+    const stored = new Map<string, string>();
+    const storage = {
+      getItem: (key: string) => stored.get(key) ?? null,
+      setItem: (key: string, value: string) => {
+        stored.set(key, value);
+      },
+    };
+    const page: CockpitNavigationState = {
+      current: {
+        name: "provider",
+        providerKind: "newapi",
+        deepLink: { at: "manage" },
+      },
+      backStack: [
+        overview,
+        {
+          name: "provider",
+          providerKind: "newapi",
+          deepLink: { at: "account", instanceId: personalRelay },
+        },
+      ],
+    };
+
+    saveNavigation(storage, page);
+
+    expect(loadNavigation(storage)).toEqual(page);
+  });
+
+  it("falls back to Overview when stored navigation is unreadable", () => {
+    const storage = { getItem: () => "not json" };
+
+    expect(loadNavigation(storage)).toEqual({
+      current: overview,
+      backStack: [],
+    });
+    expect(loadNavigation({ getItem: () => "{\"current\":{\"name\":\"provider\"}}" })).toEqual({
+      current: overview,
+      backStack: [],
+    });
+  });
+
+  it("reads a provider deep link back out of a browser history entry", () => {
+    const page: CockpitNavigationState = {
+      current: {
+        name: "provider",
+        providerKind: "chatgpt",
+        deepLink: { at: "account", instanceId: chatGptInstance },
+      },
+      backStack: [overview],
+    };
+
+    expect(parseHistoryState({ cockpit: page })).toEqual(page);
+    expect(parseHistoryState(null)).toBeUndefined();
+    expect(navigationDepth(page, { current: overview, backStack: [] })).toBe(1);
   });
 
   it("leaves Settings opened from Overview unchanged when a provider disconnects", () => {

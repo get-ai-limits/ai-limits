@@ -8,7 +8,7 @@ import {
   within,
 } from "@testing-library/react";
 import React from "react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { ProviderKind } from "../../domain/model";
 import type {
@@ -37,6 +37,10 @@ const PERSONAL_NEW_API_ID =
   "newapi:11111111-1111-4111-8111-111111111111";
 const WORK_NEW_API_ID =
   "newapi:22222222-2222-4222-8222-222222222222";
+
+beforeEach(() => {
+  sessionStorage.clear();
+});
 
 afterEach(cleanup);
 
@@ -286,8 +290,15 @@ describe("Cockpit", () => {
     });
     personalDetails.focus();
     fireEvent.click(personalDetails);
+    // Both accounts share one New API page. Opening one lands on its section.
     expect(
-      screen.getByRole("region", { name: "Personal relay detail" }),
+      screen.getByRole("region", { name: "New API detail" }),
+    ).toBeVisible();
+    expect(
+      screen.getByRole("article", { name: "Personal relay" }),
+    ).toBeVisible();
+    expect(
+      screen.getByRole("article", { name: "Work relay" }),
     ).toBeVisible();
     fireEvent.click(screen.getByRole("button", { name: "Overview" }));
     expect(
@@ -298,8 +309,247 @@ describe("Cockpit", () => {
       screen.getByRole("button", { name: "Open Work relay details" }),
     );
     expect(
-      screen.getByRole("region", { name: "Work relay detail" }),
+      screen.getByRole("region", { name: "New API detail" }),
     ).toBeVisible();
+    expect(
+      screen.getByRole("article", { name: "Work relay" }),
+    ).toBeVisible();
+  });
+
+  it("lists every account of a provider and opens at the one Overview named", () => {
+    const scrollIntoView = vi.fn();
+    const originalScrollIntoView = HTMLElement.prototype.scrollIntoView;
+    HTMLElement.prototype.scrollIntoView = scrollIntoView;
+    try {
+      render(
+        <InstanceCockpit
+          state={twoNewApiInstances()}
+          now={NOW}
+          onDisplayModeChange={vi.fn()}
+          onRefresh={vi.fn()}
+          onConnectProvider={vi.fn()}
+        />,
+      );
+
+      fireEvent.click(
+        screen.getByRole("button", { name: "Open Work relay details" }),
+      );
+
+      const page = screen.getByRole("region", { name: "New API detail" });
+      expect(
+        screen.getByRole("heading", { name: "New API", level: 1 }),
+      ).toBeVisible();
+      const personal = within(page).getByRole("article", { name: "Personal relay" });
+      const work = within(page).getByRole("article", { name: "Work relay" });
+      expect(personal.compareDocumentPosition(work) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      expect(within(personal).getByRole("button", { name: "Refresh Personal relay" })).toBeVisible();
+      expect(within(work).getByRole("button", { name: "Refresh Work relay" })).toBeVisible();
+      expect(within(personal).getByRole("button", { name: "Open Personal relay history" })).toBeVisible();
+      expect(within(work).getByRole("button", { name: "Open Work relay history" })).toBeVisible();
+      expect(within(personal).getByRole("link", { name: "How it connects" })).toBeVisible();
+      expect(scrollIntoView).toHaveBeenCalledWith({
+        block: "start",
+        inline: "nearest",
+        behavior: "smooth",
+      });
+      expect(scrollIntoView.mock.instances.at(-1)).toBe(work);
+      expect(document.getElementById("provider-manage")).toBeTruthy();
+    } finally {
+      HTMLElement.prototype.scrollIntoView = originalScrollIntoView;
+    }
+  });
+
+  it("renders one account the way today's provider page does", () => {
+    renderCockpit();
+    fireEvent.click(
+      screen.getByRole("button", { name: "Open ChatGPT details" }),
+    );
+
+    expect(
+      screen.getByRole("heading", { name: "ChatGPT", level: 1 }),
+    ).toBeVisible();
+    expect(
+      screen.queryByRole("heading", { name: "ChatGPT", level: 2 }),
+    ).not.toBeInTheDocument();
+    expect(screen.getByRole("region", { name: "ChatGPT detail" })).toBeVisible();
+    expect(screen.getByRole("button", { name: "Settings for ChatGPT" })).toBeVisible();
+    expect(screen.getByRole("button", { name: "Disconnect ChatGPT" })).toBeVisible();
+    expect(screen.getByRole("region", { name: "Manage" })).toBeVisible();
+  });
+
+  it("keeps the provider page when the deep-linked account is dropped", () => {
+    const state = twoNewApiInstances();
+    const view = render(
+      <InstanceCockpit
+        state={state}
+        now={NOW}
+        onDisplayModeChange={vi.fn()}
+        onRefresh={vi.fn()}
+        onConnectProvider={vi.fn()}
+      />,
+    );
+
+    const openWork = screen.queryByRole("button", {
+      name: "Open Work relay details",
+    });
+    if (!openWork) {
+      throw new Error(
+        `no work details; headings ${screen
+          .getAllByRole("heading")
+          .map((heading) => heading.textContent)
+          .join(" | ")}`,
+      );
+    }
+    fireEvent.click(openWork);
+    view.rerender(
+      <InstanceCockpit
+        state={{
+          ...state,
+          instances: state.instances.filter(
+            (instance) => instance.id !== WORK_NEW_API_ID,
+          ),
+        }}
+        now={NOW}
+        onDisplayModeChange={vi.fn()}
+        onRefresh={vi.fn()}
+        onConnectProvider={vi.fn()}
+      />,
+    );
+
+    // One account left, so the page reads like today's single-account page.
+    expect(
+      screen.getByRole("region", { name: "Personal relay detail" }),
+    ).toBeVisible();
+    expect(
+      screen.getByRole("article", { name: "Personal relay" }),
+    ).toBeVisible();
+    expect(
+      screen.queryByRole("article", { name: "Work relay" }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("heading", { name: "Provider unavailable" }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("returns to Overview when a state update removes the provider page's only account", () => {
+    const state = createFixtureState(NOW);
+    const view = render(
+      <InstanceCockpit
+        state={state}
+        now={NOW}
+        onDisplayModeChange={vi.fn()}
+        onRefresh={vi.fn()}
+        onConnectProvider={vi.fn()}
+      />,
+    );
+
+    fireEvent.click(
+      screen.getByRole("button", { name: "Open ChatGPT details" }),
+    );
+    view.rerender(
+      <InstanceCockpit
+        state={{
+          ...state,
+          instances: state.instances.map((instance) =>
+            instance.providerKind === "chatgpt"
+              ? { ...instance, access: "required" as const }
+              : instance,
+          ),
+        }}
+        now={NOW}
+        onDisplayModeChange={vi.fn()}
+        onRefresh={vi.fn()}
+        onConnectProvider={vi.fn()}
+      />,
+    );
+
+    expect(screen.getByRole("region", { name: "Overview" })).toBeVisible();
+    expect(
+      screen.queryByRole("heading", { name: "Provider unavailable" }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("reloads the provider page, deep link included, from panel storage", () => {
+    const scrollIntoView = vi.fn();
+    const originalScrollIntoView = HTMLElement.prototype.scrollIntoView;
+    HTMLElement.prototype.scrollIntoView = scrollIntoView;
+    try {
+      const first = render(
+        <InstanceCockpit
+          state={twoNewApiInstances()}
+          now={NOW}
+          onDisplayModeChange={vi.fn()}
+          onRefresh={vi.fn()}
+          onConnectProvider={vi.fn()}
+        />,
+      );
+      fireEvent.click(
+        screen.getByRole("button", { name: "Open Work relay details" }),
+      );
+      first.unmount();
+      scrollIntoView.mockClear();
+
+      render(
+        <InstanceCockpit
+          state={twoNewApiInstances()}
+          now={NOW}
+          onDisplayModeChange={vi.fn()}
+          onRefresh={vi.fn()}
+          onConnectProvider={vi.fn()}
+        />,
+      );
+
+      expect(screen.getByRole("region", { name: "New API detail" })).toBeVisible();
+      const work = screen.getByRole("article", { name: "Work relay" });
+      expect(scrollIntoView.mock.instances.at(-1)).toBe(work);
+    } finally {
+      HTMLElement.prototype.scrollIntoView = originalScrollIntoView;
+    }
+  });
+
+  it("walks back from History to the provider page to Overview", () => {
+    renderCockpit();
+    fireEvent.click(
+      screen.getByRole("button", { name: "Open ChatGPT details" }),
+    );
+    fireEvent.click(
+      screen.getByRole("button", { name: "Open ChatGPT history" }),
+    );
+    expect(
+      screen.getByRole("heading", { name: "ChatGPT history", level: 1 }),
+    ).toBeVisible();
+
+    // The in-panel Back and the browser Back land on the same screen.
+    fireEvent.click(screen.getByRole("button", { name: "ChatGPT" }));
+    expect(screen.getByRole("region", { name: "ChatGPT detail" })).toBeVisible();
+
+    fireEvent.click(screen.getByRole("button", { name: "Overview" }));
+    expect(screen.getByRole("region", { name: "Overview" })).toBeVisible();
+  });
+
+  it("restores the provider page and then Overview from browser history entries", async () => {
+    renderCockpit();
+    const overview = history.state;
+    fireEvent.click(
+      screen.getByRole("button", { name: "Open ChatGPT details" }),
+    );
+    const provider = history.state;
+    fireEvent.click(
+      screen.getByRole("button", { name: "Open ChatGPT history" }),
+    );
+
+    const marker = (history.state as { marker?: object }).marker;
+    window.dispatchEvent(
+      new PopStateEvent("popstate", { state: { ...provider, marker } }),
+    );
+    expect(
+      await screen.findByRole("region", { name: "ChatGPT detail" }),
+    ).toBeVisible();
+
+    window.dispatchEvent(
+      new PopStateEvent("popstate", { state: { ...overview, marker } }),
+    );
+    expect(await screen.findByRole("region", { name: "Overview" })).toBeVisible();
   });
 
   it("stably disambiguates blank same-origin fallbacks everywhere by short instance ID", () => {
@@ -332,11 +582,15 @@ describe("Cockpit", () => {
         name: `Open ${personalLabel} details`,
       }),
     );
+    // Two accounts of one provider share the page, titled for the provider.
     expect(
-      screen.getByRole("region", { name: `${personalLabel} detail` }),
+      screen.getByRole("region", { name: "New API detail" }),
     ).toBeVisible();
     expect(
-      screen.getByRole("heading", { name: personalLabel, level: 1 }),
+      screen.getByRole("heading", { name: "New API", level: 1 }),
+    ).toBeVisible();
+    expect(
+      screen.getByRole("heading", { name: personalLabel, level: 2 }),
     ).toBeVisible();
     expect(
       screen.getByRole("button", { name: `Refresh ${personalLabel}` }),
@@ -1738,6 +1992,33 @@ describe("Cockpit", () => {
     ).not.toBeInTheDocument();
   });
 
+  it("stays on the provider page when another account of it remains", () => {
+    const onDisconnectInstance = vi.fn();
+    render(
+      <InstanceCockpit
+        state={twoNewApiInstances()}
+        now={NOW}
+        onDisplayModeChange={vi.fn()}
+        onRefresh={vi.fn()}
+        onConnectProvider={vi.fn()}
+        onDisconnectInstance={onDisconnectInstance}
+      />,
+    );
+
+    fireEvent.click(
+      screen.getByRole("button", { name: "Open Personal relay details" }),
+    );
+    fireEvent.click(
+      screen.getByRole("button", { name: "Disconnect Work relay" }),
+    );
+    fireEvent.click(
+      screen.getByRole("button", { name: "Confirm disconnect Work relay" }),
+    );
+
+    expect(onDisconnectInstance).toHaveBeenCalledWith(WORK_NEW_API_ID);
+    expect(screen.getByRole("region", { name: "New API detail" })).toBeVisible();
+  });
+
   it("keeps the provider detail screen open when disconnect is cancelled", () => {
     const onDisconnectInstance = vi.fn();
     render(
@@ -1855,12 +2136,14 @@ describe("Cockpit", () => {
       screen.getByRole("region", { name: "Provider settings" }),
     ).toBeVisible();
     expect(
-      screen.queryByRole("button", { name: "ChatGPT" }),
+      screen.queryByRole("button", { name: "Disconnect ChatGPT" }),
     ).not.toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole("button", { name: "Overview" }));
+    // The fixture still lists ChatGPT, so the page behind Settings remains
+    // and Back is named for it. An empty provider page is covered above.
+    fireEvent.click(screen.getByRole("button", { name: "ChatGPT" }));
 
-    expect(screen.getByRole("region", { name: "Overview" })).toBeVisible();
+    expect(screen.getByRole("region", { name: "ChatGPT detail" })).toBeVisible();
     expect(
       screen.queryByRole("heading", { name: "Provider unavailable" }),
     ).not.toBeInTheDocument();
@@ -1895,7 +2178,7 @@ describe("Cockpit", () => {
     expect(screen.getByRole("button", { name: "Disconnect ChatGPT" })).toHaveFocus();
   });
 
-  it("shows a truthful unavailable screen if the active provider disconnects", () => {
+  it("returns to Overview when the open provider's only account disconnects", () => {
     const state = createFixtureState(NOW);
     const view = render(
       <Cockpit
@@ -1928,13 +2211,11 @@ describe("Cockpit", () => {
       />,
     );
 
-    expect(
-      screen.getByRole("heading", { name: "Provider unavailable" }),
-    ).toBeVisible();
+    expect(screen.getByRole("region", { name: "Overview" })).toBeVisible();
     expect(screen.queryByRole("button", { name: "Refresh ChatGPT" })).not.toBeInTheDocument();
     expect(
-      screen.getByRole("button", { name: "Return to Overview" }),
-    ).toBeVisible();
+      screen.queryByRole("heading", { name: "Provider unavailable" }),
+    ).not.toBeInTheDocument();
   });
 
   it("shows only connected providers on Overview and opens Add Provider", () => {
@@ -2096,6 +2377,10 @@ describe("Cockpit", () => {
       const onConnectProvider = vi.fn();
       const onOpenApiKeySetup = vi.fn();
       const onSubmitApiKey = vi.fn(async () => "invalid_key" as const);
+      cleanup();
+      // A fresh cockpit in this walk starts at First Run. The panel would
+      // otherwise reload the screen the previous provider left open.
+      sessionStorage.clear();
       const view = render(
         <Cockpit
           state={createEmptyFixtureState()}

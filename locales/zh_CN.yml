@@ -180,6 +180,8 @@ providerDetail:
   unavailableNote: "请从添加服务重新连接。"
   returnToOverview: 返回总览
   screenNamed: "{label} 详情"
+  accountsHeading: 账户
+  manageTitle: 管理
   subtitle: "{provider}"
   subtitleWithPlan: "{provider} · {plan}"
   refreshNamed: "刷新 {label}"
