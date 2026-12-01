@@ -1,6 +1,7 @@
 import type { Ref } from "react";
 import React, { useEffect, useRef, useState } from "react";
 
+import { formatDateTime } from "../../../i18n/format";
 import { l10n } from "../../../i18n/index";
 import type {
   ApiKeyProviderKind,
@@ -16,14 +17,12 @@ import {
   type ProviderCardProps,
 } from "../components/ProviderCard";
 import { ProviderMark } from "../components/ProviderMark";
+import type { OverviewModel } from "../model/overview";
 
 export interface OverviewProvider {
   instanceId: ProviderInstanceId;
   providerKind: ProviderKind;
   card: Omit<ProviderCardProps, "operation" | "action">;
-  hidden?: boolean;
-  /** Set while Settings hides used-up plans and every pool of this one is used up. */
-  exhausted?: { reopensLabel?: string };
   needsApiKeyReplacement?: boolean;
   /** The browser is on another account; Reconnect signs this card in again. */
   needsSignIn?: boolean;
@@ -31,6 +30,11 @@ export interface OverviewProvider {
 
 export interface OverviewViewProps {
   providers: OverviewProvider[];
+  /**
+   * Connected accounts in saved order, grouped by provider. The list renders
+   * `providers`; the model is the same accounts with used-up state and pool age.
+   */
+  model: OverviewModel;
   providerOperations: Partial<Record<ProviderInstanceId, ProviderOperation>>;
   addProviderButtonRef: Ref<HTMLButtonElement>;
   onAddProvider: (invoker: HTMLButtonElement) => void;
@@ -51,6 +55,7 @@ export interface OverviewViewProps {
 
 export function OverviewView({
   providers,
+  model,
   providerOperations,
   addProviderButtonRef,
   onAddProvider,
@@ -68,12 +73,17 @@ export function OverviewView({
   const focusOnModeChange = useRef(false);
   const overviewRef = useRef<HTMLElement>(null);
   const focusShownProvider = useRef<ProviderInstanceId | undefined>(undefined);
-  const visibleProviders = providers.filter(
-    ({ hidden, exhausted }) => !hidden && !exhausted,
+  const planById = new Map(model.plans.map((plan) => [plan.instanceId, plan]));
+  const listed = providers.flatMap((provider) => {
+    const plan = planById.get(provider.instanceId);
+    return plan === undefined ? [] : [{ ...provider, plan }];
+  });
+  const visibleProviders = listed.filter(
+    ({ plan }) => !plan.hidden && plan.exhausted === undefined,
   );
-  const hiddenProviders = providers.filter(({ hidden }) => hidden);
-  const exhaustedProviders = providers.filter(
-    ({ hidden, exhausted }) => !hidden && exhausted,
+  const hiddenProviders = listed.filter(({ plan }) => plan.hidden);
+  const exhaustedProviders = listed.filter(
+    ({ plan }) => !plan.hidden && plan.exhausted !== undefined,
   );
   const tuckedAwayCount = hiddenProviders.length + exhaustedProviders.length;
   const hiddenSummaryRef = useRef<HTMLElement>(null);
@@ -144,11 +154,11 @@ export function OverviewView({
           </button>
         </div>
         <ArrangeList
-          items={providers.map(({ instanceId, providerKind, card, hidden }) => ({
+          items={listed.map(({ instanceId, providerKind, card, plan }) => ({
             instanceId,
             providerKind,
             label: card.instanceLabel,
-            hidden: Boolean(hidden),
+            hidden: plan.hidden,
           }))}
           onReorder={onReorderProviders}
           onSetHidden={onSetProviderHidden}
@@ -253,16 +263,18 @@ export function OverviewView({
             {l10n.count("overview.hiddenCount", tuckedAwayCount)}
           </summary>
           <ul>
-            {exhaustedProviders.map(({ instanceId, providerKind, card, exhausted }) => (
+            {exhaustedProviders.map(({ instanceId, providerKind, card, plan }) => (
               <li key={instanceId}>
                 <ProviderMark providerId={providerKind} size="sm" />
                 <span>
                   {card.instanceLabel}
                   <small className="overview-hidden__note">
-                    {exhausted?.reopensLabel === undefined
+                    {plan.exhausted?.reopensAt === undefined
                       ? l10n.t("overview.usedUp")
                       : l10n.t("overview.usedUpUntil", {
-                          reset: exhausted.reopensLabel,
+                          reset: l10n.t("quota.resets", {
+                            when: formatDateTime(plan.exhausted.reopensAt),
+                          }),
                         })}
                   </small>
                 </span>

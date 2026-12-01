@@ -1,0 +1,148 @@
+import {
+  planExhaustion,
+  providerPoolSpecs,
+  type PlanExhaustion,
+  type ProviderInstanceId,
+  type ProviderInstanceView,
+  type ProviderKind,
+  type QuotaMetric,
+  type UsageSnapshot,
+} from "../../../domain/public-protocol";
+
+/**
+ * One connected account as the Overview lists it.
+ *
+ * `exhausted` is set only while Settings hides used-up plans and the last
+ * refresh succeeded. A failed refresh keeps the card, so its error and
+ * reconnect stay on the Overview.
+ */
+export interface OverviewPlan {
+  instanceId: ProviderInstanceId;
+  providerKind: ProviderKind;
+  hidden: boolean;
+  exhausted?: { reopensAt?: number };
+  pools: OverviewPool[];
+}
+
+/** One usage pool of a plan, with how far its reading trails the snapshot. */
+export interface OverviewPool {
+  /** Quota metric ids that gate this pool, in snapshot order. */
+  metricIds: string[];
+  /**
+   * Milliseconds the pool's newest carried reading trails
+   * `snapshot.fetchedAt`. Absent when every window was read with the snapshot.
+   */
+  ageMs?: number;
+}
+
+/** Consecutive accounts of one provider, sitting where its first account sits. */
+export interface OverviewProviderGroup {
+  providerKind: ProviderKind;
+  plans: OverviewPlan[];
+}
+
+export interface OverviewModel {
+  /** Connected accounts in saved order. */
+  plans: OverviewPlan[];
+  /** Same accounts, grouped. A group takes its first account's place. */
+  groups: OverviewProviderGroup[];
+}
+
+export interface OverviewModelInput {
+  instances: readonly ProviderInstanceView[];
+  hideExhausted: boolean;
+  now: number;
+}
+
+function poolAgeMs(
+  pool: readonly QuotaMetric[],
+  fetchedAt: number,
+): number | undefined {
+  let oldest: number | undefined;
+  for (const quota of pool) {
+    if (quota.observedAt === undefined || quota.observedAt >= fetchedAt) {
+      continue;
+    }
+    oldest =
+      oldest === undefined
+        ? quota.observedAt
+        : Math.min(oldest, quota.observedAt);
+  }
+  return oldest === undefined ? undefined : fetchedAt - oldest;
+}
+
+function overviewPools(snapshot: UsageSnapshot | undefined): OverviewPool[] {
+  if (snapshot === undefined) return [];
+  const spec = providerPoolSpecs[snapshot.providerKind];
+  if (spec === null) return [];
+  const quotas = snapshot.metrics.filter(
+    (metric): metric is QuotaMetric => metric.type === "quota",
+  );
+  const quotaById = new Map(quotas.map((quota) => [quota.id, quota]));
+  return spec
+    .pools(quotas)
+    .map((ids) =>
+      ids.flatMap((id) => {
+        const quota = quotaById.get(id);
+        return quota === undefined ? [] : [quota];
+      }),
+    )
+    .filter((pool) => pool.length > 0)
+    .map((pool) => {
+      const ageMs = poolAgeMs(pool, snapshot.fetchedAt);
+      return {
+        metricIds: pool.map((quota) => quota.id),
+        ...(ageMs === undefined ? {} : { ageMs }),
+      };
+    });
+}
+
+function planUsedUp(
+  instance: ProviderInstanceView,
+  hideExhausted: boolean,
+  now: number,
+): PlanExhaustion | undefined {
+  if (!hideExhausted || instance.hidden === true) return undefined;
+  if (instance.lastAttempt?.outcome.kind === "failure") return undefined;
+  return planExhaustion(instance.snapshot, now);
+}
+
+/**
+ * Connected accounts in saved order, grouped by provider. A run of the same
+ * provider is one group and sits where its first account sits, so interleaved
+ * accounts of one provider stay separate groups.
+ */
+export function overviewModel(input: OverviewModelInput): OverviewModel {
+  const plans: OverviewPlan[] = input.instances
+    .filter((instance) => instance.access === "granted")
+    .map((instance) => {
+      const exhaustion = planUsedUp(instance, input.hideExhausted, input.now);
+      return {
+        instanceId: instance.id,
+        providerKind: instance.providerKind,
+        hidden: instance.hidden === true,
+        ...(exhaustion?.exhausted
+          ? {
+              exhausted: {
+                ...(exhaustion.reopensAt === undefined
+                  ? {}
+                  : { reopensAt: exhaustion.reopensAt }),
+              },
+            }
+          : {}),
+        pools: overviewPools(instance.snapshot),
+      };
+    });
+
+  const groups: OverviewProviderGroup[] = [];
+  for (const plan of plans) {
+    const current = groups.at(-1);
+    if (current?.providerKind === plan.providerKind) {
+      current.plans.push(plan);
+    } else {
+      groups.push({ providerKind: plan.providerKind, plans: [plan] });
+    }
+  }
+
+  return { plans, groups };
+}
