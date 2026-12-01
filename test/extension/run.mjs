@@ -816,7 +816,7 @@ async function runStory(context, panel, errors, standIn, through) {
     const card = panel.locator("article", { hasText: "Pro" }).first();
     await card.getByRole("button", { name: /^Refresh / }).click();
     await waitForStatus(standIn, mark, "/api/usage-summary", 401);
-    await waitForText(panel, "saved sign-in is missing or has ended");
+    await waitForText(panel, "The saved sign-in ended.");
   });
 
   return results;
