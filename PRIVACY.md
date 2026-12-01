@@ -376,7 +376,7 @@ browser moves to another account. This happens for every connection once the
 that permission, no sign-in is saved. Dropping back to one connection keeps
 that account's saved copy. A connection's saved copy is refreshed from the
 browser whenever the browser is signed in to that connection's account.
-Choosing **Reconnect** on a card whose account is not signed in does the same
+Choosing **Sign in to this account again** on a card whose account is not signed in does the same
 saving and local sign-out for the account that is signed in, but only after
 the `cookies` permission was granted through **Add account**.
 

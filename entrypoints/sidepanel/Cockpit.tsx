@@ -829,8 +829,8 @@ export function Cockpit({
             : undefined,
     };
   });
-  // A signed-out card that Reconnect can fix says why it is signed out: its
-  // saved sign-in is missing or ended (the site's Log out ends it).
+  // A signed-out card that can be signed in again says which it is. A copy
+  // that exists and was rejected ended. A card with no copy is only missing.
   const withSignInSwitch = <T extends { attemptMessage?: string }>(
     card: T,
     instance: ProviderInstanceView,
@@ -838,7 +838,14 @@ export function Cockpit({
     instance.lastAttempt?.outcome.kind === "failure" &&
     instance.lastAttempt.outcome.category === "signed_out" &&
     needsSignInSwitch(instance, state.instances, state.providers)
-      ? { ...card, attemptMessage: l10n.t("errors.savedSignInEnded") }
+      ? {
+          ...card,
+          attemptMessage: l10n.t(
+            instance.savedSignIn
+              ? "errors.savedSignInEnded"
+              : "errors.savedSignInMissing",
+          ),
+        }
       : card;
   const overview = overviewModel({
     instances: connectedInstances,

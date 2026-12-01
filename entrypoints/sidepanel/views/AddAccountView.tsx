@@ -110,15 +110,13 @@ function StepMarker({ index, status }: { index: number; status: StepStatus }) {
   );
 }
 
-function savedAccounts(
+function providerAccounts(
   instances: readonly ProviderInstanceView[],
   providerKind: BrowserSessionProviderKind,
 ): readonly ProviderInstanceView[] {
   return instances.filter(
     (instance) =>
-      instance.providerKind === providerKind &&
-      instance.access === "granted" &&
-      instance.savedSignIn === true,
+      instance.providerKind === providerKind && instance.access === "granted",
   );
 }
 
@@ -151,6 +149,8 @@ export function AddAccountView({
   const [naming, setNaming] = useState(false);
   const [nameError, setNameError] = useState("");
   const nameTouched = useRef(false);
+  /** The account the browser was signed into when this attempt started. */
+  const parkedId = useRef<ProviderInstanceId | undefined>(undefined);
   const mounted = useRef(true);
   useEffect(() => {
     mounted.current = true;
@@ -190,6 +190,12 @@ export function AddAccountView({
   }, [doneId, prefill]);
 
   const start = () => {
+    parkedId.current = instances.find(
+      (instance) =>
+        instance.providerKind === providerKind &&
+        instance.access === "granted" &&
+        instance.readSource === "browser",
+    )?.id;
     setPhase({ name: "starting" });
     void onStart(providerKind)
       .then((result) => {
@@ -246,12 +252,16 @@ export function AddAccountView({
   const [step1, step2, step3] = statuses(phase);
   const title = l10n.t("addAccount.title", { provider });
   const busy = phase.name === "starting";
-  const listed = savedAccounts(instances, providerKind);
-  // The account saved in the background is the one that was already connected.
-  const savedLineId = phase.name === "waiting" ? phase.instanceId : undefined;
-  const savedLine = savedLineId
-    ? listed.find((instance) => instance.id !== savedLineId)
-    : undefined;
+  const accounts = providerAccounts(instances, providerKind);
+  // The account saved for this attempt is the one the browser was signed into
+  // when Add account started, once that copy exists.
+  const savedLine =
+    phase.name === "waiting" && parkedId.current
+      ? accounts.find(
+          (instance) =>
+            instance.id === parkedId.current && instance.savedSignIn === true,
+        )
+      : undefined;
 
   return (
     <section className="screen api-key-guide add-account-guide" aria-label={title}>
@@ -378,14 +388,18 @@ export function AddAccountView({
               {phase.name === "done" ? (
                 <>
                   <ul className="add-account-guide__accounts">
-                    {listed.map((instance) => {
+                    {accounts.map((instance) => {
                       const isNew = instance.id === phase.instanceId;
                       const inputId = `add-account-name-${instance.id.replace(/[^a-zA-Z0-9_-]/g, "-")}`;
                       return (
                         <li key={instance.id}>
                           <span>{labelForInstance(instance.id)}</span>
                           <span className="add-account-guide__saved-mark">
-                            {l10n.t("addAccount.savedMark")}
+                            {l10n.t(
+                              instance.savedSignIn === true
+                                ? "addAccount.savedMark"
+                                : "addAccount.unsavedMark",
+                            )}
                           </span>
                           {isNew ? (
                             <label className="add-account-guide__name" htmlFor={inputId}>
