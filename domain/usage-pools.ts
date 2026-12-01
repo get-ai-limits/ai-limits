@@ -52,6 +52,42 @@ function presentPools(
     .filter((pool) => pool.length > 0);
 }
 
+// Not a real metric id. Used only to ask a spec where a window the snapshot
+// does not carry would sit.
+const ROLE_PROBE_ID = "\0pool-role-probe";
+
+/**
+ * Whether the spec defines separate lanes or one gating pool.
+ *
+ * `pools` only groups the quotas it is given, so a lane that is the only one
+ * present comes back as a single pool. That count answers exhaustion, not
+ * what a full bar means. A window the snapshot does not carry tells them
+ * apart: a single gating pool takes it in beside the present windows, and a
+ * lane spec gives it a pool of its own. A spec that ignores it (a fixed gate,
+ * such as monthly credits, or Grok's shared pool) is a gate.
+ */
+function specDefinesSeparateLanes(
+  spec: ProviderPoolSpec,
+  quotas: readonly QuotaMetric[],
+): boolean {
+  if (spec.pools(quotas).length > 1) return true;
+  // Kimi's coding-only path is one pool of whatever scope is reported, and a
+  // general window switches it to the monthly gate. Match a reported scope so
+  // that path stays one pool. Claude and GLM still drop a non-general probe.
+  const probe: QuotaMetric = {
+    type: "quota",
+    id: ROLE_PROBE_ID,
+    label: ROLE_PROBE_ID,
+    scope: quotas[0]?.scope ?? "general",
+    usedRatio: 0,
+  };
+  const probePool = spec
+    .pools([...quotas, probe])
+    .find((ids) => ids.includes(ROLE_PROBE_ID));
+  if (probePool === undefined) return false;
+  return probePool.every((id) => id === ROLE_PROBE_ID);
+}
+
 export function planExhaustion(
   snapshot: UsageSnapshot | undefined,
   now: number,
@@ -107,8 +143,9 @@ export function planExhaustion(
  * What one metric means for the plan, derived from the same pool spec
  * `planExhaustion` uses.
  *
- * - `gate`: a window in the single pool that blocks the whole plan.
- * - `lane`: a window in one of several pools; only that lane blocks.
+ * - `gate`: a window in the spec's single gating pool. A full bar blocks the plan.
+ * - `lane`: a window in one of the spec's separate allowances. A full bar
+ *   blocks only that lane, even when the snapshot reports just one of them.
  * - `overflow`: extra credit or spend that keeps the plan usable.
  * - `side`: reported, but not counted toward the plan.
  */
@@ -127,7 +164,7 @@ export function poolRoles(
     (metric): metric is QuotaMetric => metric.type === "quota",
   );
   const pools = presentPools(spec, quotas);
-  const role: PoolRole = pools.length <= 1 ? "gate" : "lane";
+  const role: PoolRole = specDefinesSeparateLanes(spec, quotas) ? "lane" : "gate";
   for (const pool of pools) {
     for (const id of pool) roles[id] = role;
   }
@@ -177,8 +214,8 @@ export function headlinePool(
   if (pools.length === 0) return undefined;
 
   const quotaById = new Map(quotas.map((quota) => [quota.id, quota]));
-  // Several pools are separate lanes. The plan still has room while any lane
-  // is open, so the headline is the lane with the most room left.
+  // Several pools are separate lanes. Each lane answers with its most-used
+  // window, then the headline is the most-used of those open lanes.
   const candidates =
     pools.length === 1
       ? pools[0]!.flatMap((id) => {
