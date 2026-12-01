@@ -1478,6 +1478,10 @@ section[aria-labelledby="overview-title"] .provider-list {
   background: #f59e0b;
 }
 
+.status-chip--dot {
+  padding: 8px;
+}
+
 .provider-card__refresh {
   width: 44px;
   flex: 0 0 44px;
@@ -1990,8 +1994,7 @@ section[aria-labelledby="overview-title"] .provider-list {
   text-overflow: ellipsis;
 }
 
-.overview-hidden li > button,
-.settings-provider-arrange__move > button {
+.overview-hidden li > button {
   min-width: 44px;
   min-height: 44px;
   padding: 0 4px;
@@ -2000,8 +2003,7 @@ section[aria-labelledby="overview-title"] .provider-list {
   font-weight: 650;
 }
 
-.overview-hidden li > button > span,
-.settings-provider-arrange__move > button > span {
+.overview-hidden li > button > span {
   display: inline-flex;
   min-width: 28px;
   min-height: 28px;
@@ -2011,11 +2013,6 @@ section[aria-labelledby="overview-title"] .provider-list {
   border: 1px solid var(--border);
   border-radius: 6px;
   background: color-mix(in srgb, var(--surface-muted) 55%, var(--surface));
-}
-
-.settings-provider-arrange__move > button:disabled {
-  cursor: default;
-  opacity: 0.4;
 }
 
 .overview-all-hidden {
@@ -2039,30 +2036,6 @@ section[aria-labelledby="overview-title"] .provider-list {
   color: var(--text-muted);
   font-size: 11px;
   line-height: 1.45;
-}
-
-.settings-provider-arrange {
-  display: flex;
-  min-width: 0;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 4px;
-}
-
-.settings-provider-arrange__visibility {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  color: var(--text-muted);
-  font-size: 10px;
-  font-weight: 650;
-  cursor: pointer;
-}
-
-.settings-provider-arrange__move {
-  display: inline-flex;
-  margin-left: auto;
 }
 
 .open-source-footer {
@@ -3062,7 +3035,7 @@ a.detail-history-action:hover {
 
 .settings-language__select {
   flex: 0 0 auto;
-  min-height: 32px;
+  min-height: 44px;
   max-width: 168px;
   padding: 4px 8px;
   border: 1px solid var(--border);
@@ -3102,33 +3075,11 @@ a.detail-history-action:hover {
 }
 
 .settings-provider-list li {
-  display: flex;
+  display: block;
   min-height: 44px;
-  align-items: flex-start;
-  gap: 8px;
-  padding: 8px 0;
+  padding: 4px 0;
   scroll-margin: 12px;
   border-top: 1px solid color-mix(in srgb, var(--border) 70%, transparent);
-}
-
-.settings-provider-list li.settings-provider-row--target {
-  border-radius: 8px;
-  background: color-mix(in srgb, var(--quota) 18%, var(--surface));
-  box-shadow: inset 3px 0 0 var(--quota);
-  animation: settings-provider-target 1.6s ease;
-}
-
-@keyframes settings-provider-target {
-  0%,
-  40% {
-    background: color-mix(in srgb, var(--quota) 28%, var(--surface));
-    box-shadow: inset 3px 0 0 var(--quota);
-  }
-
-  100% {
-    background: transparent;
-    box-shadow: inset 3px 0 0 transparent;
-  }
 }
 
 .settings-provider-copy {
@@ -3136,13 +3087,6 @@ a.detail-history-action:hover {
   min-width: 0;
   flex: 1 1 auto;
   gap: 2px;
-}
-
-.settings-provider-content {
-  display: grid;
-  min-width: 0;
-  flex: 1 1 auto;
-  gap: 4px;
 }
 
 .settings-provider-copy p {
@@ -3155,21 +3099,24 @@ a.detail-history-action:hover {
   font-size: 10px;
 }
 
-.settings-provider-copy__instance {
-  display: block;
-  margin-top: 1px;
-  line-height: 1.35;
-  overflow-wrap: anywhere;
+.settings-provider-row {
+  display: flex;
+  width: 100%;
+  min-height: 44px;
+  align-items: center;
+  gap: 8px;
+  padding: 0;
+  color: inherit;
+  font: inherit;
+  text-align: start;
 }
 
-.settings-provider-list li > button {
-  min-width: 44px;
-  min-height: 44px;
-  flex: 0 0 auto;
-  padding: 0 4px;
-  color: #be123c;
-  font-size: 10px;
-  font-weight: 650;
+.settings-provider-row strong {
+  font-size: 13px;
+}
+
+.settings-provider-status {
+  margin-left: auto;
 }
 
 .settings-provider-actions {
@@ -3179,10 +3126,6 @@ a.detail-history-action:hover {
   flex-wrap: wrap;
   justify-content: flex-start;
   gap: 4px;
-}
-
-.settings-provider-list li.settings-provider-row--renaming {
-  align-items: flex-start;
 }
 
 .settings-provider-row--disconnecting .settings-disconnect-confirm {
@@ -3212,6 +3155,16 @@ a.detail-history-action:hover {
 
 .settings-provider-actions > button.settings-provider-actions__disconnect {
   color: #be123c;
+}
+
+.settings-provider-arrange__visibility {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--text-muted);
+  font-size: 10px;
+  font-weight: 650;
+  cursor: pointer;
 }
 
 .settings-rename {
@@ -3679,9 +3632,6 @@ a.detail-history-action:hover {
     animation-iteration-count: 1 !important;
   }
 
-  .settings-provider-list li.settings-provider-row--target {
-    animation: none !important;
-  }
 }
 
 .add-account-guide__marker--done {

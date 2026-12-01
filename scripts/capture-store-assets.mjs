@@ -15,7 +15,6 @@ import {
   createFidelityCaptureMatrix,
   fidelityScreenHasModeControl,
   marketingProviderHeadingSelector,
-  marketingPrivacyRequiredLabels,
   marketingQuotaHistorySelector,
   pacingCardScrollTop,
   waitForDocumentFonts,
@@ -258,14 +257,22 @@ async function prepareStoreAsset(page, asset) {
     const settingsTitle = message(asset.locale, "settings.title");
     await page.getByRole("button", { name: settingsTitle, exact: true }).click();
     await page.getByRole("heading", { name: settingsTitle, exact: true }).waitFor();
-    const requiredLabels = marketingPrivacyRequiredLabels().map((label) => ({
-      label,
-      rowLabel: message(asset.locale, "settings.instanceSettings", { label }),
-    }));
+    // Settings lists one line per provider. Both demo relays share New API.
+    // The shot starts at the top so Language and automatic refresh stay in
+    // frame; the New API row only has to exist.
+    const newApiName = message(asset.locale, "providers.newapi.name");
+    const requiredLabels = [
+      {
+        label: newApiName,
+        rowLabel: message(asset.locale, "settings.openProvider", {
+          provider: newApiName,
+        }),
+      },
+    ];
     await page.locator("[data-panel-frame]").evaluate((frame, labels) => {
       const instanceRows = labels.map(({ label, rowLabel }) => ({
         label,
-        element: [...document.querySelectorAll("li")].find(
+        element: [...document.querySelectorAll("button")].find(
           (candidate) => candidate.getAttribute("aria-label") === rowLabel,
         ),
       }));
@@ -274,29 +281,10 @@ async function prepareStoreAsset(page, asset) {
         instanceRows.some(({ element }) => !(element instanceof HTMLElement))
       ) {
         throw new Error(
-          "Privacy capture could not find both New API instance rows.",
+          "Privacy capture could not find the New API provider row.",
         );
       }
-
-      const frameBounds = frame.getBoundingClientRect();
-      const lastRowBounds = instanceRows.at(-1).element.getBoundingClientRect();
-      frame.scrollTop = Math.min(
-        frame.scrollTop + lastRowBounds.bottom - frameBounds.bottom + 12,
-        frame.scrollHeight - frame.clientHeight,
-      );
-
-      const visibleFrameBounds = frame.getBoundingClientRect();
-      for (const { label, element } of instanceRows) {
-        const bounds = element.getBoundingClientRect();
-        if (
-          bounds.top < visibleFrameBounds.top ||
-          bounds.bottom > visibleFrameBounds.bottom
-        ) {
-          throw new Error(
-            `Privacy capture requires ${label} inside the panel frame.`,
-          );
-        }
-      }
+      frame.scrollTop = 0;
     }, requiredLabels);
   }
 }

@@ -609,12 +609,13 @@ describe("Cockpit", () => {
     ).toBeVisible();
     fireEvent.click(screen.getByRole("button", { name: "Overview" }));
     fireEvent.click(screen.getByRole("button", { name: "Settings" }));
+    expect(screen.getAllByRole("button", { name: "Open New API" })).toHaveLength(1);
+    expect(screen.getByRole("button", { name: "Open New API" })).toHaveTextContent(
+      "2 accounts",
+    );
     expect(
-      screen.getByRole("heading", { name: `New API · ${personalLabel}` }),
-    ).toBeVisible();
-    expect(
-      screen.getByRole("button", { name: `Disconnect ${workLabel}` }),
-    ).toBeVisible();
+      screen.queryByRole("button", { name: `Disconnect ${workLabel}` }),
+    ).not.toBeInTheDocument();
 
     view.rerender(
       <InstanceCockpit
@@ -625,12 +626,7 @@ describe("Cockpit", () => {
         onConnectProvider={vi.fn()}
       />,
     );
-    expect(
-      screen.getByRole("button", { name: `Rename ${personalLabel}` }),
-    ).toBeVisible();
-    expect(
-      screen.getByRole("button", { name: `Disconnect ${workLabel}` }),
-    ).toBeVisible();
+    expect(screen.getAllByRole("button", { name: "Open New API" })).toHaveLength(1);
   });
 
   it("keeps same-kind operations and the routed History provider fixed", () => {
@@ -674,7 +670,7 @@ describe("Cockpit", () => {
     expectWindow("Daily relay quota");
   });
 
-  it("targets exact same-kind Settings actions and restores rename focus", async () => {
+  it("targets exact same-kind Manage actions and restores rename focus", async () => {
     const onDisconnectInstance = vi.fn();
     const onRenameInstance = vi.fn(async () => true);
     const onSubmitApiKey = vi.fn(async () => "invalid_key" as const);
@@ -692,12 +688,8 @@ describe("Cockpit", () => {
     );
 
     fireEvent.click(screen.getByRole("button", { name: "Settings" }));
-    expect(
-      screen.getByRole("heading", { name: "New API · Personal relay" }),
-    ).toBeVisible();
-    expect(
-      screen.getByRole("heading", { name: "New API · Work relay" }),
-    ).toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: "Open New API" }));
+    expect(screen.getByRole("region", { name: "Manage" })).toBeVisible();
     const personalRename = screen.getByRole("button", {
       name: "Rename Personal relay",
     });
@@ -736,7 +728,7 @@ describe("Cockpit", () => {
         apiKey: "replacement",
       }),
     );
-    fireEvent.click(screen.getByRole("button", { name: "Settings" }));
+    fireEvent.click(screen.getByRole("button", { name: "New API" }));
     fireEvent.click(screen.getByRole("button", { name: "Disconnect Work relay" }));
     expect(onDisconnectInstance).not.toHaveBeenCalled();
     fireEvent.click(
@@ -766,6 +758,7 @@ describe("Cockpit", () => {
     );
 
     fireEvent.click(screen.getByRole("button", { name: "Settings" }));
+    fireEvent.click(screen.getByRole("button", { name: "Open New API" }));
     fireEvent.click(screen.getByRole("button", { name: "Rename Work relay" }));
     const input = screen.getByLabelText("Instance label");
     fireEvent.change(input, { target: { value: "Focused relay" } });
@@ -812,6 +805,7 @@ describe("Cockpit", () => {
     );
 
     fireEvent.click(screen.getByRole("button", { name: "Settings" }));
+    fireEvent.click(screen.getByRole("button", { name: "Open New API" }));
     fireEvent.click(screen.getByRole("button", { name: "Rename Work relay" }));
     const input = screen.getByLabelText("Instance label");
     fireEvent.change(input, { target: { value: "Still here" } });
@@ -1924,8 +1918,11 @@ describe("Cockpit", () => {
       expect(document.documentElement.scrollTop).toBe(0);
       expect(document.body.scrollTop).toBe(0);
       expect(
-        screen.getByRole("button", { name: "Rename ChatGPT" }),
-      ).not.toHaveFocus();
+        screen.queryByRole("button", { name: "Rename ChatGPT" }),
+      ).not.toBeInTheDocument();
+      expect(
+        screen.queryByRole("button", { name: /Move .+ (up|down)/ }),
+      ).not.toBeInTheDocument();
     } finally {
       HTMLElement.prototype.scrollIntoView = originalScrollIntoView;
     }
@@ -2312,33 +2309,38 @@ describe("Cockpit", () => {
     expect(screen.getByRole("button", { name: "Disconnect Personal relay" })).toBeVisible();
   });
 
-  it("keeps Settings open when disconnect is cancelled", () => {
-    const onDisconnectInstance = vi.fn();
-    render(
-      <Cockpit
-        state={createFixtureState(NOW)}
-        now={NOW}
-        onDisplayModeChange={vi.fn()}
-        onRefresh={vi.fn()}
-        onConnectProvider={vi.fn()}
-        onDisconnectInstance={onDisconnectInstance}
-      />,
-    );
+  it("opens the provider page at Manage from a Settings row", () => {
+    renderCockpit();
 
     fireEvent.click(screen.getByRole("button", { name: "Settings" }));
-    fireEvent.click(screen.getByRole("button", { name: "Disconnect ChatGPT" }));
+    const settings = screen.getByRole("region", { name: "Provider settings" });
+    expect(
+      within(settings).queryByRole("button", { name: "Rename ChatGPT" }),
+    ).not.toBeInTheDocument();
+    expect(
+      within(settings).queryByRole("button", { name: "Disconnect ChatGPT" }),
+    ).not.toBeInTheDocument();
+    expect(
+      within(settings).queryByRole("switch", { name: /Show on Overview/ }),
+    ).not.toBeInTheDocument();
+    expect(
+      within(settings).queryByRole("button", { name: /Move .+ (up|down)/ }),
+    ).not.toBeInTheDocument();
+
     fireEvent.click(
-      screen.getByRole("button", { name: "Cancel disconnect ChatGPT" }),
+      within(settings).getByRole("button", { name: "Open ChatGPT" }),
     );
 
-    expect(onDisconnectInstance).not.toHaveBeenCalled();
+    expect(screen.getByRole("region", { name: "ChatGPT detail" })).toBeVisible();
+    expect(screen.getByRole("region", { name: "Manage" })).toBeVisible();
+    expect(
+      screen.getByRole("button", { name: "Rename ChatGPT" }),
+    ).toBeVisible();
+
+    fireEvent.click(screen.getByRole("button", { name: "Overview" }));
     expect(
       screen.getByRole("region", { name: "Provider settings" }),
     ).toBeVisible();
-    expect(
-      screen.queryByRole("group", { name: "Confirm disconnect" }),
-    ).not.toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Disconnect ChatGPT" })).toHaveFocus();
   });
 
   it("returns to Overview when the open provider's only account disconnects", () => {
@@ -2733,7 +2735,7 @@ describe("Cockpit", () => {
     ).toBeVisible();
   });
 
-  it("shows only saved-key status and replacement in ElevenLabs settings", () => {
+  it("lists ElevenLabs as one line and opens Manage instead of replacing the key", () => {
     const onOpenApiKeySetup = vi.fn();
     render(
       <Cockpit
@@ -2747,20 +2749,23 @@ describe("Cockpit", () => {
     );
 
     fireEvent.click(screen.getByRole("button", { name: "Settings" }));
-    const row = screen.getByText("ElevenLabs").closest("li")!;
-    expect(row).toHaveTextContent(/Updated just now · API key/);
+    const row = screen.getByRole("button", { name: "Open ElevenLabs" }).closest("li")!;
+    expect(row).toHaveTextContent("ElevenLabs");
+    expect(row).toHaveTextContent("Starter");
     expect(row).not.toHaveTextContent("Browser session");
     expect(row).not.toHaveTextContent(/\*|last|ending/i);
     expect(
-      within(row).getByRole("button", { name: "Disconnect ElevenLabs" }),
-    ).toBeVisible();
-    fireEvent.click(
-      within(row).getByRole("button", { name: "Replace ElevenLabs API key" }),
-    );
-
-    expect(onOpenApiKeySetup).toHaveBeenCalledWith("elevenlabs");
+      within(row).queryByRole("button", { name: "Disconnect ElevenLabs" }),
+    ).not.toBeInTheDocument();
     expect(
-      screen.getByRole("heading", { name: "Replace ElevenLabs API key" }),
+      within(row).queryByRole("button", { name: "Replace ElevenLabs API key" }),
+    ).not.toBeInTheDocument();
+    fireEvent.click(within(row).getByRole("button", { name: "Open ElevenLabs" }));
+
+    expect(onOpenApiKeySetup).not.toHaveBeenCalled();
+    expect(screen.getByRole("region", { name: "Manage" })).toBeVisible();
+    expect(
+      screen.getByRole("button", { name: "Replace ElevenLabs API key" }),
     ).toBeVisible();
   });
 
@@ -3022,7 +3027,7 @@ describe("Cockpit", () => {
     renderCockpit(state);
     fireEvent.click(screen.getByRole("button", { name: "Settings" }));
 
-    const row = screen.getByRole("listitem", { name: "ElevenLabs settings" });
+    const row = screen.getByRole("button", { name: "Open ElevenLabs" }).closest("li")!;
     expect(within(row).getByText("Free")).toBeVisible();
     expect(within(row).queryByText("free")).not.toBeInTheDocument();
   });
@@ -3787,7 +3792,7 @@ describe("Cockpit", () => {
     expect(remountedSettings).toHaveFocus();
   });
 
-  it("offers Settings reconnect for a permission-required Cursor without deleting its data", () => {
+  it("omits a permission-required Cursor from the Settings provider list", () => {
     const state = createFixtureState(NOW);
     state.instances = state.instances.map((instance) =>
       instance.providerKind === "cursor"
@@ -3809,12 +3814,13 @@ describe("Cockpit", () => {
     );
 
     fireEvent.click(screen.getByRole("button", { name: "Settings" }));
-    const cursorRow = screen.getByRole("listitem", { name: "Cursor settings" });
-    fireEvent.click(
-      within(cursorRow).getByRole("button", { name: "Reconnect Cursor" }),
-    );
-
-    expect(onConnectProvider).toHaveBeenCalledWith("cursor", "cursor:default");
+    expect(
+      screen.queryByRole("button", { name: "Open Cursor" }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Reconnect Cursor" }),
+    ).not.toBeInTheDocument();
+    expect(onConnectProvider).not.toHaveBeenCalled();
     expect(
       state.instances.find((instance) => instance.providerKind === "cursor"),
     ).toEqual(cursorBefore);
@@ -3862,7 +3868,10 @@ describe("Cockpit", () => {
     expect(onConnectProvider).toHaveBeenCalledWith("cursor", cursor.id);
 
     fireEvent.click(screen.getByRole("button", { name: "Settings" }));
-    expect(screen.getAllByRole("button", { name: /^Reconnect Cursor/ })).toHaveLength(1);
+    expect(
+      screen.queryByRole("button", { name: /^Reconnect Cursor/ }),
+    ).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Open Cursor" })).toBeVisible();
   });
 
   it("says a signed-out saved-sign-in card's sign-in ended and offers Reconnect", () => {
@@ -3908,7 +3917,7 @@ describe("Cockpit", () => {
     expect(screen.getAllByRole("button", { name: /^Reconnect Cursor/ })).toHaveLength(1);
   });
 
-  it("controls automatic refresh and connected-provider disconnects", () => {
+  it("controls automatic refresh and opens a provider from its one-line row", () => {
     const onAutoRefreshChange = vi.fn();
     const onDisconnectProvider = vi.fn();
     render(
@@ -3933,28 +3942,21 @@ describe("Cockpit", () => {
     fireEvent.click(autoRefresh);
     expect(onAutoRefreshChange).toHaveBeenCalledWith(false);
 
-    const claudeRow = screen.getByRole("listitem", { name: "Claude settings" });
+    const claudeRow = screen.getByRole("button", { name: "Open Claude" }).closest("li")!;
     expect(
       claudeRow.querySelector('img[src="/provider-marks/claude.svg"]'),
     ).not.toBeNull();
+    expect(claudeRow).toHaveTextContent("Claude");
+    expect(claudeRow).toHaveTextContent("Max");
     expect(claudeRow).not.toHaveTextContent(/refreshes about every 15 minutes/);
-    const providerContent = claudeRow.querySelector(".settings-provider-content");
-    const providerCopy = claudeRow.querySelector(".settings-provider-copy");
-    const providerActions = claudeRow.querySelector(".settings-provider-actions");
-    expect(providerContent).not.toBeNull();
-    expect(providerCopy?.parentElement).toBe(providerContent);
-    expect(providerActions?.parentElement).toBe(providerContent);
-    expect(providerCopy?.nextElementSibling).toBe(providerActions);
-    for (const action of within(providerActions as HTMLElement).getAllByRole("button")) {
-      expect(action).toHaveAttribute("type", "button");
-      expect(action.parentElement).toBe(providerActions);
-    }
-    fireEvent.click(screen.getByRole("button", { name: "Disconnect Claude" }));
+    expect(claudeRow.querySelector(".settings-provider-actions")).toBeNull();
+    expect(claudeRow.querySelector(".status-chip__dot")).not.toBeNull();
+    fireEvent.click(within(claudeRow).getByRole("button", { name: "Open Claude" }));
     expect(onDisconnectProvider).not.toHaveBeenCalled();
-    fireEvent.click(
-      screen.getByRole("button", { name: "Confirm disconnect Claude" }),
-    );
-    expect(onDisconnectProvider).toHaveBeenCalledWith("claude");
+    expect(screen.getByRole("region", { name: "Manage" })).toBeVisible();
+    expect(
+      screen.getByRole("button", { name: "Disconnect Claude" }),
+    ).toBeVisible();
   });
 
   it("requires inline confirmation before deleting stored usage and disconnecting providers", () => {

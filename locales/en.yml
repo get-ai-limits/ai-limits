@@ -448,9 +448,14 @@ settings:
   language: Language
   languageFollowChrome: Follow browser
   connectedProviders: Connected providers
-  instanceSettings: "{label} settings"
-  identityNamed: "{provider} · {label}"
-  freshnessMethod: "{freshness} · {method}"
+  openProvider: "Open {provider}"
+  accountCount:
+    zero: "{count} accounts"
+    one: "{count} account"
+    two: "{count} accounts"
+    few: "{count} accounts"
+    many: "{count} accounts"
+    other: "{count} accounts"
   noProviders: No providers connected.
   renameGroup: "Rename {label}"
   instanceLabel: Instance label
@@ -464,11 +469,6 @@ settings:
   disconnectNamed: "Disconnect {label}"
   showOnOverview: Show on Overview
   showOnOverviewNamed: "Show on Overview: {label}"
-  moveUp: Move up
-  moveDown: Move down
-  moveUpNamed: "Move {label} up"
-  moveDownNamed: "Move {label} down"
-  orderExplanation: "Hidden providers keep refreshing."
   deleteTitle: Delete all local data
   deleteExplanation: "Removes all connections, history and settings. There's no cloud copy."
   confirmGroup: Confirm local data deletion
@@ -492,6 +492,7 @@ status:
   staleFallback: last known values
   attention: "Attention · {freshness}"
   needsAttention: Needs attention
+  connected: Connected
   notConnected: Not connected
   noUsageYet: No usage yet
 

@@ -415,7 +415,7 @@ describe("side-panel App", () => {
 
     render(<App />);
     await screen.findByText("Personal relay");
-    fireEvent.click(screen.getByRole("button", { name: "Settings" }));
+    fireEvent.click(screen.getByRole("button", { name: "Open Work relay details" }));
     fireEvent.click(screen.getByRole("button", { name: "Rename Work relay" }));
     fireEvent.change(screen.getByLabelText("Instance label"), {
       target: { value: "   " },
@@ -430,7 +430,7 @@ describe("side-panel App", () => {
         instanceId: workId,
       }),
     );
-    expect(await screen.findByText("Relay account")).toBeVisible();
+    expect(await screen.findAllByText("Relay account")).not.toHaveLength(0);
 
     fireEvent.click(
       screen.getByRole("button", { name: "Replace Relay account API key" }),
@@ -1313,7 +1313,11 @@ describe("side-panel App", () => {
       "Couldn’t confirm the relay.example · 11111111 refresh result. Check the latest usage before retrying.",
     );
 
-    fireEvent.click(screen.getByRole("button", { name: "Settings" }));
+    fireEvent.click(
+      screen.getByRole("button", {
+        name: "Open relay.example · 22222222 details",
+      }),
+    );
     fireEvent.click(
       screen.getByRole("button", {
         name: "Disconnect relay.example · 22222222",
@@ -1378,7 +1382,11 @@ describe("side-panel App", () => {
 
     render(<App />);
     await screen.findByText("relay.example · 11111111");
-    fireEvent.click(screen.getByRole("button", { name: "Settings" }));
+    fireEvent.click(
+      screen.getByRole("button", {
+        name: "Open relay.example · 22222222 details",
+      }),
+    );
     fireEvent.click(
       screen.getByRole("button", {
         name: "Rename relay.example · 22222222",
@@ -1622,7 +1630,7 @@ describe("side-panel App", () => {
 
     render(<App />);
     await screen.findByText("ChatGPT");
-    fireEvent.click(screen.getByRole("button", { name: "Settings" }));
+    fireEvent.click(screen.getByRole("button", { name: "Open ChatGPT details" }));
     fireEvent.click(screen.getByRole("button", { name: "Disconnect ChatGPT" }));
     fireEvent.click(
       screen.getByRole("button", { name: "Confirm disconnect ChatGPT" }),
@@ -1654,7 +1662,7 @@ describe("side-panel App", () => {
 
     render(<App />);
     await screen.findByText("ChatGPT");
-    fireEvent.click(screen.getByRole("button", { name: "Settings" }));
+    fireEvent.click(screen.getByRole("button", { name: "Open ChatGPT details" }));
     fireEvent.click(screen.getByRole("button", { name: "Disconnect ChatGPT" }));
     fireEvent.click(
       screen.getByRole("button", { name: "Confirm disconnect ChatGPT" }),
@@ -1687,20 +1695,21 @@ describe("side-panel App", () => {
 
     render(<App />);
     await screen.findByText("ChatGPT");
-    fireEvent.click(screen.getByRole("button", { name: "Settings" }));
-    fireEvent.click(screen.getByRole("switch", { name: "Automatic refresh" }));
+    fireEvent.click(screen.getByRole("button", { name: "Open ChatGPT details" }));
     fireEvent.click(screen.getByRole("button", { name: "Disconnect ChatGPT" }));
     fireEvent.click(
       screen.getByRole("button", { name: "Confirm disconnect ChatGPT" }),
     );
+    fireEvent.click(screen.getByRole("button", { name: "Settings" }));
+    fireEvent.click(screen.getByRole("switch", { name: "Automatic refresh" }));
     fireEvent.click(screen.getByRole("button", { name: "Delete all local data" }));
     fireEvent.click(screen.getByRole("button", { name: "Confirm delete all local data" }));
 
     await waitFor(() =>
       expect(commands).toEqual([
         { type: "GET_STATE" },
-        { type: "SET_AUTO_REFRESH", enabled: false },
         { type: "DISCONNECT_INSTANCE", instanceId: "chatgpt:default" },
+        { type: "SET_AUTO_REFRESH", enabled: false },
         { type: "DELETE_LOCAL_DATA" },
       ]),
     );

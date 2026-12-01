@@ -24,7 +24,7 @@ export type CockpitScreen =
       deepLink?: ProviderDeepLink;
     }
   | { name: "history"; instanceId: ProviderInstanceId; metricId?: string }
-  | { name: "settings"; instanceId?: ProviderInstanceId }
+  | { name: "settings" }
   | { name: "add-provider" }
   | { name: "add-account"; providerKind: BrowserSessionProviderKind }
   | {
@@ -129,10 +129,6 @@ function sameScreen(left: CockpitScreen, right: CockpitScreen): boolean {
       left.mode === right.mode &&
       left.instanceId === right.instanceId
     );
-  }
-
-  if (left.name === "settings" && right.name === "settings") {
-    return left.instanceId === right.instanceId;
   }
 
   return true;
@@ -272,13 +268,8 @@ function parseScreen(value: unknown): CockpitScreen | undefined {
           : {}),
       };
     }
-    case "settings": {
-      const instanceId = parseInstanceId(value.instanceId);
-      return {
-        name: "settings",
-        ...(instanceId ? { instanceId } : {}),
-      };
-    }
+    case "settings":
+      return { name: "settings" };
     case "add-account":
       return isProviderKind(value.providerKind) &&
         !isApiKeyProviderKind(value.providerKind)
