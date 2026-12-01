@@ -29,7 +29,7 @@ export interface OverviewPool {
   /** Quota metric ids that gate this pool, in snapshot order. */
   metricIds: string[];
   /**
-   * Milliseconds the pool's newest carried reading trails
+   * Milliseconds the pool's oldest trailing reading trails
    * `snapshot.fetchedAt`. Absent when every window was read with the snapshot.
    */
   ageMs?: number;
