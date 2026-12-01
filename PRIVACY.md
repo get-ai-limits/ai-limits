@@ -1,6 +1,6 @@
 # Privacy Policy
 
-Last updated: November 26, 2026
+Last updated: December 1, 2026
 
 AI Limits is a locally running browser extension for Chrome, Edge, and Firefox
 by TiantianFlow. This policy
@@ -16,9 +16,11 @@ optional Chrome permissions. Depending on what that provider returns, the
 extension reads and normalizes:
 
 - provider and access status;
-- after you add a second Cursor or ChatGPT account, that site's sign-in
-  cookie, which is saved for its connection, and the site's bot-protection
-  cookies, which are sent with it and not saved (see "Saved sign-ins" below);
+- once the optional `cookies` permission is granted (asked only when you
+  add a second Cursor or ChatGPT account), that site's sign-in cookie, which
+  is saved for each connection, including when it is the only one, and the
+  site's bot-protection cookies, which are sent with a saved sign-in and not
+  saved (see "Saved sign-ins" below);
 - plan, subscription, or organization labels;
 - quota labels, usage or remaining ratios and amounts, limit units, window
   start times, reset times, durations, and segments;
@@ -322,7 +324,7 @@ These
 read-only responses are normalized into balance, quota, counter, or spend
 metrics; raw provider responses are not persisted.
 
-### Saved sign-ins for several Cursor or ChatGPT accounts
+### Saved sign-ins for Cursor or ChatGPT accounts
 
 A browser holds one Cursor sign-in and one ChatGPT sign-in at a time. When you
 add a second Cursor or ChatGPT account, AI Limits asks for the optional
@@ -353,13 +355,14 @@ so you can sign in to the other account. For 15 minutes after opening that
 page, it watches for that site's sign-in cookie to change, and then reads the
 waiting connection. Whenever a connection is read with the browser's own
 sign-in and has no saved copy yet (such as the new connection once it reads
-its account, or a connection that existed before this version), AI Limits
-saves its sign-in the same way, without signing the browser out, so it keeps
-refreshing after the browser moves to another account. This happens only
-while the provider has more than one connection and the `cookies` permission
-is granted; a provider's only connection never gets a saved sign-in. A
-connection's saved copy is refreshed from the browser whenever the browser is
-signed in to that connection's account.
+its account, a connection that existed before this version, or the only
+connection once the permission exists), AI Limits saves its sign-in the same
+way, without signing the browser out, so it keeps refreshing after the
+browser moves to another account. This happens for every connection once the
+`cookies` permission is granted, whatever the number of connections. Without
+that permission, no sign-in is saved. Dropping back to one connection keeps
+that account's saved copy. A connection's saved copy is refreshed from the
+browser whenever the browser is signed in to that connection's account.
 Choosing **Reconnect** on a card whose account is not signed in does the same
 saving and local sign-out for the account that is signed in, but only after
 the `cookies` permission was granted through **Add account**.
@@ -426,8 +429,9 @@ configuration such as a normalized configurable-provider base URL and label, pro
 order and Overview visibility, provider permission state, the normalized usage fields listed above, History, and
 sanitized refresh-attempt metadata. It does not contain provider cookies,
 browser-session credentials, or API keys. Saved Cursor or ChatGPT sign-ins,
-when you add a second account, are kept in their own record, as described
-above.
+kept once the `cookies` permission is granted, are in their own record, as
+described above. That permission is still requested only when you add a
+second account.
 
 API keys are stored separately in chrome.storage.local,
 which AI Limits restricts to trusted extension contexts through Chrome's

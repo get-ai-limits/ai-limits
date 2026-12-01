@@ -1987,7 +1987,11 @@ describe("generic provider instance service", () => {
     });
 
     describe("with saved sign-ins", () => {
-      function savedSignInService({ unsaveable = false, tabSignedIn = false } = {}) {
+      function savedSignInService({
+        unsaveable = false,
+        tabSignedIn = false,
+        granted = true,
+      } = {}) {
         const browserState: { key: string | undefined; keyCheckFails?: boolean } = {
           key: KEY_A,
         };
@@ -2017,7 +2021,7 @@ describe("generic provider instance service", () => {
           },
         };
         const savedSessionEnvironment: SavedSessionEnvironment = {
-          cookies: async () => cookies,
+          cookies: async () => (granted ? cookies : undefined),
           rules: { updateSessionRules: async () => undefined },
           extensionHost: () => "extension-id",
         };
@@ -2263,12 +2267,49 @@ describe("generic provider instance service", () => {
         ]);
       });
 
-      test("a provider's only connection never gets a saved sign-in", async () => {
-        const { service } = savedSignInService();
+      test("with the cookies permission, accounts stay saved from one to two and back to one", async () => {
+        const { service, signIn } = savedSignInService();
+        await connectChatGpt(service);
+        const [first] = (await loadInstanceAppState()).instances;
+        await expect(readSavedSession(first!.id)).resolves.toMatchObject({
+          cookies: [{ name: "Session", value: "synthetic-a" }],
+        });
+
+        await connectChatGpt(service);
+        signIn(KEY_B);
+        await service.refreshAll("manual_all");
+        const second = (await loadInstanceAppState()).instances.find(
+          ({ accountKey }) => accountKey === KEY_B,
+        );
+        await expect(readSavedSession(first!.id)).resolves.toBeDefined();
+        await expect(readSavedSession(second!.id)).resolves.toMatchObject({
+          cookies: [{ name: "Session", value: "synthetic-b" }],
+        });
+
+        await service.disconnectInstance(second!.id);
+        const [remaining] = (await loadInstanceAppState()).instances;
+        expect(remaining?.id).toBe(first!.id);
+        await expect(readSavedSession(first!.id)).resolves.toMatchObject({
+          cookies: [{ name: "Session", value: "synthetic-a" }],
+        });
+        await expect(readSavedSession(second!.id)).resolves.toBeUndefined();
+      });
+
+      test("without the cookies permission, no sign-in is saved", async () => {
+        const { service } = savedSignInService({ granted: false });
         await connectChatGpt(service);
         await service.refreshAll("manual_all");
         const [only] = (await loadInstanceAppState()).instances;
         await expect(readSavedSession(only!.id)).resolves.toBeUndefined();
+
+        const result = await service.connectBrowserProviderWithSignIn(
+          "chatgpt",
+          await authorizedBrowserIntent(service, "chatgpt"),
+        );
+        expect(result.signIn).toBe("not_saved");
+        const instances = (await loadInstanceAppState()).instances;
+        expect(instances).toHaveLength(1);
+        await expect(readSavedSession(instances[0]!.id)).resolves.toBeUndefined();
       });
 
       test("removing the connection removes its saved sign-in", async () => {

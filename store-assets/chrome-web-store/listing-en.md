@@ -96,9 +96,11 @@ AI Limits is an independent project by TiantianFlow. It is not affiliated with, 
   tokens (current and the one read from the page) and latest Kimi access token,
   and the Gumloop refresh token, latest ID token, user ID, and Firebase web API
   key, which the browser clears when it exits. Otherwise,
-  browser-session cookies and access credentials are not stored, except the
-  Cursor and ChatGPT sign-ins saved when the user adds a second account (see
-  `cookies` below). After validation, each user-created provider API
+  browser-session cookies and access credentials are not stored, except
+  Cursor and ChatGPT sign-ins saved once the optional `cookies` permission
+  is granted (requested only when adding a second account; see `cookies`).
+  After that grant, each such account is saved when it is added or first
+  read, including when it is the only connection. After validation, each user-created provider API
   key is persisted in a separate `chrome.storage.local` credential record whose
   Chrome storage access level is restricted to trusted extension contexts. It
   is not OS-keychain encrypted and may be inspectable from an
@@ -112,8 +114,8 @@ AI Limits is an independent project by TiantianFlow. It is not affiliated with, 
   because Warp's server refuses requests that carry an extension origin. The
   single session rule matches only that URL, only requests from this
   extension's service worker, and acts only after the user grants the optional
-  `https://app.warp.dev/*` host permission. When the user has added a second
-  Cursor or ChatGPT account (see `cookies` below), a second kind of session
+  `https://app.warp.dev/*` host permission. When a Cursor or ChatGPT
+  connection has a saved sign-in (see `cookies` below), a second kind of session
   rule sets the Cookie header of the extension's own background request to
   that site to the saved sign-in of the connection being read, and drops any
   cookie the site sends back. The request is sent without the browser's own
@@ -205,8 +207,11 @@ These origins are requested one provider at a time after the user clicks
   after that, it watches only for that site's sign-in cookie, so it can read
   the new connection once the sign-in lands. Whenever a connection is read
   with the browser's own sign-in and has no saved copy yet (such as that new
-  connection), its sign-in is saved the same way, without signing the browser
-  out, while the provider has more than one connection. Saved sign-ins are kept in a
+  connection, or the provider's only connection), its sign-in is saved the
+  same way, without signing the browser out, once that permission is granted,
+  whatever the number of connections. Without the permission, no sign-in is
+  saved. Dropping back to one connection keeps that account's saved copy.
+  Saved sign-ins are kept in a
   `chrome.storage.local` record restricted to trusted extension contexts. They
   are sent only to the site they came from, as described under
   `declarativeNetRequestWithHostAccess`. They are deleted with their connection, on Delete all
@@ -287,10 +292,11 @@ refresh may read the sign-in entry from an already-open gumloop.com tab.
   Kimi rejects the refresh token, a Kimi page shows a sign-out, or the user removes Kimi
   access or deletes all local data.
   The refresh token is sent only to Kimi's sign-in service at `auth.kimi.com`.
-  When the user adds a second Cursor or ChatGPT account, each such
-  connection's sign-in cookies are saved in a trusted-context
-  `chrome.storage.local` record (see `cookies` above). It is sent only to that
-  same site and deleted with its connection.
+  Once the optional `cookies` permission is granted (requested only when the
+  user adds a second Cursor or ChatGPT account), each such connection's
+  sign-in cookies are saved, including when it is the only connection, in a
+  trusted-context `chrome.storage.local` record (see `cookies` above). It is
+  sent only to that same site and deleted with its connection.
   Gumloop is handled the same way: its refresh token, latest ID token, user ID,
   and Firebase web API key are held in memory-backed `chrome.storage.session`
   until the browser exits, the token service rejects the refresh token, a
