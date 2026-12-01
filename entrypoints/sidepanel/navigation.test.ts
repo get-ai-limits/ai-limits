@@ -70,10 +70,52 @@ describe("navigateCockpit", () => {
 
     const settings = navigateCockpit(provider, {
       type: "push",
+      screen: { name: "settings", instanceId: chatGptInstance },
+    });
+
+    expect(settings.current).toEqual({
+      name: "settings",
+      instanceId: chatGptInstance,
+    });
+    expect(navigateCockpit(settings, { type: "pop" })).toEqual(provider);
+  });
+
+  it("opens Settings from Overview with no provider instance", () => {
+    const initial: CockpitNavigationState = {
+      current: overview,
+      backStack: [],
+    };
+
+    const settings = navigateCockpit(initial, {
+      type: "push",
       screen: { name: "settings" },
     });
 
-    expect(navigateCockpit(settings, { type: "pop" })).toEqual(provider);
+    expect(settings.current).toEqual({ name: "settings" });
+    expect(
+      navigateCockpit(settings, {
+        type: "push",
+        screen: { name: "settings" },
+      }),
+    ).toBe(settings);
+  });
+
+  it("treats Settings for two instances as different screens", () => {
+    const personal: CockpitNavigationState = {
+      current: { name: "settings", instanceId: personalRelay },
+      backStack: [overview, { name: "provider", instanceId: personalRelay }],
+    };
+
+    const work = navigateCockpit(personal, {
+      type: "push",
+      screen: { name: "settings", instanceId: workRelay },
+    });
+
+    expect(work.current).toEqual({
+      name: "settings",
+      instanceId: workRelay,
+    });
+    expect(work.backStack.at(-1)).toEqual(personal.current);
   });
 
   it("returns from Add Provider to Settings", () => {
@@ -176,6 +218,23 @@ describe("navigateCockpit", () => {
     ).toEqual({
       current: overview,
       backStack: [],
+    });
+  });
+
+  it("keeps Settings opened for a provider when that provider disconnects", () => {
+    const settings: CockpitNavigationState = {
+      current: { name: "settings", instanceId: chatGptInstance },
+      backStack: [overview, { name: "provider", instanceId: chatGptInstance }],
+    };
+
+    expect(
+      navigateCockpit(settings, {
+        type: "dropInstance",
+        instanceId: chatGptInstance,
+      }),
+    ).toEqual({
+      current: { name: "settings", instanceId: chatGptInstance },
+      backStack: [overview],
     });
   });
 

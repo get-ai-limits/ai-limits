@@ -8,7 +8,7 @@ export type CockpitScreen =
   | { name: "overview" }
   | { name: "provider"; instanceId: ProviderInstanceId }
   | { name: "history"; instanceId: ProviderInstanceId; metricId?: string }
-  | { name: "settings" }
+  | { name: "settings"; instanceId?: ProviderInstanceId }
   | { name: "add-provider" }
   | { name: "add-account"; providerKind: BrowserSessionProviderKind }
   | {
@@ -65,6 +65,10 @@ function sameScreen(left: CockpitScreen, right: CockpitScreen): boolean {
       left.mode === right.mode &&
       left.instanceId === right.instanceId
     );
+  }
+
+  if (left.name === "settings" && right.name === "settings") {
+    return left.instanceId === right.instanceId;
   }
 
   return true;

@@ -35,6 +35,7 @@ export interface SettingsViewProps {
   providers: ProviderAvailabilityView[];
   now: number;
   confirmDelete: boolean;
+  highlightInstanceId?: ProviderInstanceId;
   addProviderButtonRef: Ref<HTMLButtonElement>;
   closeLabel?: string;
   onClose: () => void;
@@ -76,6 +77,14 @@ function freshness(instance: ProviderInstanceView, now: number): string {
   });
 }
 
+const SETTINGS_ROW_HIGHLIGHT_MS = 1600;
+const SETTINGS_ROW_CONTROL =
+  "button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), a[href]";
+
+function prefersReducedMotion(): boolean {
+  return window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches === true;
+}
+
 export function SettingsView({
   autoRefresh,
   autoRefreshPending,
@@ -84,6 +93,7 @@ export function SettingsView({
   providers,
   now,
   confirmDelete,
+  highlightInstanceId,
   addProviderButtonRef,
   closeLabel = l10n.t("common.overview"),
   onClose,
@@ -123,6 +133,39 @@ export function SettingsView({
   const labelsByInstance = instanceLabels(instances);
   const settingsRef = useRef<HTMLElement>(null);
   const restoreMoveFocus = useRef<string[] | undefined>(undefined);
+  const [targetInstanceId, setTargetInstanceId] = useState<ProviderInstanceId>();
+
+  useLayoutEffect(() => {
+    if (!highlightInstanceId) {
+      setTargetInstanceId(undefined);
+      return;
+    }
+
+    const row = [...(settingsRef.current?.querySelectorAll<HTMLElement>(
+      "[data-settings-instance]",
+    ) ?? [])].find(
+      (element) => element.dataset.settingsInstance === highlightInstanceId,
+    );
+    if (!row) return;
+
+    const reduceMotion = prefersReducedMotion();
+    if (typeof row.scrollIntoView === "function") {
+      row.scrollIntoView({
+        block: "nearest",
+        inline: "nearest",
+        behavior: reduceMotion ? "auto" : "smooth",
+      });
+    }
+    row
+      .querySelector<HTMLElement>(SETTINGS_ROW_CONTROL)
+      ?.focus({ preventScroll: true });
+    setTargetInstanceId(highlightInstanceId);
+    const timer = window.setTimeout(
+      () => setTargetInstanceId(undefined),
+      SETTINGS_ROW_HIGHLIGHT_MS,
+    );
+    return () => window.clearTimeout(timer);
+  }, [highlightInstanceId]);
 
   // Moving a row re-inserts it in the DOM, which drops focus from its button.
   // Fall back to the opposite button when the row reaches the end of the list.
@@ -293,16 +336,18 @@ export function SettingsView({
                 const editing = renamingInstanceId === instance.id;
                 const confirmingDisconnect = confirmDisconnectId === instance.id;
                 const inputId = `settings-label-${instance.id.replace(/[^a-zA-Z0-9_-]/g, "-")}`;
+                const rowClass = [
+                  targetInstanceId === instance.id
+                    ? "settings-provider-row--target"
+                    : "",
+                  editing ? "settings-provider-row--renaming" : "",
+                  confirmingDisconnect ? "settings-provider-row--disconnecting" : "",
+                ].filter(Boolean).join(" ");
                 return (
                   <li
                     key={instance.id}
-                    className={
-                      editing
-                        ? "settings-provider-row--renaming"
-                        : confirmingDisconnect
-                          ? "settings-provider-row--disconnecting"
-                          : undefined
-                    }
+                    className={rowClass || undefined}
+                    data-settings-instance={instance.id}
                     aria-label={l10n.t("settings.instanceSettings", { label })}
                   >
                     <ProviderMark providerId={instance.providerKind} size="sm" />
