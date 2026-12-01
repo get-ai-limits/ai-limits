@@ -91,7 +91,9 @@ AI Limits is an independent project by TiantianFlow. It is not affiliated with, 
   per-instance History, sanitized refresh status, and for ChatGPT and Cursor a
   SHA-256 hash of each connected login's user ID (for ChatGPT, with the
   workspace ID) plus that login's email, kept only as the account's default
-  name in the panel, in
+  name in the panel, plus the timestamps of each time that account's saved
+  sign-in ended in the last 30 days (the panel shows only the count; they are
+  cleared with the account or with Delete all local data and never sent), in
   `chrome.storage.local`. It also holds temporary Kimi, Cursor, Grok, and Gumloop
   tab-cleanup lease metadata in `chrome.storage.session`, plus the Kimi refresh
   tokens (current and the one read from the page) and latest Kimi access token,
@@ -331,7 +333,7 @@ refresh may read the sign-in entry from an already-open gumloop.com tab.
   adapters do not query the Claude email endpoint. To keep several ChatGPT or
   Cursor accounts apart, the extension stores only a SHA-256 hash of each
   login's stable user ID (for ChatGPT, with the workspace ID); it reads Cursor's user ID from `/api/auth/me` and
-  keeps that reply's email, and the ChatGPT session email, on this device as the account's default name. The name and picture in those replies are discarded and not stored. The email is not sent anywhere and is deleted with the account or with Delete all local data.
+  keeps that reply's email, and the ChatGPT session email, on this device as the account's default name. The name and picture in those replies are discarded and not stored. The email is not sent anywhere and is deleted with the account or with Delete all local data. For a ChatGPT or Cursor account the same record stores the timestamps of each time its saved sign-in ended in the last 30 days; the panel shows only the count. Those timestamps are not sent anywhere and are cleared with the account or with Delete all local data.
 - **Financial and payment information:** Yes, limited to provider-reported
   usage-credit balances, extra-usage amounts or limits, and on-demand spend
   values/limits included in a usage response. These normalized counters and
