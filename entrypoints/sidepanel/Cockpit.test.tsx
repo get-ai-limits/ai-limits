@@ -1579,6 +1579,125 @@ describe("Cockpit", () => {
     ).toHaveFocus();
   });
 
+  it("scrolls, highlights, and focuses the provider row opened from that provider", () => {
+    const scrollIntoView = vi.fn();
+    const originalScrollIntoView = HTMLElement.prototype.scrollIntoView;
+    HTMLElement.prototype.scrollIntoView = scrollIntoView;
+    try {
+      renderCockpit();
+      fireEvent.click(
+        screen.getByRole("button", { name: "Open Demo relay A details" }),
+      );
+      document.documentElement.scrollTop = 180;
+      document.body.scrollTop = 180;
+      fireEvent.click(
+        screen.getByRole("button", { name: "Settings for Demo relay A" }),
+      );
+
+      const row = document.querySelector(
+        "[data-settings-instance='newapi:default']",
+      );
+      expect(row).toHaveClass("settings-provider-row--target");
+      expect(
+        screen.getByRole("button", { name: "Rename Demo relay A" }),
+      ).toHaveFocus();
+      expect(scrollIntoView).toHaveBeenCalledWith({
+        block: "nearest",
+        inline: "nearest",
+        behavior: "smooth",
+      });
+      expect(document.documentElement.scrollTop).toBe(180);
+      expect(document.body.scrollTop).toBe(180);
+    } finally {
+      HTMLElement.prototype.scrollIntoView = originalScrollIntoView;
+    }
+  });
+
+  it("highlights the provider row without smooth scrolling when reduced motion is set", () => {
+    const scrollIntoView = vi.fn();
+    const originalScrollIntoView = HTMLElement.prototype.scrollIntoView;
+    const originalMatchMedia = window.matchMedia;
+    HTMLElement.prototype.scrollIntoView = scrollIntoView;
+    window.matchMedia = vi.fn().mockImplementation((query: string) => ({
+      matches: query === "(prefers-reduced-motion: reduce)",
+      media: query,
+      addEventListener: () => undefined,
+      removeEventListener: () => undefined,
+      dispatchEvent: () => false,
+    })) as unknown as typeof window.matchMedia;
+    try {
+      renderCockpit();
+      fireEvent.click(
+        screen.getByRole("button", { name: "Open Demo relay A details" }),
+      );
+      fireEvent.click(
+        screen.getByRole("button", { name: "Settings for Demo relay A" }),
+      );
+
+      expect(
+        document.querySelector("[data-settings-instance='newapi:default']"),
+      ).toHaveClass("settings-provider-row--target");
+      expect(scrollIntoView).toHaveBeenCalledWith({
+        block: "nearest",
+        inline: "nearest",
+        behavior: "auto",
+      });
+    } finally {
+      HTMLElement.prototype.scrollIntoView = originalScrollIntoView;
+      window.matchMedia = originalMatchMedia;
+    }
+  });
+
+  it("removes the provider-row highlight so it does not linger", () => {
+    vi.useFakeTimers();
+    try {
+      renderCockpit();
+      fireEvent.click(
+        screen.getByRole("button", { name: "Open ChatGPT details" }),
+      );
+      fireEvent.click(
+        screen.getByRole("button", { name: "Settings for ChatGPT" }),
+      );
+
+      const row = document.querySelector(
+        "[data-settings-instance='chatgpt:default']",
+      );
+      expect(row).toHaveClass("settings-provider-row--target");
+      act(() => {
+        vi.advanceTimersByTime(1599);
+      });
+      expect(row).toHaveClass("settings-provider-row--target");
+      act(() => {
+        vi.advanceTimersByTime(1);
+      });
+      expect(row).not.toHaveClass("settings-provider-row--target");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("leaves Settings opened from the Overview header without a highlighted row", () => {
+    const scrollIntoView = vi.fn();
+    const originalScrollIntoView = HTMLElement.prototype.scrollIntoView;
+    HTMLElement.prototype.scrollIntoView = scrollIntoView;
+    try {
+      renderCockpit();
+      document.documentElement.scrollTop = 180;
+      document.body.scrollTop = 180;
+      fireEvent.click(screen.getByRole("button", { name: "Settings" }));
+
+      expect(document.querySelector(".settings-provider-row--target")).toBeNull();
+      expect(scrollIntoView).not.toHaveBeenCalled();
+      expect(document.documentElement.scrollTop).toBe(0);
+      expect(document.body.scrollTop).toBe(0);
+      expect(
+        screen.getByRole("button", { name: "Rename ChatGPT" }),
+      ).not.toHaveFocus();
+    } finally {
+      HTMLElement.prototype.scrollIntoView = originalScrollIntoView;
+    }
+  });
+
   it("disconnects the open provider from its detail screen and returns to Overview", () => {
     const onDisconnectInstance = vi.fn();
     render(

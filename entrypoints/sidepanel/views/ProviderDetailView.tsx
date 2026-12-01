@@ -29,7 +29,7 @@ export interface ProviderDetailViewProps {
     metricId?: string,
     focusKey?: string,
   ) => void;
-  onOpenSettings: () => void;
+  onOpenSettings: (instanceId: ProviderInstanceId) => void;
   onDisconnectInstance: (instanceId: ProviderInstanceId) => void;
 }
 
@@ -173,7 +173,7 @@ export function ProviderDetailView({
                 label: provider.instanceLabel,
               })}
               data-focus-key={`provider-settings-${provider.instanceId}`}
-              onClick={onOpenSettings}
+              onClick={() => onOpenSettings(provider.instanceId)}
             >
               <Icon name="settings" />
             </button>

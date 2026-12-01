@@ -544,8 +544,12 @@ export function Cockpit({
   const restoreFocusTarget = useRef<string | null>(null);
 
   useEffect(() => {
-    document.documentElement.scrollTop = 0;
-    document.body.scrollTop = 0;
+    // Settings opened for one provider scrolls that row into place during
+    // layout. Leave that scroll position in place.
+    if (!(view.name === "settings" && view.instanceId)) {
+      document.documentElement.scrollTop = 0;
+      document.body.scrollTop = 0;
+    }
 
     const focusKey = restoreFocusTarget.current;
     if (focusKey) {
@@ -999,6 +1003,7 @@ export function Cockpit({
           providers={state.providers}
           now={now}
           confirmDelete={confirmDelete}
+          highlightInstanceId={view.instanceId}
           addProviderButtonRef={settingsAddProviderButton}
           closeLabel={
             previousScreen?.name === "provider"
@@ -1048,10 +1053,10 @@ export function Cockpit({
                   : undefined),
             )
           }
-          onOpenSettings={() =>
+          onOpenSettings={(instanceId) =>
             pushScreen(
-              { name: "settings" },
-              `provider-settings-${view.instanceId}`,
+              { name: "settings", instanceId },
+              `provider-settings-${instanceId}`,
             )
           }
           onDisconnectInstance={disconnectInstance}
