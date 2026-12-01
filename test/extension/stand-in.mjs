@@ -216,7 +216,7 @@ export async function startStandIn() {
       loginId: `synthetic-chatgpt-user-${nextChat}`,
       workspaceId: `synthetic-workspace-${nextChat}`,
       deviceId,
-      profile: { plan: nextChat % 2 === 1 ? "plus" : "pro", used: nextChat % 2 === 1 ? 20 : 55 },
+      profile: { plan: nextChat === 1 ? "pro" : "team", used: nextChat % 2 === 1 ? 20 : 55 },
       revoked: false,
     };
     sessions.set(token, session);

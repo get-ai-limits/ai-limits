@@ -1061,6 +1061,7 @@ export function Cockpit({
           }
           onOpenSignIn={onOpenSignIn ?? (async () => false)}
           onCancel={(instanceId) => onDisconnectInstance?.(instanceId)}
+          onRename={onRenameInstance}
         />
       ) : view.name === "api-key-connect" ? (
         providerAvailability(state, view.providerKind).configKind ===

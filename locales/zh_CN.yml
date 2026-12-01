@@ -120,27 +120,27 @@ connections:
 addAccount:
   title: "再添加一个 {provider} 账号"
   back: 返回
-  step1Title: 允许 AI Limits 保存登录
-  step1Copy: "浏览器会请求允许 AI Limits 使用 {provider} cookie。AI Limits 会在此设备上保存每个 {provider} 账号的登录 cookie（其 HttpOnly cookie，防机器人 cookie 除外），只发送给 {provider}，并在你断开该账号时删除。"
-  start: 允许并继续
+  step1Title: 允许，仅第一次
+  step1Copy: "让 AI Limits 在此设备上保存每个 {provider} 登录。"
+  start: 允许
   starting: 正在保存当前登录…
-  declined: "没有做任何更改。添加账号需要此权限。"
-  step2Title: 保存当前账号并让此浏览器退出登录
-  step2Copy: "保存此账号，然后让此浏览器退出 {provider}。"
-  step2Done: "已保存。此浏览器已退出 {provider}。"
-  notSaved: "无法保存当前的 {provider} 登录，因此没有做任何更改。请重试，或先重新登录 {provider}。"
-  step3Title: 登录另一个账号
-  step3Copy: "在 {provider} 标签页中登录新账号。如果使用“通过 Google 继续”，请选择该账号对应的 Google 账号。登录后会自动继续。"
-  step3Waiting: 正在等待你登录…
-  tabFailed: 登录页面没有打开。请在这里打开。
+  declined: "没有做任何更改。这需要该权限。"
+  step2Title: "登录另一个{provider}账号"
+  step2Copy: "当前账号已保存。请用新账号登录。"
+  savedLine: "已保存 {label}。"
+  notSaved: "无法保存当前的 {provider} 登录。"
+  step2Waiting: 正在等待你登录…
+  tabFailed: 登录页面没有打开。
   openSignIn: "打开 {provider} 登录页面"
-  sameAccount: "这个账号已经添加过。请用另一个 {provider} 账号登录；使用 Google 时，请选择“使用其他账号”。"
-  stillSignedIn: "某个 {provider} 标签页仍登录着已保存的账号。请刷新该标签页后重试。不要在那里点击退出登录。"
+  sameAccount: "这个 {provider} 账号已经添加过。"
+  stillSignedIn: "某个 {provider} 标签页仍处于登录状态。"
   noLogout: "不要在 {provider} 上点击退出登录：那样也会让另一个账号保存的登录失效。"
-  step4Title: 完成
-  step4Copy: 现在每个账号都会各自刷新。
-  added: "已添加 {label}。"
-  finish: 返回总览
+  step3Title: 为新账号命名
+  step3Copy: 已列出每个已保存的账号。
+  savedMark: 已保存
+  nameLabel: 名称
+  nameFailed: "无法保存这个名称。请重试。"
+  finish: 完成
   tryAgain: 重试
   cancel: 取消
   failed: "出错了。没有做任何更改，请重试。"
