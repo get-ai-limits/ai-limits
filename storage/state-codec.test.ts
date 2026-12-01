@@ -511,4 +511,42 @@ describe("V5 instance state codec", () => {
     ]);
     expect(state.instances[1]).not.toHaveProperty("hidden");
   });
+
+  test("keeps a read source only for a saved-sign-in provider", () => {
+    const row = (
+      id: string,
+      providerKind: string,
+      readSource: unknown,
+    ) => ({
+      id,
+      providerKind,
+      readSource,
+      config: { kind: "fixed" },
+      access: "granted",
+      createdAt: 1,
+      history: [],
+    });
+    const state = normalizeInstanceAppState(
+      {
+        version: 5,
+        preferences: { displayMode: "used", autoRefresh: true, hideExhausted: false },
+        instances: [
+          row("cursor:default", "cursor", "saved"),
+          row("chatgpt:default", "chatgpt", "browser"),
+          row("kimi:default", "kimi", "browser"),
+          row("claude:default", "claude", "saved"),
+          row("grok:default", "grok", "replay"),
+        ],
+      },
+      now,
+    );
+    expect(state.instances.map(({ id, readSource }) => ({ id, readSource }))).toEqual([
+      { id: "cursor:default", readSource: "saved" },
+      { id: "chatgpt:default", readSource: "browser" },
+      { id: "kimi:default", readSource: undefined },
+      { id: "claude:default", readSource: undefined },
+      { id: "grok:default", readSource: undefined },
+    ]);
+    expect(JSON.stringify(state)).not.toContain("replay");
+  });
 });

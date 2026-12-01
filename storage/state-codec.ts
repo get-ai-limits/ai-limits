@@ -607,6 +607,10 @@ function normalizeInstance(
     history: normalizeHistory(value.history, now),
     ...(snapshot === undefined ? {} : { snapshot }),
     ...(isAccountKey(value.accountKey) ? { accountKey: value.accountKey } : {}),
+    ...(providerRegistry[value.providerKind].savedSession &&
+    (value.readSource === "browser" || value.readSource === "saved")
+      ? { readSource: value.readSource }
+      : {}),
     ...(lastAttempt === undefined ? {} : { lastAttempt }),
   };
 }

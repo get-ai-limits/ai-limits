@@ -2362,5 +2362,13 @@ describe("generic provider instance service", () => {
       expect.objectContaining({ interaction: "forbidden" }),
       undefined,
     );
+    const stored = (await loadInstanceAppState()).instances[0]!;
+    expect(stored).not.toHaveProperty("readSource");
+    expect(projectAppViewState(await loadInstanceAppState()).instances[0]).not.toHaveProperty(
+      "readSource",
+    );
+    expect(projectAppViewState(await loadInstanceAppState()).instances[0]).not.toHaveProperty(
+      "savedSignIn",
+    );
   });
 });

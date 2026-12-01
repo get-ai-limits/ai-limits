@@ -36,12 +36,24 @@ function normalizeResult(
     providerPackage.kind,
   );
   return snapshot
-    ? { ok: true, snapshot }
+    ? {
+        ok: true,
+        snapshot,
+        ...(result.readSource === "browser" || result.readSource === "saved"
+          ? { readSource: result.readSource }
+          : {}),
+      }
     : { ok: false, health: { kind: "provider_changed" } };
 }
 
 function refreshOutcome(result: CollectionResult): ProviderRefreshOutcome {
-  if (result.ok) return { kind: "success", snapshot: result.snapshot };
+  if (result.ok) {
+    return {
+      kind: "success",
+      snapshot: result.snapshot,
+      ...(result.readSource === undefined ? {} : { readSource: result.readSource }),
+    };
+  }
   if ("deferred" in result) {
     return {
       kind: "deferred",
@@ -207,6 +219,10 @@ function applyOutcome(
           access: "granted" as const,
           snapshot: outcome.snapshot,
           history: appendUsageObservation(instance.history, outcome.snapshot),
+          // A failed read leaves the last good source untouched.
+          ...(outcome.readSource === undefined
+            ? {}
+            : { readSource: outcome.readSource }),
         }
       : {}),
     lastAttempt,

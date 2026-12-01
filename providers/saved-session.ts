@@ -432,7 +432,7 @@ export async function collectWithSavedSession({
         // A signed-out answer is kept, not deleted: it may be a brief or
         // replay-specific failure, and the browser is no longer signed in to
         // this account to recover it. Disconnect or expiry removes it.
-        return result;
+        return result.ok ? { ...result, readSource: "saved" } : result;
       }
     }
     const result = await live();
@@ -447,7 +447,7 @@ export async function collectWithSavedSession({
     ) {
       await refreshSavedCopy(spec, instance, services, environment);
     }
-    return result;
+    return result.ok ? { ...result, readSource: "browser" } : result;
   });
 }
 

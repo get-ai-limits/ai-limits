@@ -170,6 +170,43 @@ describe("public app view state", () => {
     expect(view.instances[0]).not.toHaveProperty("hidden");
   });
 
+  test("projects a read source and a saved sign-in only where one exists", () => {
+    const state = {
+      version: 5 as const,
+      preferences: { displayMode: "used" as const, autoRefresh: true, hideExhausted: false },
+      instances: [
+        {
+          id: "cursor:default" as const,
+          providerKind: "cursor" as const,
+          readSource: "saved" as const,
+          config: { kind: "fixed" as const },
+          access: "granted" as const,
+          createdAt: 1,
+          history: [],
+        },
+        {
+          id: "kimi:default" as const,
+          providerKind: "kimi" as const,
+          readSource: "browser" as const,
+          config: { kind: "fixed" as const },
+          access: "granted" as const,
+          createdAt: 1,
+          history: [],
+        },
+      ],
+    };
+    const view = projectAppViewState(state, new Set(["cursor:default"]));
+    expect(view.instances[0]).toMatchObject({
+      readSource: "saved",
+      savedSignIn: true,
+    });
+    expect(view.instances[1]).not.toHaveProperty("readSource");
+    expect(view.instances[1]).not.toHaveProperty("savedSignIn");
+    const cookie = "synthetic-session-cookie";
+    expect(JSON.stringify(view)).not.toContain(cookie);
+    expect(JSON.stringify(view)).not.toContain("accountKey");
+  });
+
   test("a refresh report reaches the panel without the account key, so it parses", () => {
     const report = {
       trigger: "manual_provider" as const,

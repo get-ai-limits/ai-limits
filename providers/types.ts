@@ -28,7 +28,15 @@ export interface CollectionContext {
 }
 
 export type CollectionResult =
-  | { ok: true; snapshot: UsageSnapshot }
+  | {
+      ok: true;
+      snapshot: UsageSnapshot;
+      /**
+       * Set only by a saved-sign-in read: `browser` when the live sign-in
+       * served it, `saved` when the stored copy did.
+       */
+      readSource?: "browser" | "saved";
+    }
   | { ok: false; health: ProviderHealth }
   | {
       ok: false;

@@ -154,6 +154,100 @@ describe("instance coordinator", () => {
     expect(state.instances.find(({ id }) => id === SECOND)?.history).toHaveLength(0);
   });
 
+  test("stores the last good read source and leaves it when a later read fails", async () => {
+    const cursor = "cursor:550e8400-e29b-41d4-a716-446655440000" as const;
+    const accountKey = "c".repeat(64);
+    await connectionRepository.create({
+      id: cursor,
+      providerKind: "cursor",
+      config: { kind: "fixed" },
+      access: "granted",
+      createdAt: NOW,
+      history: [],
+    });
+    const cursorPackage = (
+      collect: ProviderPackage["collect"],
+    ): ProviderPackage => ({
+      ...providerPackage(collect),
+      kind: "cursor",
+      cardinality: "multiple",
+      credentialKind: "none",
+      configKind: "fixed",
+      normalizeConfig: () => ({ kind: "fixed" }),
+    });
+    const reading = (
+      readSource: "browser" | "saved",
+    ): CollectionResult => {
+      const base = collection();
+      if (!base.ok) throw new Error("fixture");
+      return {
+        ok: true,
+        snapshot: {
+          ...base.snapshot,
+          providerKind: "cursor",
+          source: "web-session",
+          accountKey,
+        },
+        readSource,
+      };
+    };
+
+    await refreshProviderInstance(
+      cursorPackage(async () => reading("browser")),
+      (await connectionRepository.get(cursor))!,
+      services(),
+      "manual_provider",
+      () => true,
+      undefined,
+      () => NOW + 5,
+    );
+    expect((await connectionRepository.get(cursor))?.readSource).toBe("browser");
+
+    await refreshProviderInstance(
+      cursorPackage(async () => reading("saved")),
+      (await connectionRepository.get(cursor))!,
+      services(),
+      "manual_provider",
+      () => true,
+      undefined,
+      () => NOW + 6,
+    );
+    expect((await connectionRepository.get(cursor))?.readSource).toBe("saved");
+
+    await refreshProviderInstance(
+      cursorPackage(async () => ({ ok: false, health: { kind: "signed_out" } })),
+      (await connectionRepository.get(cursor))!,
+      services(),
+      "manual_provider",
+      () => true,
+      undefined,
+      () => NOW + 7,
+    );
+    const stored = (await connectionRepository.get(cursor))!;
+    expect(stored.readSource).toBe("saved");
+    expect(stored.lastAttempt?.outcome).toMatchObject({
+      kind: "failure",
+      category: "signed_out",
+    });
+
+    const cookie = "synthetic-session-cookie";
+    const serialized = JSON.stringify(await loadInstanceAppState());
+    const view = projectAppViewState(
+      await loadInstanceAppState(),
+      new Set([cursor]),
+    );
+    const projected = JSON.stringify(view);
+    expect(serialized).not.toContain(cookie);
+    expect(projected).not.toContain(cookie);
+    expect(projected).not.toContain(accountKey);
+    expect(serialized).toContain(accountKey);
+    expect(view.instances[0]).toMatchObject({
+      readSource: "saved",
+      savedSignIn: true,
+    });
+    expect(view.instances[0]).not.toHaveProperty("accountKey");
+  });
+
   test("does not commit an invalidated generation", async () => {
     await connectionRepository.create(instance(FIRST));
     const shouldCommit = vi.fn(() => false);
