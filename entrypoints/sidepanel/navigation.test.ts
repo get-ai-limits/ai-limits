@@ -96,7 +96,7 @@ describe("navigateCockpit", () => {
     expect(navigateCockpit(history, { type: "pop" })).toEqual(provider);
   });
 
-  it("returns from Settings to the Provider that opened it", () => {
+  it("targets Manage on the provider page instead of Settings", () => {
     const provider: CockpitNavigationState = {
       current: {
         name: "provider",
@@ -106,16 +106,21 @@ describe("navigateCockpit", () => {
       backStack: [overview],
     };
 
-    const settings = navigateCockpit(provider, {
+    const manage = navigateCockpit(provider, {
       type: "push",
-      screen: { name: "settings", instanceId: chatGptInstance },
+      screen: {
+        name: "provider",
+        providerKind: "chatgpt",
+        deepLink: { at: "manage" },
+      },
     });
 
-    expect(settings.current).toEqual({
-      name: "settings",
-      instanceId: chatGptInstance,
+    expect(manage.current).toEqual({
+      name: "provider",
+      providerKind: "chatgpt",
+      deepLink: { at: "manage" },
     });
-    expect(navigateCockpit(settings, { type: "pop" })).toEqual(provider);
+    expect(navigateCockpit(manage, { type: "pop" })).toEqual(provider);
   });
 
   it("opens Settings from Overview with no provider instance", () => {

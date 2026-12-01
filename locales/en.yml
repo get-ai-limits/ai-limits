@@ -185,7 +185,7 @@ providerDetail:
   subtitle: "{provider}"
   subtitleWithPlan: "{provider} · {plan}"
   refreshNamed: "Refresh {label}"
-  settingsNamed: "Settings for {label}"
+  manageNamed: "Manage {label}"
   showingLastKnown: Showing last known values
   usageGroup: Usage group
   openHistory: Open history

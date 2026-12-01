@@ -2481,10 +2481,53 @@ section[aria-labelledby="overview-title"] .provider-list {
   gap: 4px;
 }
 
+.provider-manage {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+}
+
+.provider-manage:focus {
+  outline: none;
+}
+
+.provider-manage:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+
 .provider-manage h2 {
   margin: 0;
   font-size: 12px;
   font-weight: 650;
+}
+
+.provider-manage__accounts {
+  display: grid;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.provider-manage__account {
+  display: grid;
+  min-width: 0;
+  gap: 8px;
+}
+
+.provider-manage__account h3 {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 650;
+}
+
+.provider-manage__add {
+  justify-self: start;
 }
 
 .provider-detail__status {
@@ -2686,28 +2729,6 @@ section[aria-labelledby="overview-title"] .provider-list {
 a.detail-history-action:hover {
   color: var(--text);
   border-color: var(--quota);
-}
-
-.connection-surface__disconnect,
-.connection-surface__confirm {
-  margin-top: 4px;
-}
-
-.connection-surface__disconnect {
-  display: inline-flex;
-  min-height: 44px;
-  align-items: center;
-  justify-content: center;
-  padding: 0 12px;
-  border: 1px solid color-mix(in srgb, #e11d48 55%, var(--border));
-  border-radius: 11px;
-  color: #be123c;
-  font-size: 12px;
-  font-weight: 650;
-}
-
-.connection-surface__disconnect:hover {
-  background: color-mix(in srgb, #e11d48 8%, var(--surface));
 }
 
 .history-screen {

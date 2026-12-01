@@ -185,7 +185,7 @@ providerDetail:
   subtitle: "{provider}"
   subtitleWithPlan: "{provider} · {plan}"
   refreshNamed: "刷新 {label}"
-  settingsNamed: "{label} 的设置"
+  manageNamed: "管理 {label}"
   showingLastKnown: 正在显示上次已知数值
   usageGroup: 用量组
   openHistory: 打开历史

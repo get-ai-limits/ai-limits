@@ -1,13 +1,14 @@
 /**
- * Opening Settings from a provider page scrolls that provider's row into view,
- * highlights it, and focuses its first control. Opening Settings from the
- * Overview header does neither. Both paths run in light and dark; reduced
- * motion keeps a static highlight.
+ * The provider page's gear scrolls that account's Manage row into view and
+ * focuses Rename. It does not open Settings. Settings opened from the
+ * Overview header still highlights nothing. Reduced motion scrolls without
+ * a smooth animation.
  */
 export const page = "settings-provider-target";
 export const viewport = { width: 420, height: 640 };
 
 const TARGET = "Demo relay A";
+const ROW = "#manage-account-newapi-default";
 
 async function returnToOverview(page) {
   for (let step = 0; step < 4; step += 1) {
@@ -21,10 +22,19 @@ async function openFromOverview(page) {
   await page.getByRole("region", { name: "Provider settings" }).waitFor();
 }
 
-async function openFromProvider(page) {
+async function openManageFromProvider(page) {
   await page.getByRole("button", { name: `Open ${TARGET} details` }).click();
-  await page.getByRole("button", { name: `Settings for ${TARGET}` }).click();
-  await page.getByRole("region", { name: "Provider settings" }).waitFor();
+  await page.evaluate(() => {
+    const calls = [];
+    const original = Element.prototype.scrollIntoView;
+    Element.prototype.scrollIntoView = function scrollIntoView(arg) {
+      calls.push(arg);
+      return original.call(this, arg);
+    };
+    window.__manageScrolls = calls;
+  });
+  await page.getByRole("button", { name: `Manage ${TARGET}` }).click();
+  await page.getByRole("region", { name: "Manage" }).waitFor();
 }
 
 function rowInView(box, viewport) {
@@ -56,95 +66,70 @@ export async function run({ page, fail }) {
     }
 
     await returnToOverview(page);
-    await openFromProvider(page);
+    await openManageFromProvider(page);
+    if (await page.getByRole("region", { name: "Provider settings" }).count()) {
+      fail(`${colorScheme}: the gear opened Settings`);
+    }
     try {
-      await page.waitForFunction(() => {
-        const row = document.querySelector("[data-settings-instance='newapi:default']");
+      await page.waitForFunction((selector) => {
+        const row = document.querySelector(selector);
         if (!row) return false;
         const box = row.getBoundingClientRect();
-        return window.scrollY > 0 && box.top >= -1 && box.bottom <= window.innerHeight + 1;
-      }, { timeout: 3000 });
+        return box.top >= -1 && box.bottom <= window.innerHeight + 1;
+      }, ROW, { timeout: 3000 });
     } catch {
-      const box = await page.locator("[data-settings-instance='newapi:default']").boundingBox();
-      fail(`${colorScheme}: provider row did not scroll into view ${JSON.stringify(box)}`);
+      const box = await page.locator(ROW).boundingBox();
+      fail(`${colorScheme}: Manage row did not scroll into view ${JSON.stringify(box)}`);
     }
 
-    const row = page.locator("[data-settings-instance='newapi:default']");
-    const box = await row.boundingBox();
+    const box = await page.locator(ROW).boundingBox();
     const viewport = page.viewportSize();
     if (!rowInView(box, viewport)) {
-      fail(`${colorScheme}: provider row is outside the viewport ${JSON.stringify(box)}`);
+      fail(`${colorScheme}: Manage row is outside the viewport ${JSON.stringify(box)}`);
     }
     const focused = await page.evaluate(() => document.activeElement?.getAttribute("aria-label"));
     if (focused !== `Rename ${TARGET}`) {
       fail(`${colorScheme}: focus is ${focused ?? "none"}`);
     }
-    const paint = await page.evaluate(() => {
-      const target = document.querySelector(".settings-provider-row--target");
-      const other = document.querySelector(
-        ".settings-provider-list li:not(.settings-provider-row--target)",
-      );
-      if (!target || !other) return null;
-      const targetStyle = getComputedStyle(target);
-      const otherStyle = getComputedStyle(other);
-      return {
-        targetBackground: targetStyle.backgroundColor,
-        otherBackground: otherStyle.backgroundColor,
-        animationName: targetStyle.animationName,
-      };
-    });
-    if (!paint) {
-      fail(`${colorScheme}: highlighted row is missing`);
-    } else {
-      if (paint.targetBackground === paint.otherBackground) {
-        fail(`${colorScheme}: highlight matches the other rows (${paint.targetBackground})`);
-      }
-      if (paint.animationName !== "settings-provider-target") {
-        fail(`${colorScheme}: animation is ${paint.animationName}`);
-      }
+    const scrolled = await page.evaluate(() => window.__manageScrolls?.at(-1)?.behavior);
+    if (scrolled !== "smooth") {
+      fail(`${colorScheme}: scroll behavior is ${scrolled ?? "missing"}`);
+    }
+    if (await page.locator(".settings-provider-row--target").count()) {
+      fail(`${colorScheme}: the gear highlighted a Settings row`);
     }
 
     await returnToOverview(page);
   }
 
   await page.emulateMedia({ colorScheme: "light", reducedMotion: "reduce" });
-  await openFromProvider(page);
-  const reduced = await page.evaluate(() => {
-    const target = document.querySelector(".settings-provider-row--target");
-    if (!target) return null;
-    const style = getComputedStyle(target);
-    const box = target.getBoundingClientRect();
+  await openManageFromProvider(page);
+  const reduced = await page.evaluate((selector) => {
+    const row = document.querySelector(selector);
+    if (!row) return null;
+    const box = row.getBoundingClientRect();
     return {
-      animationName: style.animationName,
-      background: style.backgroundColor,
       top: box.top,
       bottom: box.bottom,
-      scrollY: window.scrollY,
+      behavior: window.__manageScrolls?.at(-1)?.behavior ?? "",
+      focused: document.activeElement?.getAttribute("aria-label") ?? "",
+      settings: document.querySelector(".settings-provider-row--target") !== null,
     };
-  });
+  }, ROW);
   if (!reduced) {
-    fail("reduced motion: highlighted row is missing");
+    fail("reduced motion: Manage row is missing");
   } else {
-    if (reduced.animationName !== "none") {
-      fail(`reduced motion: animation is ${reduced.animationName}`);
-    }
-    if (reduced.background === "rgba(0, 0, 0, 0)" || reduced.background === "transparent") {
-      fail("reduced motion: highlight has no background");
+    if (reduced.behavior !== "auto") {
+      fail(`reduced motion: scroll behavior is ${reduced.behavior}`);
     }
     if (reduced.top < -1 || reduced.bottom > 641) {
       fail(`reduced motion: row is outside the viewport (${reduced.top}, ${reduced.bottom})`);
     }
-    if (reduced.scrollY <= 0) {
-      fail("reduced motion: provider Settings did not scroll the page");
+    if (reduced.focused !== `Rename ${TARGET}`) {
+      fail(`reduced motion: focus is ${reduced.focused || "none"}`);
+    }
+    if (reduced.settings) {
+      fail("reduced motion: the gear highlighted a Settings row");
     }
   }
-  const focused = await page.evaluate(() => document.activeElement?.getAttribute("aria-label"));
-  if (focused !== `Rename ${TARGET}`) {
-    fail(`reduced motion: focus is ${focused ?? "none"}`);
-  }
-
-  await page.waitForFunction(
-    () => document.querySelector(".settings-provider-row--target") === null,
-    { timeout: 4000 },
-  );
 }
