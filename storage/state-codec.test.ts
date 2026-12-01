@@ -550,6 +550,43 @@ describe("V5 instance state codec", () => {
     expect(JSON.stringify(state)).not.toContain("replay");
   });
 
+  test("keeps saved sign-in ends inside 30 days, and only for those providers", () => {
+    const day = 24 * 60 * 60 * 1_000;
+    const row = (
+      id: string,
+      providerKind: string,
+      savedSignInEnds: unknown,
+    ) => ({
+      id,
+      providerKind,
+      savedSignInEnds,
+      config: { kind: "fixed" },
+      access: "granted",
+      createdAt: 1,
+      history: [],
+    });
+    const state = normalizeInstanceAppState(
+      {
+        version: 5,
+        preferences: { displayMode: "used", autoRefresh: true },
+        instances: [
+          row("cursor:default", "cursor", [now - 31 * day, now - day, now + 5_000, -1]),
+          row("chatgpt:default", "chatgpt", [now - 1_000]),
+          row("kimi:default", "kimi", [now - 1_000]),
+          row("claude:default", "claude", "ended"),
+        ],
+      },
+      now,
+    );
+    expect(state.instances.map(({ id, savedSignInEnds }) => ({ id, savedSignInEnds }))).toEqual([
+      { id: "cursor:default", savedSignInEnds: [now - day, now + 5_000] },
+      { id: "chatgpt:default", savedSignInEnds: [now - 1_000] },
+      { id: "kimi:default", savedSignInEnds: undefined },
+      { id: "claude:default", savedSignInEnds: undefined },
+    ]);
+    expect(JSON.stringify(state)).not.toContain("ended");
+  });
+
   test("keeps a ChatGPT or Cursor login email only on the account record", () => {
     const email = "user@example.test";
     const row = (

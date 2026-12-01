@@ -200,6 +200,13 @@ providerDetail:
   signInAgainNamed: "重新登录 {label}"
   signInAgainReplaced: 浏览器已登录另一个账号。
   signInAgainEnded: 保存的登录已失效。
+  savedSignInEndedCount:
+    zero: "保存的登录在 30 天内失效 {count} 次"
+    one: "保存的登录在 30 天内失效 {count} 次"
+    two: "保存的登录在 30 天内失效 {count} 次"
+    few: "保存的登录在 30 天内失效 {count} 次"
+    many: "保存的登录在 30 天内失效 {count} 次"
+    other: "保存的登录在 30 天内失效 {count} 次"
   disconnectNamed: "断开 {label}"
   disconnectConfirmGroup: 确认断开连接
   disconnectConfirmWarning: "将删除此连接保存的凭据、设置、用量和历史。此操作无法撤销。"

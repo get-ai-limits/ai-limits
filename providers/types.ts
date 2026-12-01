@@ -42,7 +42,15 @@ export type CollectionResult =
        */
       loginEmail?: string;
     }
-  | { ok: false; health: ProviderHealth }
+  | {
+      ok: false;
+      health: ProviderHealth;
+      /**
+       * Set only by a saved-sign-in read that finished with no usable copy
+       * left. Absent means a copy may remain, so the local end counter stays.
+       */
+      savedCopyRemains?: false;
+    }
   | {
       ok: false;
       deferred: { reason: DeferredReason; retryAt?: number };

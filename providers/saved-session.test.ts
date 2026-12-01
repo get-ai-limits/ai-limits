@@ -312,8 +312,8 @@ describe("collectWithSavedSession", () => {
 
   test("drops a saved sign-in whose session cookie is gone", async () => {
     await saveSession(A, [{ name: "_account", value: "workspace" }], 1);
-    const live = vi.fn(async () => success(KEY_B));
-    await collectWithSavedSession({
+    const live = vi.fn(async () => ({ ok: false as const, health: { kind: "signed_out" as const } }));
+    const result = await collectWithSavedSession({
       spec: spec(() => KEY_B),
       instance: instance(A, KEY_A),
       services,
@@ -322,6 +322,11 @@ describe("collectWithSavedSession", () => {
       environment: environment(fakeCookies([])).env,
     });
     expect(live).toHaveBeenCalled();
+    expect(result).toEqual({
+      ok: false,
+      health: { kind: "signed_out" },
+      savedCopyRemains: false,
+    });
     await expect(readSavedSession(A)).resolves.toBeUndefined();
   });
 

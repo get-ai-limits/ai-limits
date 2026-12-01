@@ -21,6 +21,11 @@ export interface ManageAccount {
    * that is missing or finished.
    */
   reconnectReason?: "replaced" | "ended";
+  /**
+   * Saved sign-ins that ended in the last 30 days. Absent when the count is
+   * zero, so the row does not reserve a line.
+   */
+  savedSignInEnds?: number;
 }
 
 export const MANAGE_SECTION_ID = "provider-manage";
@@ -137,6 +142,23 @@ export function ManageSection({
               aria-label={account.label}
             >
               {accounts.length > 1 ? <h3>{account.label}</h3> : null}
+              {account.savedSignInEnds ? (
+                <p
+                  className="provider-manage__ended"
+                  role="status"
+                  aria-label={l10n.count(
+                    "providerDetail.savedSignInEndedCount",
+                    account.savedSignInEnds,
+                  )}
+                >
+                  <span aria-hidden="true">
+                    {l10n.count(
+                      "providerDetail.savedSignInEndedCount",
+                      account.savedSignInEnds,
+                    )}
+                  </span>
+                </p>
+              ) : null}
               <div className="settings-provider-actions">
                 {editing ? (
                   <div

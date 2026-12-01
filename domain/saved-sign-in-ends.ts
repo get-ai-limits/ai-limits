@@ -1,0 +1,60 @@
+import type { ProviderInstanceRecord, ProviderRefreshOutcome } from "./model";
+
+/** Same window as History. An older end is not counted and is dropped. */
+export const SAVED_SIGN_IN_END_WINDOW_MS = 30 * 24 * 60 * 60 * 1_000;
+
+/** More ends than a refresh every few minutes can produce in the window. */
+const MAX_ENDS = 512;
+
+/**
+ * Times a saved sign-in ended, newest last. Only timestamps: no cookie, token,
+ * email, or account identifier. Absent when there is nothing in the window.
+ */
+export function pruneSavedSignInEnds(
+  ends: readonly number[] | undefined,
+  now: number,
+): number[] | undefined {
+  if (!ends || ends.length === 0) return undefined;
+  const cutoff = now - SAVED_SIGN_IN_END_WINDOW_MS;
+  // A timestamp may be the refresh clock, which can sit slightly ahead of the
+  // storage clock that prunes on write. Keep it; only the window drops one.
+  const kept = ends.filter(
+    (at) => Number.isFinite(at) && at >= 0 && at > cutoff,
+  );
+  if (kept.length === 0) return undefined;
+  return kept.length > MAX_ENDS ? kept.slice(kept.length - MAX_ENDS) : kept;
+}
+
+/**
+ * A refresh of an account that has (or had) a saved copy ends with the browser
+ * signed out, or signed in to someone else, and no working copy remains.
+ * A failure that still leaves a copy is not an end. The categories already
+ * exist; nothing new is added.
+ */
+export function savedSignInEnded(
+  instance: Pick<ProviderInstanceRecord, "readSource" | "savedSignInEnds">,
+  outcome: ProviderRefreshOutcome,
+  savedCopyRemains: boolean,
+): boolean {
+  if (savedCopyRemains) return false;
+  if (outcome.kind !== "failure") return false;
+  if (outcome.category !== "signed_out" && outcome.category !== "other_account") {
+    return false;
+  }
+  return (
+    instance.readSource !== undefined ||
+    (instance.savedSignInEnds?.length ?? 0) > 0
+  );
+}
+
+/** The account's ends after this refresh, pruned to the window. */
+export function nextSavedSignInEnds(
+  instance: Pick<ProviderInstanceRecord, "readSource" | "savedSignInEnds">,
+  outcome: ProviderRefreshOutcome,
+  finishedAt: number,
+  savedCopyRemains: boolean,
+): number[] | undefined {
+  const pruned = pruneSavedSignInEnds(instance.savedSignInEnds, finishedAt);
+  if (!savedSignInEnded(instance, outcome, savedCopyRemains)) return pruned;
+  return pruneSavedSignInEnds([...(pruned ?? []), finishedAt], finishedAt);
+}

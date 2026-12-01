@@ -4242,6 +4242,37 @@ describe("Cockpit", () => {
     expect(onConnectProvider).toHaveBeenCalledWith("cursor", endedId);
   });
 
+  it("shows a saved sign-in end count in Manage only when it is not zero", () => {
+    const state = createFixtureState(NOW);
+    const cursor = state.instances.find((instance) => instance.providerKind === "cursor")!;
+    const countedId = "cursor:88888888-8888-4888-8888-888888888888" as ProviderInstanceId;
+    state.instances = [
+      ...state.instances,
+      { ...cursor, id: countedId, userLabel: "Cursor counted", savedSignInEnds: 3 },
+    ];
+
+    renderCockpit(state);
+    expect(screen.queryByText(/Saved sign-in ended/)).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getAllByRole("button", { name: /^Open Cursor.*details$/ })[0]!);
+    const manage = within(screen.getByRole("region", { name: "Cursor detail" })).getByRole(
+      "region",
+      { name: "Manage" },
+    );
+    const line = within(manage).getByRole("status", {
+      name: "Saved sign-in ended 3 times in 30 days",
+    });
+    expect(line).toBeVisible();
+    expect(line.tagName).toBe("P");
+    expect(line).toHaveTextContent("Saved sign-in ended 3 times in 30 days");
+    expect(within(manage).getAllByText(/Saved sign-in ended \d/)).toHaveLength(1);
+
+    const quiet = manage.querySelector(".provider-manage__ended");
+    expect(quiet).toBe(line);
+    const zeroRow = within(manage).getByRole("listitem", { name: "Cursor" });
+    expect(zeroRow.querySelector(".provider-manage__ended")).toBeNull();
+  });
+
   it("controls automatic refresh and opens a provider from its one-line row", () => {
     const onAutoRefreshChange = vi.fn();
     const onDisconnectProvider = vi.fn();

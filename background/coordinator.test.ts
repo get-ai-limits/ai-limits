@@ -526,4 +526,84 @@ describe("instance coordinator", () => {
     expect(JSON.stringify(stored)).not.toContain(foreign);
     expect(JSON.stringify(outcome)).not.toContain(foreign);
   });
+
+  test("counts a saved sign-in that ended, ignores one that still has a copy, prunes 30 days, and clears with the account", async () => {
+    const cursor = "cursor:550e8400-e29b-41d4-a716-446655440000" as const;
+    const day = 24 * 60 * 60 * 1_000;
+    const stale = NOW - 31 * day;
+    const recent = NOW - 2 * day;
+    await connectionRepository.create({
+      id: cursor,
+      providerKind: "cursor",
+      config: { kind: "fixed" },
+      access: "granted",
+      createdAt: NOW - 40 * day,
+      history: [],
+      readSource: "saved",
+      savedSignInEnds: [stale, recent],
+    });
+    const ended = (
+      category: "signed_out" | "other_account",
+    ): ProviderPackage => ({
+      ...providerPackage(async () => ({
+        ok: false,
+        health: { kind: category },
+        savedCopyRemains: false,
+      })),
+      kind: "cursor",
+      cardinality: "multiple",
+      credentialKind: "none",
+      configKind: "fixed",
+      normalizeConfig: () => ({ kind: "fixed" }),
+    });
+
+    await refreshProviderInstance(
+      ended("signed_out"),
+      (await connectionRepository.get(cursor))!,
+      services(),
+      "manual_provider",
+      () => true,
+      undefined,
+      () => NOW + 1,
+    );
+    await refreshProviderInstance(
+      ended("other_account"),
+      (await connectionRepository.get(cursor))!,
+      services(),
+      "scheduled",
+      () => true,
+      undefined,
+      () => NOW + 2,
+    );
+    // A failure that leaves a working copy is not an end.
+    await refreshProviderInstance(
+      {
+        ...ended("signed_out"),
+        collect: async () => ({ ok: false, health: { kind: "signed_out" } }),
+      },
+      (await connectionRepository.get(cursor))!,
+      services(),
+      "manual_provider",
+      () => true,
+      undefined,
+      () => NOW + 3,
+    );
+
+    const stored = (await connectionRepository.get(cursor))!;
+    expect(stored.savedSignInEnds).toEqual([recent, NOW + 1, NOW + 2]);
+    expect(stored.savedSignInEnds).not.toContain(stale);
+    const view = projectAppViewState(await loadInstanceAppState(), new Set(), NOW + 3);
+    expect(view.instances[0]?.savedSignInEnds).toBe(3);
+    expect(JSON.stringify(view)).not.toContain(String(recent));
+
+    const { usageRepository } = await import("../storage/repository");
+    await usageRepository.clear(cursor);
+    const cleared = (await connectionRepository.get(cursor))!;
+    expect(cleared.savedSignInEnds).toBeUndefined();
+    expect(cleared.readSource).toBe("saved");
+    expect(
+      projectAppViewState(await loadInstanceAppState(), new Set(), NOW + 3)
+        .instances[0],
+    ).not.toHaveProperty("savedSignInEnds");
+  });
 });
