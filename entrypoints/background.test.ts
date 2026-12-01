@@ -88,6 +88,7 @@ function fakeService(overrides: Partial<ProviderService> = {}): ProviderService 
     })),
     renameInstance: vi.fn(async () => undefined),
     setInstanceHidden: vi.fn(async () => undefined),
+    setInstancePinned: vi.fn(async () => undefined),
     reorderInstances: vi.fn(async () => undefined),
     disconnectInstance: vi.fn(async () => ({
       ok: true as const,

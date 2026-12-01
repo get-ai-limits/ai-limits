@@ -187,6 +187,10 @@ async function activateBackground(
       await service.setInstanceHidden(instanceId, hidden);
       return currentView();
     },
+    async setInstancePinned(instanceId, pinned) {
+      await service.setInstancePinned(instanceId, pinned);
+      return currentView();
+    },
     async reorderInstances(instanceIds) {
       await service.reorderInstances(instanceIds);
       return currentView();

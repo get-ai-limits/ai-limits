@@ -196,6 +196,14 @@ export function isRuntimeCommand(value: unknown): value is RuntimeCommand {
     );
   }
 
+  if (value.type === "SET_INSTANCE_PINNED") {
+    return (
+      hasExactKeys(value, ["type", "instanceId", "pinned"]) &&
+      isProviderInstanceId(value.instanceId) &&
+      typeof value.pinned === "boolean"
+    );
+  }
+
   if (value.type === "REORDER_INSTANCES") {
     return (
       hasExactKeys(value, ["type", "instanceIds"]) &&
@@ -241,6 +249,7 @@ export interface RuntimeCommandHandlers {
   renameInstance(instanceId: ProviderInstanceId, userLabel?: string): unknown;
   disconnectInstance(instanceId: ProviderInstanceId): unknown;
   setInstanceHidden(instanceId: ProviderInstanceId, hidden: boolean): unknown;
+  setInstancePinned(instanceId: ProviderInstanceId, pinned: boolean): unknown;
   reorderInstances(instanceIds: ProviderInstanceId[]): unknown;
   getState(): unknown;
   setDisplayMode(mode: DisplayMode): unknown;
@@ -301,6 +310,8 @@ export function createRuntimeCommandHandler(handlers: RuntimeCommandHandlers) {
         return handlers.disconnectInstance(value.instanceId);
       case "SET_INSTANCE_HIDDEN":
         return handlers.setInstanceHidden(value.instanceId, value.hidden);
+      case "SET_INSTANCE_PINNED":
+        return handlers.setInstancePinned(value.instanceId, value.pinned);
       case "REORDER_INSTANCES":
         return handlers.reorderInstances(value.instanceIds);
       case "GET_STATE":

@@ -137,6 +137,28 @@ describe("public side-panel protocol", () => {
     );
   });
 
+  test("carries only a true pinned flag for an instance", () => {
+    const view = (pinned: unknown) => ({
+      preferences: { displayMode: "used", autoRefresh: true, hideExhausted: false },
+      providers,
+      instances: [
+        {
+          id: "kimi:default",
+          providerKind: "kimi",
+          pinned,
+          access: "granted",
+          createdAt: 10,
+          history: [],
+        },
+      ],
+    });
+    expect(parseAppViewState(view(true)).instances[0]!.pinned).toBe(true);
+    expect(parseAppViewState(view(true)).instances[0]).not.toHaveProperty("hidden");
+    expect(() => parseAppViewState(view(false))).toThrow(
+      "Missing application state",
+    );
+  });
+
   test("rejects an unsafe public New API base URL", () => {
     const baseUrl = "https://relay.example/gateway?token=synthetic-secret";
     expect(() =>

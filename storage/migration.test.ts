@@ -745,6 +745,71 @@ describe("published 0.2.3 storage migration", () => {
     },
   );
 
+  test("keeps only a true pinned flag when an existing V5 state is migrated again", () => {
+    const instance = (
+      id: string,
+      providerKind: string,
+      pinned: unknown,
+    ) => ({
+      id,
+      providerKind,
+      ...(pinned === undefined ? {} : { pinned }),
+      config: { kind: "fixed" },
+      access: "granted",
+      createdAt: now,
+      history: [],
+    });
+    const result = migrateLegacyStorage(
+      {
+        aiLimitsState: {
+          version: 5,
+          preferences: { displayMode: "used", autoRefresh: true, hideExhausted: false },
+          instances: [
+            instance("kimi:default", "kimi", true),
+            instance("claude:default", "claude", "yes"),
+            instance("chatgpt:default", "chatgpt", false),
+            instance("grok:default", "grok", undefined),
+          ],
+        },
+        aiLimitsCredentials: { version: 2, credentials: {} },
+      },
+      now,
+      {},
+    );
+
+    expect(result.state.instances.map(({ id, pinned }) => ({ id, pinned }))).toEqual([
+      { id: "kimi:default", pinned: true },
+      { id: "claude:default", pinned: undefined },
+      { id: "chatgpt:default", pinned: undefined },
+      { id: "grok:default", pinned: undefined },
+    ]);
+    expect(result.state.instances[0]).not.toHaveProperty("hidden");
+    const again = migrateLegacyStorage(
+      {
+        aiLimitsState: result.state,
+        aiLimitsCredentials: result.credentialState,
+      },
+      now + day,
+      {},
+    );
+    expect(JSON.stringify(again.state)).toBe(JSON.stringify(result.state));
+  });
+
+  test("drops a pinned flag carried on released v4 provider data", () => {
+    const result = migrateLegacyStorage(
+      legacyInput({
+        aiLimitsState: releasedState([
+          { ...releasedProvider("kimi"), pinned: true },
+        ]),
+      }),
+      now,
+      {},
+    );
+
+    expect(result.state.instances.map(({ id }) => id)).toEqual(["kimi:default"]);
+    expect(result.state.instances[0]).not.toHaveProperty("pinned");
+  });
+
   test("retains only an exactly bound existing V5 credential", () => {
     const result = migrateLegacyStorage(
       {

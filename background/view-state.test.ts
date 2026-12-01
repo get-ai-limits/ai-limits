@@ -147,6 +147,27 @@ describe("public app view state", () => {
       ],
     });
     expect(view.instances[0]).toMatchObject({ id: "kimi:default", hidden: true });
+    expect(view.instances[0]).not.toHaveProperty("pinned");
+  });
+
+  test("projects a pinned instance", () => {
+    const view = projectAppViewState({
+      version: 5,
+      preferences: { displayMode: "used", autoRefresh: true, hideExhausted: false },
+      instances: [
+        {
+          id: "kimi:default",
+          providerKind: "kimi",
+          pinned: true,
+          config: { kind: "fixed" },
+          access: "granted",
+          createdAt: 1,
+          history: [],
+        },
+      ],
+    });
+    expect(view.instances[0]).toMatchObject({ id: "kimi:default", pinned: true });
+    expect(view.instances[0]).not.toHaveProperty("hidden");
   });
 
   test("a refresh report reaches the panel without the account key, so it parses", () => {

@@ -210,6 +210,7 @@ export function projectAppViewState(state: InstanceAppState): AppViewState {
         ? {}
         : { userLabel: instance.userLabel }),
       ...(instance.hidden ? { hidden: true as const } : {}),
+      ...(instance.pinned ? { pinned: true as const } : {}),
       ...(instance.config.kind === "dynamic-origin"
         ? {
             baseUrl: instance.config.baseUrl,

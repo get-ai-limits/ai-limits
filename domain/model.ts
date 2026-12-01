@@ -18,6 +18,8 @@ export interface ProviderInstanceRecord {
   providerKind: ProviderKind;
   userLabel?: string;
   hidden?: true;
+  /** Kept across reconnect, key replacement, rename, and reorder. Cleared on disconnect. */
+  pinned?: true;
   config: ProviderInstanceConfig;
   connectionRevision?: string;
   access: "required" | "granted";
