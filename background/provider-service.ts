@@ -289,27 +289,22 @@ export function createProviderService(
 
   /**
    * Saves the sign-in of every connection just read with the browser's own
-   * sign-in that has none saved yet, while its provider has another
-   * connection. Then a card keeps refreshing however the browser later moves
-   * to another account, not only when Add account moved it.
+   * sign-in that has none saved yet, once the cookies permission is granted.
+   * A lone connection is saved the same way. This does not ask for the
+   * permission; that stays a second-account action. Then a card keeps
+   * refreshing however the browser later moves to another account, not only
+   * when Add account moved it.
    */
   async function saveNewSignIns(report: RefreshReport): Promise<RefreshReport> {
     const read = report.results.filter(({ outcome }) => outcome.kind === "success");
     if (read.length === 0) return report;
+    // No permission: nothing is saved, however many connections there are.
+    if (!(await savedSessionEnvironment.cookies())) return report;
     const instances = await connectionRepository.list();
     for (const { instanceId } of read) {
       const instance = instances.find(({ id }) => id === instanceId);
       const spec = instance && packages[instance.providerKind].savedSession;
-      if (
-        !instance ||
-        !spec ||
-        instance.accountKey === undefined ||
-        !instances.some(
-          (other) =>
-            other.id !== instance.id &&
-            other.providerKind === instance.providerKind,
-        )
-      ) {
+      if (!instance || !spec || instance.accountKey === undefined) {
         continue;
       }
       await saveLiveSession(

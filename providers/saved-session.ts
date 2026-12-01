@@ -437,8 +437,8 @@ export async function collectWithSavedSession({
     }
     const result = await live();
     // An existing saved copy is kept fresh here. A first copy is saved by
-    // saveLiveSession, which only runs while the provider has another
-    // connection.
+    // saveLiveSession once the cookies permission is granted, including
+    // when this connection is the only one.
     if (
       result.ok &&
       savedSession &&
@@ -502,10 +502,10 @@ function savableSignIn(
 
 /**
  * Saves the browser's sign-in for a connection that has none saved yet, while
- * the browser is signed in to that connection's account. Called only for a
- * provider with more than one connection, so every account added keeps
- * refreshing once the browser moves on, however it moves on. The browser's
- * sign-in is left as it is.
+ * the browser is signed in to that connection's account. Called once the
+ * cookies permission is granted, including for a provider's only connection,
+ * so every account keeps refreshing once the browser moves on. The browser's
+ * sign-in is left as it is. This does not ask for the permission.
  */
 export async function saveLiveSession(
   spec: SavedSessionSpec,
