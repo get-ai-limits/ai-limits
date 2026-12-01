@@ -1,4 +1,8 @@
 import { appendUsageObservation } from "../domain/history";
+import {
+  normalizeLoginEmail,
+  providerKeepsLoginEmail,
+} from "../domain/login-email";
 import type {
   ProviderInstanceId,
   ProviderInstanceRecord,
@@ -35,6 +39,9 @@ function normalizeResult(
     },
     providerPackage.kind,
   );
+  const loginEmail = providerKeepsLoginEmail(providerPackage.kind)
+    ? normalizeLoginEmail(result.loginEmail)
+    : undefined;
   return snapshot
     ? {
         ok: true,
@@ -42,6 +49,7 @@ function normalizeResult(
         ...(result.readSource === "browser" || result.readSource === "saved"
           ? { readSource: result.readSource }
           : {}),
+        ...(loginEmail === undefined ? {} : { loginEmail }),
       }
     : { ok: false, health: { kind: "provider_changed" } };
 }
@@ -185,6 +193,7 @@ function applyGatedOutcome(
   trigger: RefreshTrigger,
   startedAt: number,
   finishedAt: number,
+  loginEmail?: string,
 ): { instance: ProviderInstanceRecord; outcome: ProviderRefreshOutcome } {
   const gated = gateAccountOutcome(instance, outcome, siblings);
   const { accountKey: _previous, ...applied } = applyOutcome(
@@ -193,6 +202,7 @@ function applyGatedOutcome(
     trigger,
     startedAt,
     finishedAt,
+    gated.outcome.kind === "success" ? loginEmail : undefined,
   );
   return {
     instance:
@@ -209,9 +219,14 @@ function applyOutcome(
   trigger: RefreshTrigger,
   startedAt: number,
   finishedAt: number,
+  loginEmail?: string,
 ): ProviderInstanceRecord {
   const lastAttempt = attemptFor(trigger, startedAt, finishedAt, outcome);
   if (!lastAttempt) return instance;
+  const keptEmail =
+    outcome.kind === "success" && providerKeepsLoginEmail(instance.providerKind)
+      ? normalizeLoginEmail(loginEmail)
+      : undefined;
   return {
     ...instance,
     ...(outcome.kind === "success"
@@ -223,6 +238,8 @@ function applyOutcome(
           ...(outcome.readSource === undefined
             ? {}
             : { readSource: outcome.readSource }),
+          // A successful read with no email leaves the stored name untouched.
+          ...(keptEmail === undefined ? {} : { loginEmail: keptEmail }),
         }
       : {}),
     lastAttempt,
@@ -232,6 +249,11 @@ function applyOutcome(
 export interface CollectedProviderOutcome {
   outcome: ProviderRefreshOutcome;
   finishedAt: number;
+  /**
+   * Display text from the sign-in response. Kept off the refresh outcome so
+   * it never becomes refresh metadata.
+   */
+  loginEmail?: string;
 }
 
 export async function collectProviderOutcome(
@@ -249,13 +271,16 @@ export async function collectProviderOutcome(
     result = { ok: false, health: { kind: "temporary_error" } };
   }
   const finishedAt = Math.max(services.now, clock());
+  const normalized = normalizeResult(providerPackage, result, finishedAt);
+  const loginEmail = normalized.ok ? normalized.loginEmail : undefined;
   return {
     outcome: withScheduledBackoff(
-      refreshOutcome(normalizeResult(providerPackage, result, finishedAt)),
+      refreshOutcome(normalized),
       trigger,
       finishedAt,
     ),
     finishedAt,
+    ...(loginEmail === undefined ? {} : { loginEmail }),
   };
 }
 
@@ -266,6 +291,7 @@ export async function commitProviderOutcome(
   startedAt: number,
   finishedAt: number,
   shouldCommit: () => boolean,
+  loginEmail?: string,
 ): Promise<ProviderRefreshOutcome> {
   if (!shouldCommit()) return { kind: "skipped", reason: "superseded" };
   let committedOutcome = outcome;
@@ -278,6 +304,7 @@ export async function commitProviderOutcome(
       trigger,
       startedAt,
       finishedAt,
+      loginEmail,
     );
     committedOutcome = applied.outcome;
     return applied.instance;
@@ -311,6 +338,7 @@ export async function refreshProviderInstance(
     services.now,
     collected.finishedAt,
     shouldCommit,
+    collected.loginEmail,
   );
 }
 

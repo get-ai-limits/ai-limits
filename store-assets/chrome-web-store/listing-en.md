@@ -90,7 +90,8 @@ AI Limits is an independent project by TiantianFlow. It is not affiliated with, 
   normalized quota/counter/balance snapshots, up to 30 days of typed
   per-instance History, sanitized refresh status, and for ChatGPT and Cursor a
   SHA-256 hash of each connected login's user ID (for ChatGPT, with the
-  workspace ID) in
+  workspace ID) plus that login's email, kept only as the account's default
+  name in the panel, in
   `chrome.storage.local`. It also holds temporary Kimi, Cursor, Grok, and Gumloop
   tab-cleanup lease metadata in `chrome.storage.session`, plus the Kimi refresh
   tokens (current and the one read from the page) and latest Kimi access token,
@@ -145,8 +146,9 @@ These origins are requested one provider at a time after the user clicks
   permission. If Kimi stops accepting that request, refresh falls back to the
   page and tab paths described under `scripting` below.
 - `https://cursor.com/*`: reads the signed-in user's base Cursor usage, and
-  reads `/api/auth/me` only to hash the signed-in user ID so several Cursor
-  accounts stay separate; the email, name, and picture in that reply are
+  reads `/api/auth/me` to hash the signed-in user ID so several Cursor
+  accounts stay separate, and keeps that reply's email on this device as the
+  account's default name. The name and picture in that reply are
   discarded. It can
   also run bundled read-only code in one already-open exact-origin page to
   request Grok Bot, credit-grant, and aggregated included-usage JSON. Only
@@ -325,11 +327,11 @@ refresh may read the sign-in entry from an already-open gumloop.com tab.
   request-local and not persisted. The Gumloop user ID is held with its session
   in memory-backed `chrome.storage.session` until the browser exits and is not
   written to persistent storage. A Claude organization name may be normalized and stored as the
-  visible plan label. Email-shaped account labels are discarded, and current
+  visible plan label. Email-shaped account labels from other providers are discarded, and current
   adapters do not query the Claude email endpoint. To keep several ChatGPT or
   Cursor accounts apart, the extension stores only a SHA-256 hash of each
   login's stable user ID (for ChatGPT, with the workspace ID); it reads Cursor's user ID from `/api/auth/me` and
-  discards the email, name, and picture in that reply without storing them.
+  keeps that reply's email, and the ChatGPT session email, on this device as the account's default name. The name and picture in those replies are discarded and not stored. The email is not sent anywhere and is deleted with the account or with Delete all local data.
 - **Financial and payment information:** Yes, limited to provider-reported
   usage-credit balances, extra-usage amounts or limits, and on-demand spend
   values/limits included in a usage response. These normalized counters and

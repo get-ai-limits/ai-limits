@@ -394,6 +394,27 @@ describe("Cockpit", () => {
     }
   });
 
+  it("names a ChatGPT account with its login email until a user label is set", () => {
+    const email = "user@example.test";
+    const state = createFixtureState(NOW);
+    const chatgpt = state.instances.find(
+      (instance) => instance.providerKind === "chatgpt",
+    )!;
+    chatgpt.loginEmail = email;
+    renderCockpit(state);
+
+    expect(screen.getByRole("article", { name: `ChatGPT ${email}` })).toBeVisible();
+    expect(screen.getByRole("button", { name: `Open ${email} details` })).toBeVisible();
+    expect(screen.getByText(email)).toBeVisible();
+    expect(screen.getByRole("article", { name: "Claude" })).toBeVisible();
+
+    cleanup();
+    chatgpt.userLabel = "Personal";
+    renderCockpit(state);
+    expect(screen.getByRole("article", { name: "ChatGPT Personal" })).toBeVisible();
+    expect(screen.queryByText(email)).not.toBeInTheDocument();
+  });
+
   it("renders one account the way today's provider page does", () => {
     renderCockpit();
     fireEvent.click(

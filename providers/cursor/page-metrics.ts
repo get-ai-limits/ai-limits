@@ -313,6 +313,7 @@ export function applyCursorPageMetrics(
   };
   return {
     ok: true,
+    ...(result.loginEmail === undefined ? {} : { loginEmail: result.loginEmail }),
     snapshot: {
       ...snapshot,
       detailTables: applyDetailTables(snapshot, previous, probe, now),

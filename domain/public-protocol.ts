@@ -1,3 +1,4 @@
+import { normalizeLoginEmail } from "./login-email";
 import {
   DETAIL_TABLE_MAX_TABLES,
   DETAIL_TABLE_ROW_CAP,
@@ -197,6 +198,11 @@ export interface ProviderInstanceView {
   readSource?: "browser" | "saved";
   /** A saved sign-in copy exists for this connection. Absent otherwise. */
   savedSignIn?: true;
+  /**
+   * Login email kept as the default account name. Display text only.
+   * Present for ChatGPT and Cursor when a sign-in response included one.
+   */
+  loginEmail?: string;
   baseUrl?: string;
   origin?: string;
   access: "required" | "granted";
@@ -941,7 +947,7 @@ function parseProviderInstanceView(value: unknown): ProviderInstanceView {
     !hasExactKeys(
       value,
       ["id", "providerKind", "access", "createdAt", "history"],
-      ["userLabel", "hidden", "pinned", "readSource", "savedSignIn", "baseUrl", "origin", "snapshot", "lastAttempt"],
+      ["userLabel", "hidden", "pinned", "readSource", "savedSignIn", "loginEmail", "baseUrl", "origin", "snapshot", "lastAttempt"],
     ) ||
     !isProviderInstanceId(value.id) ||
     !isProviderKind(value.providerKind) ||
@@ -957,6 +963,8 @@ function parseProviderInstanceView(value: unknown): ProviderInstanceView {
       value.readSource !== "browser" &&
       value.readSource !== "saved") ||
     (Object.hasOwn(value, "savedSignIn") && value.savedSignIn !== true) ||
+    (Object.hasOwn(value, "loginEmail") &&
+      normalizeLoginEmail(value.loginEmail) !== value.loginEmail) ||
     (Object.hasOwn(value, "baseUrl") && !isSafePublicBaseUrl(value.baseUrl)) ||
     (Object.hasOwn(value, "origin") && !isNormalizedOrigin(value.origin)) ||
     (Object.hasOwn(value, "snapshot") && !isUsageSnapshot(value.snapshot)) ||
@@ -976,6 +984,9 @@ function parseProviderInstanceView(value: unknown): ProviderInstanceView {
       ? { readSource: value.readSource }
       : {}),
     ...(value.savedSignIn === true ? { savedSignIn: true as const } : {}),
+    ...(value.loginEmail === undefined
+      ? {}
+      : { loginEmail: value.loginEmail as string }),
     ...(value.baseUrl === undefined ? {} : { baseUrl: value.baseUrl as string }),
     ...(value.origin === undefined ? {} : { origin: value.origin as string }),
     access: value.access,

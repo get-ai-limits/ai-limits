@@ -39,6 +39,13 @@ export interface ProviderInstanceRecord {
    * later read fails. Never a cookie or an account identifier.
    */
   readSource?: "browser" | "saved";
+  /**
+   * Login email for a ChatGPT or Cursor account, kept only as the default
+   * display name. Not an identifier, and absent for every other provider.
+   * A later read that does not include one leaves it unchanged. Cleared when
+   * the account is disconnected and when all local data is deleted.
+   */
+  loginEmail?: string;
 }
 
 export interface InstanceAppState {

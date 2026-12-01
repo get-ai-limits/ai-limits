@@ -71,6 +71,25 @@ function previous(): UsageSnapshot {
 }
 
 describe("Cursor page-metric carry-forward", () => {
+  test("keeps a login email beside the snapshot and out of the metrics", () => {
+    const email = "user@example.test";
+    const collected = baseResult();
+    if (!collected.ok) throw new Error("fixture");
+    const result = applyCursorPageMetrics(
+      { ...collected, loginEmail: email },
+      undefined,
+      {
+        kind: "read",
+        grok: { ok: false },
+        credits: { ok: true, value: {} },
+        aggregated: { ok: false },
+      },
+      NOW,
+    );
+    expect(result.ok && result.loginEmail).toBe(email);
+    expect(JSON.stringify(result.ok ? result.snapshot : result)).not.toContain(email);
+  });
+
   test("treats an observed empty credit-grants body as no grants, not a failure", () => {
     // Shape observed live: POST get-credit-grants-balance → HTTP 200, body {}.
     // Values: none. This is a valid "no credit grants" answer.

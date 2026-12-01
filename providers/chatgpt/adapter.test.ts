@@ -316,6 +316,41 @@ describe("ChatGPT adapter", () => {
     }
   });
 
+  test("keeps the session login email as display text and drops the name and picture", async () => {
+    const accessToken = jwt({
+      sub: "user-EXAMPLE",
+      "https://api.openai.com/auth": { chatgpt_account_id: "account-test" },
+    });
+    const email = "user@example.test";
+    const injectedFetch = vi.fn<typeof globalThis.fetch>()
+      .mockResolvedValueOnce(
+        response({
+          accessToken,
+          user: {
+            id: "user-EXAMPLE",
+            email: `  ${email}  `,
+            name: "Fixture Person",
+            picture: "https://cdn.example.test/avatar",
+          },
+        }),
+      )
+      .mockResolvedValueOnce(response(usageFixture()));
+
+    const result = await chatGptAdapter.collect(context(injectedFetch));
+
+    expect(result.ok && result.loginEmail).toBe(email);
+    const snapshot = JSON.stringify(result.ok ? result.snapshot : result);
+    expect(snapshot).not.toContain(email);
+    expect(snapshot).not.toContain("Fixture Person");
+    expect(snapshot).not.toContain("user-EXAMPLE");
+    expect(snapshot).not.toContain(accessToken);
+    const serialized = JSON.stringify(result);
+    expect(serialized).not.toContain("Fixture Person");
+    expect(serialized).not.toContain("user-EXAMPLE");
+    expect(serialized).not.toContain("cdn.example.test");
+    expect(serialized).not.toContain(accessToken);
+  });
+
   test("maps an aborted request to a temporary error", async () => {
     const controller = new AbortController();
     controller.abort(new DOMException("Timed out", "AbortError"));

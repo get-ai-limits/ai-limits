@@ -24,6 +24,7 @@ export function dynamicOriginHostname(
 export function instanceLabel(instance: ProviderInstanceView): string {
   return (
     nonBlank(instance.userLabel) ??
+    nonBlank(instance.loginEmail) ??
     nonBlank(instance.snapshot?.accountLabel) ??
     dynamicOriginHostname(instance) ??
     localizeProviderName(instance.providerKind)
