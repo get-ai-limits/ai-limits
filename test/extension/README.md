@@ -27,8 +27,11 @@ Playwright one is not installed.
 
 The permission prompt is a native dialog, so the browser opens headed and the
 harness clicks Allow. On macOS that click needs assistive access for the
-process that runs the suite. On Linux it uses `xdotool`, and a machine without
-a display needs `xvfb-run pnpm test:extension`.
+process that runs the suite. On Linux the dialog ignores a click until a
+window manager is running, and the focused button is Deny, so the harness
+starts Openbox and clicks the button to the right of that blue button. That
+needs `xvfb`, `xauth`, `xdotool`, `openbox`, and `imagemagick`. A machine
+without a display runs `xvfb-run --auto-servernum pnpm test:extension`.
 `AI_LIMITS_EXTENSION_HEADLESS=1` forces headless; the prompt then cannot be
 accepted.
 

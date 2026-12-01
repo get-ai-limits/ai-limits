@@ -12,7 +12,9 @@
  * Chromium comes from playwright-core (`pnpm exec playwright-core install
  * chromium`) or AI_LIMITS_CHROME_PATH (Chrome for Testing; branded Chrome
  * rejects --load-extension). The permission prompt is a native dialog, so
- * the browser is headed. On Linux without a display, run under xvfb-run.
+ * the browser is headed. On Linux, run under xvfb-run. The harness starts
+ * Openbox and clicks the button beside the focused Deny button. That needs
+ * xdotool, xauth, openbox, and ImageMagick's import command.
  * Set AI_LIMITS_EXTENSION_HEADLESS=1 to force headless.
  */
 import { execFile, spawn } from "node:child_process";
@@ -20,6 +22,7 @@ import fs from "node:fs";
 import https from "node:https";
 import os from "node:os";
 import path from "node:path";
+import zlib from "node:zlib";
 import { createRequire } from "node:module";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { promisify } from "node:util";
@@ -308,50 +311,26 @@ async function openPanel(context, extensionDir) {
 }
 
 async function hasPermissions(context, expected) {
-  const worker = context.serviceWorkers()[0];
-  if (!worker) return false;
-  try {
-    return await worker.evaluate(async ({ origins, permissions }) => {
-      return chrome.permissions.contains({ origins, permissions });
-    }, expected);
-  } catch {
-    return false;
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    const worker = context.serviceWorkers()[0];
+    if (!worker) {
+      await context.waitForEvent("serviceworker", { timeout: 5_000 }).catch(() => undefined);
+      continue;
+    }
+    try {
+      return await worker.evaluate(async ({ origins, permissions }) => {
+        return chrome.permissions.contains({ origins, permissions });
+      }, expected);
+    } catch {
+      // Granting a permission restarts the service worker. The next loop
+      // reads the replacement.
+      await context.waitForEvent("serviceworker", { timeout: 5_000 }).catch(() => undefined);
+    }
   }
+  return false;
 }
 
 let keySenderNote = "";
-
-async function sendKeys(sequence) {
-  if (process.platform === "darwin") {
-    const lines = sequence.map((key) => {
-      if (key === "return") return "key code 36\ndelay 0.12";
-      if (key === "tab") return "key code 48\ndelay 0.12";
-      if (key === "shift-tab") return "key code 48 using shift down\ndelay 0.12";
-      return "";
-    });
-    await execFileAsync("osascript", ["-e", `
-      tell application "System Events"
-        set targetName to ""
-        repeat with n in {"Google Chrome for Testing", "Chromium"}
-          if exists process (n as text) then
-            set targetName to n as text
-            exit repeat
-          end if
-        end repeat
-        if targetName is "" then error "browser process not found"
-        set frontmost of process targetName to true
-        delay 0.2
-        ${lines.join("\n")}
-      end tell
-    `]);
-    return;
-  }
-  const map = { return: "Return", tab: "Tab", "shift-tab": "shift+Tab" };
-  await execFileAsync("xdotool", ["search", "--class", "Chromium", "windowactivate", "--sync"]).catch(
-    () => execFileAsync("xdotool", ["search", "--class", "Google-chrome", "windowactivate", "--sync"]),
-  );
-  await execFileAsync("xdotool", ["key", "--delay", "150", ...sequence.map((key) => map[key])]);
-}
 
 const ALLOW_SCRIPT = `using terms from application "System Events"
   on btnName(el)
@@ -414,9 +393,163 @@ function clickFailure(error) {
   return line.replace(/\S+\.applescript:\d+:\d+:\s*/, "");
 }
 
+let windowManagerReady = false;
+
+async function ensureWindowManager() {
+  if (windowManagerReady) return;
+  await execFileAsync("openbox", ["--version"]);
+  const child = spawn("openbox", [], { stdio: "ignore", detached: true });
+  child.unref();
+  windowManagerReady = true;
+  await sleep(400);
+}
+
+function paeth(left, up, upLeft) {
+  const estimate = left + up - upLeft;
+  const leftDistance = Math.abs(estimate - left);
+  const upDistance = Math.abs(estimate - up);
+  const diagonal = Math.abs(estimate - upLeft);
+  if (leftDistance <= upDistance && leftDistance <= diagonal) return left;
+  if (upDistance <= diagonal) return up;
+  return upLeft;
+}
+
+function decodePng(file) {
+  const buf = fs.readFileSync(file);
+  let offset = 8;
+  let width = 0;
+  let height = 0;
+  let colorType = 2;
+  const chunks = [];
+  while (offset < buf.length) {
+    const length = buf.readUInt32BE(offset);
+    const type = buf.toString("ascii", offset + 4, offset + 8);
+    const data = buf.subarray(offset + 8, offset + 8 + length);
+    if (type === "IHDR") {
+      width = data.readUInt32BE(0);
+      height = data.readUInt32BE(4);
+      colorType = data[9];
+    } else if (type === "IDAT") chunks.push(data);
+    else if (type === "IEND") break;
+    offset += 12 + length;
+  }
+  if (colorType !== 2 && colorType !== 6) throw new Error(`unsupported screenshot color type ${colorType}`);
+  const channels = colorType === 6 ? 4 : 3;
+  const raw = zlib.inflateSync(Buffer.concat(chunks));
+  const stride = width * channels;
+  const rgb = Buffer.alloc(height * width * 3);
+  let src = 0;
+  let previous = Buffer.alloc(stride);
+  for (let y = 0; y < height; y += 1) {
+    const filter = raw[src];
+    src += 1;
+    const row = Buffer.from(raw.subarray(src, src + stride));
+    src += stride;
+    for (let index = 0; index < stride; index += 1) {
+      const left = index >= channels ? row[index - channels] : 0;
+      const up = previous[index];
+      const upLeft = index >= channels ? previous[index - channels] : 0;
+      let value = row[index];
+      if (filter === 1) value = (value + left) & 255;
+      else if (filter === 2) value = (value + up) & 255;
+      else if (filter === 3) value = (value + Math.floor((left + up) / 2)) & 255;
+      else if (filter === 4) value = (value + paeth(left, up, upLeft)) & 255;
+      row[index] = value;
+    }
+    for (let x = 0; x < width; x += 1) {
+      const from = x * channels;
+      const to = (y * width + x) * 3;
+      rgb[to] = row[from];
+      rgb[to + 1] = row[from + 1];
+      rgb[to + 2] = row[from + 2];
+    }
+    previous = row;
+  }
+  return { width, height, rgb };
+}
+
+function allowButtonPoint(file) {
+  const { width, height, rgb } = decodePng(file);
+  const blue = new Uint8Array(width * height);
+  for (let y = 0; y < height; y += 1) {
+    for (let x = 0; x < width; x += 1) {
+      const index = (y * width + x) * 3;
+      const red = rgb[index];
+      const green = rgb[index + 1];
+      const blueValue = rgb[index + 2];
+      if (blueValue > 120 && blueValue - Math.max(red, green) > 40) blue[y * width + x] = 1;
+    }
+  }
+  const seen = new Uint8Array(width * height);
+  let best = null;
+  for (let start = 0; start < blue.length; start += 1) {
+    if (!blue[start] || seen[start]) continue;
+    const stack = [start];
+    seen[start] = 1;
+    let count = 0;
+    let minX = width;
+    let minY = height;
+    let maxX = 0;
+    let maxY = 0;
+    while (stack.length > 0) {
+      const cursor = stack.pop();
+      const x = cursor % width;
+      const y = Math.floor(cursor / width);
+      count += 1;
+      if (x < minX) minX = x;
+      if (y < minY) minY = y;
+      if (x > maxX) maxX = x;
+      if (y > maxY) maxY = y;
+      for (const next of [cursor - 1, cursor + 1, cursor - width, cursor + width]) {
+        if (next < 0 || next >= blue.length || !blue[next] || seen[next]) continue;
+        if (next === cursor - 1 && x === 0) continue;
+        if (next === cursor + 1 && x === width - 1) continue;
+        seen[next] = 1;
+        stack.push(next);
+      }
+    }
+    const buttonWidth = maxX - minX;
+    const buttonHeight = maxY - minY;
+    if (count < 400 || buttonWidth < 40 || buttonWidth > 160 || buttonHeight < 16 || buttonHeight > 80) continue;
+    if (!best || count > best.count) best = { count, minX, maxX, minY, maxY, buttonWidth };
+  }
+  if (!best) return null;
+  return {
+    x: best.maxX + Math.round(best.buttonWidth / 2),
+    y: Math.round((best.minY + best.maxY) / 2),
+  };
+}
+
+async function clickAllowLinux() {
+  await ensureWindowManager();
+  const windowId = await browserWindow();
+  await execFileAsync("xdotool", ["windowactivate", "--sync", windowId]);
+  const shot = path.join(os.tmpdir(), "ai-limits-prompt.png");
+  await execFileAsync("import", ["-window", "root", shot]);
+  const point = allowButtonPoint(shot);
+  fs.rmSync(shot, { force: true });
+  if (!point) throw new Error("Allow button was not visible");
+  await execFileAsync("xdotool", ["mousemove", String(point.x), String(point.y)]);
+  await sleep(150);
+  await execFileAsync("xdotool", ["click", "1"]);
+}
+
+async function browserWindow() {
+  for (const className of ["Chromium-browser", "chromium-browser", "Google-chrome", "Chromium"]) {
+    try {
+      const { stdout } = await execFileAsync("xdotool", ["search", "--class", className]);
+      const id = stdout.trim().split("\n").filter(Boolean).at(-1);
+      if (id) return id;
+    } catch {
+      // Try the next class. Chrome for Testing reports Chromium-browser.
+    }
+  }
+  throw new Error("Chromium window was not found");
+}
+
 async function clickAllow() {
   if (process.platform !== "darwin") {
-    await execFileAsync("xdotool", ["key", "alt+a"]).catch(() => undefined);
+    await clickAllowLinux();
     return;
   }
   const script = path.join(os.tmpdir(), "ai-limits-allow.applescript");
@@ -436,18 +569,6 @@ async function acceptPermissionPrompt(context, expected) {
     } catch (error) {
       keySenderNote = clickFailure(error);
       if (/1002|assistive access|-1728|not allowed to send keystrokes/.test(keySenderNote)) break;
-    }
-    if (process.platform !== "darwin") {
-      try {
-        await sendKeys(["return"]);
-        await sleep(200);
-        if (await hasPermissions(context, expected)) return "keys:return";
-        await sendKeys(["tab", "return"]);
-        await sleep(300);
-        if (await hasPermissions(context, expected)) return "keys:tab+return";
-      } catch (error) {
-        keySenderNote = clickFailure(error);
-      }
     }
     await sleep(250);
   }
@@ -583,6 +704,7 @@ async function runStory(context, panel, standIn, through) {
   await record("add-account", async () => {
     if (stop()) throw new Error("skipped because an earlier scenario failed");
     await closeSiteTabs(context);
+    await panel.bringToFront();
     await panel.getByRole("button", { name: "Add provider" }).click();
     await panel.getByRole("button", { name: "Add another Cursor account" }).click();
     await clickAndAllow(
@@ -689,6 +811,7 @@ async function runStillSignedIn(extensionDir, port, standIn) {
       CONNECT_PERMISSIONS,
     );
     await panel.getByText("25% used", { exact: true }).first().waitFor({ timeout: 45_000 });
+    await panel.bringToFront();
     await panel.getByRole("button", { name: "Add provider" }).click();
     await panel.getByRole("button", { name: "Add another Cursor account" }).click();
     await clickAndAllow(

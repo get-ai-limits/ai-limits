@@ -38,5 +38,5 @@ jobs:
       - name: Real extension tests
         run: |
           sudo apt-get update
-          sudo apt-get install -y xvfb xdotool
+          sudo apt-get install -y xvfb xauth xdotool openbox imagemagick
           xvfb-run --auto-servernum pnpm test:extension
