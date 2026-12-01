@@ -168,7 +168,7 @@ overview:
   show: 显示
   showNamed: "显示 {label}"
   allHiddenTitle: 所有服务都已隐藏
-  allHiddenCopy: "它们会继续刷新。可在这里或设置中重新显示。"
+  allHiddenCopy: "它们会继续刷新。可在排列或管理中重新显示。"
   showAll: 全部显示
   usedUp: 已用完
   movedTo: "{label} 已移到第 {position} 位，共 {total} 位。"

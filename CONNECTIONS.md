@@ -25,7 +25,7 @@ A full bar does not mean the same thing on every pool. The icon beside a pool sa
 - A wallet means the bar is overflow. ChatGPT's extra credits and Grok's extra usage keep the plan usable after its included pool is full.
 - A pool with no icon is a side allowance, and it is not counted. Grok's rate limits and Cursor's Grok Bot window are reported alongside the plan but do not decide whether it is used up.
 
-The card's freshness is the newest read. A pool read earlier shows its own age, such as "3 h ago", beside that pool.
+The card's freshness is the newest read. A pool read earlier shows its own age, such as "12 min ago" or "3 h ago", beside that pool.
 
 ### Language
 

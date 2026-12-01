@@ -10,6 +10,8 @@ import {
 import React from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { installI18nLocale } from "../../test/i18n-harness";
+
 import type { ProviderKind } from "../../domain/model";
 import type {
   AppViewState,
@@ -29,14 +31,47 @@ import {
 } from "../../providers/catalog";
 import {
   Cockpit as InstanceCockpit,
+  poolAgeLabel,
   providerView as instanceProviderView,
 } from "./Cockpit";
+import { MANAGE_SECTION_ID, accountSectionId } from "./views/ProviderDetailView";
 
 const NOW = Date.UTC(2026, 7, 7, 16);
 const PERSONAL_NEW_API_ID =
   "newapi:11111111-1111-4111-8111-111111111111";
 const WORK_NEW_API_ID =
   "newapi:22222222-2222-4222-8222-222222222222";
+
+const WORK_ACCOUNT_TOP = 640;
+const MANAGE_TOP = 880;
+const CHATGPT_ACCOUNT_TOP = 420;
+
+/**
+ * A stand-in for the browser: `scrollIntoView` moves the document to the
+ * target. The assertion is that position after effects, so a later reset
+ * fails the test.
+ */
+function installScrollLanding(): () => void {
+  const tops = new Map<string, number>([
+    [accountSectionId(WORK_NEW_API_ID), WORK_ACCOUNT_TOP],
+    [accountSectionId("chatgpt:default"), CHATGPT_ACCOUNT_TOP],
+    [MANAGE_SECTION_ID, MANAGE_TOP],
+  ]);
+  const original = HTMLElement.prototype.scrollIntoView;
+  HTMLElement.prototype.scrollIntoView = function land(this: HTMLElement) {
+    const top = tops.get(this.id) ?? 0;
+    document.documentElement.scrollTop = top;
+    document.body.scrollTop = top;
+  };
+  return () => {
+    HTMLElement.prototype.scrollIntoView = original;
+  };
+}
+
+function expectDocumentScroll(top: number): void {
+  expect(document.documentElement.scrollTop).toBe(top);
+  expect(document.body.scrollTop).toBe(top);
+}
 
 beforeEach(() => {
   sessionStorage.clear();
@@ -504,6 +539,96 @@ describe("Cockpit", () => {
       expect(scrollIntoView.mock.instances.at(-1)).toBe(work);
     } finally {
       HTMLElement.prototype.scrollIntoView = originalScrollIntoView;
+    }
+  });
+
+  it("leaves the document on the account a deep link opened", () => {
+    const restore = installScrollLanding();
+    try {
+      render(
+        <InstanceCockpit
+          state={twoNewApiInstances()}
+          now={NOW}
+          onDisplayModeChange={vi.fn()}
+          onRefresh={vi.fn()}
+          onConnectProvider={vi.fn()}
+        />,
+      );
+      document.documentElement.scrollTop = 180;
+      document.body.scrollTop = 180;
+      fireEvent.click(
+        screen.getByRole("button", { name: "Open Work relay details" }),
+      );
+
+      expect(screen.getByRole("article", { name: "Work relay" })).toBeVisible();
+      expectDocumentScroll(WORK_ACCOUNT_TOP);
+    } finally {
+      restore();
+    }
+  });
+
+  it("leaves the document on Manage when Settings opens that provider", () => {
+    const restore = installScrollLanding();
+    try {
+      render(
+        <InstanceCockpit
+          state={twoNewApiInstances()}
+          now={NOW}
+          onDisplayModeChange={vi.fn()}
+          onRefresh={vi.fn()}
+          onConnectProvider={vi.fn()}
+        />,
+      );
+      fireEvent.click(screen.getByRole("button", { name: "Settings" }));
+      document.documentElement.scrollTop = 180;
+      document.body.scrollTop = 180;
+      fireEvent.click(screen.getByRole("button", { name: "Open New API" }));
+
+      expect(screen.getByRole("region", { name: "Manage" })).toBeVisible();
+      expectDocumentScroll(MANAGE_TOP);
+
+      // Leaving the provider page still opens the next screen at the top.
+      fireEvent.click(screen.getByRole("button", { name: "Overview" }));
+      expect(screen.getByRole("region", { name: "Provider settings" })).toBeVisible();
+      expectDocumentScroll(0);
+    } finally {
+      restore();
+    }
+  });
+
+  it("restores a reloaded provider page at the deep-linked account", () => {
+    const restore = installScrollLanding();
+    try {
+      const first = render(
+        <InstanceCockpit
+          state={twoNewApiInstances()}
+          now={NOW}
+          onDisplayModeChange={vi.fn()}
+          onRefresh={vi.fn()}
+          onConnectProvider={vi.fn()}
+        />,
+      );
+      fireEvent.click(
+        screen.getByRole("button", { name: "Open Work relay details" }),
+      );
+      first.unmount();
+      document.documentElement.scrollTop = 180;
+      document.body.scrollTop = 180;
+
+      render(
+        <InstanceCockpit
+          state={twoNewApiInstances()}
+          now={NOW}
+          onDisplayModeChange={vi.fn()}
+          onRefresh={vi.fn()}
+          onConnectProvider={vi.fn()}
+        />,
+      );
+
+      expect(screen.getByRole("article", { name: "Work relay" })).toBeVisible();
+      expectDocumentScroll(WORK_ACCOUNT_TOP);
+    } finally {
+      restore();
     }
   });
 
@@ -1195,6 +1320,21 @@ describe("Cockpit", () => {
     expect(claude.queryByText(/ago$/)).not.toBeInTheDocument();
   });
 
+  it("renders a trailing pool's age in minutes under an hour and hours after that", () => {
+    const minute = 60_000;
+    const hour = 60 * minute;
+    expect(poolAgeLabel(12 * minute)).toBe("12 min ago");
+    expect(poolAgeLabel(3 * hour)).toBe("3 h ago");
+
+    installI18nLocale("zh_CN");
+    try {
+      expect(poolAgeLabel(12 * minute)).toBe("12 分钟前");
+      expect(poolAgeLabel(3 * hour)).toBe("3 小时前");
+    } finally {
+      installI18nLocale("en");
+    }
+  });
+
   it("carries provider-authored usage groups into the typed provider view", () => {
     const provider = createFixtureState(NOW).instances[0]!;
     provider.snapshot!.usageGroups = [
@@ -1607,32 +1747,37 @@ describe("Cockpit", () => {
   });
 
   it("replaces Overview with Provider Detail and returns focus to the invoking control", () => {
-    renderCockpit();
+    const restore = installScrollLanding();
+    try {
+      renderCockpit();
 
-    const openProvider = screen.getByRole("button", {
-      name: "Open ChatGPT details",
-    });
-    openProvider.focus();
-    document.documentElement.scrollTop = 180;
-    document.body.scrollTop = 180;
-    fireEvent.click(openProvider);
+      const openProvider = screen.getByRole("button", {
+        name: "Open ChatGPT details",
+      });
+      openProvider.focus();
+      document.documentElement.scrollTop = 180;
+      document.body.scrollTop = 180;
+      fireEvent.click(openProvider);
 
-    expect(document.documentElement.scrollTop).toBe(0);
-    expect(document.body.scrollTop).toBe(0);
-    expect(
-      screen.getByRole("heading", { level: 1, name: "ChatGPT" }),
-    ).toBeVisible();
-    expect(screen.queryByRole("region", { name: "Overview" })).not.toBeInTheDocument();
-    expect(
-      screen.queryByRole("heading", { level: 1, name: "AI Limits" }),
-    ).not.toBeInTheDocument();
+      expectDocumentScroll(CHATGPT_ACCOUNT_TOP);
+      expect(
+        screen.getByRole("heading", { level: 1, name: "ChatGPT" }),
+      ).toBeVisible();
+      expect(screen.queryByRole("region", { name: "Overview" })).not.toBeInTheDocument();
+      expect(
+        screen.queryByRole("heading", { level: 1, name: "AI Limits" }),
+      ).not.toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole("button", { name: "Overview" }));
+      fireEvent.click(screen.getByRole("button", { name: "Overview" }));
 
-    expect(screen.getByRole("region", { name: "Overview" })).toBeVisible();
-    expect(
-      screen.getByRole("button", { name: "Open ChatGPT details" }),
-    ).toHaveFocus();
+      expect(screen.getByRole("region", { name: "Overview" })).toBeVisible();
+      expect(
+        screen.getByRole("button", { name: "Open ChatGPT details" }),
+      ).toHaveFocus();
+      expectDocumentScroll(0);
+    } finally {
+      restore();
+    }
   });
 
   it("returns focus to the invoking Provider Detail quota History control", () => {
