@@ -13,21 +13,22 @@
  * chromium`) or AI_LIMITS_CHROME_PATH (Chrome for Testing; branded Chrome
  * rejects --load-extension). The permission prompt is a native dialog, so
  * the browser is headed. On Linux, run under xvfb-run. The harness starts
- * Openbox and clicks the button beside the focused Deny button. That needs
- * xdotool, xauth, openbox, and ImageMagick's import command.
+ * Openbox, screenshots the browser window, and clicks only after OCR reads
+ * Allow on the permission dialog for cursor.com. That needs xdotool, xauth,
+ * openbox, ImageMagick, and tesseract.
  * Set AI_LIMITS_EXTENSION_HEADLESS=1 to force headless.
+ * --prove-refuse reads that label and does not click it.
  */
 import { execFile, spawn } from "node:child_process";
 import fs from "node:fs";
 import https from "node:https";
 import os from "node:os";
 import path from "node:path";
-import zlib from "node:zlib";
 import { createRequire } from "node:module";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { promisify } from "node:util";
 
-import { startStandIn } from "./stand-in.mjs";
+import { publicRequestLog, startStandIn } from "./stand-in.mjs";
 
 const execFileAsync = promisify(execFile);
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -43,6 +44,7 @@ const ADD_ACCOUNT_PERMISSIONS = { origins: CURSOR_ORIGINS, permissions: ["cookie
 
 function parseArgs(argv) {
   let only;
+  let proveRefuse = false;
   for (let index = 0; index < argv.length; index += 1) {
     const arg = argv[index];
     if (arg === "--only") {
@@ -50,11 +52,13 @@ function parseArgs(argv) {
       if (!only || !SCENARIOS.includes(only)) {
         throw new Error(`--only needs one of ${SCENARIOS.join(", ")}`);
       }
+    } else if (arg === "--prove-refuse") {
+      proveRefuse = true;
     } else {
       throw new Error(`Unknown option ${arg}`);
     }
   }
-  return { only };
+  return { only, proveRefuse };
 }
 
 function sleep(ms) {
@@ -174,6 +178,24 @@ async function checkStandIn(standIn) {
     },
   });
   if (blocked.status !== 403) throw new Error(`cursor usage with a foreign origin was ${blocked.status}`);
+  const savedOnly = await httpsRequest({
+    port,
+    host: "cursor.com",
+    path: "/api/usage-summary",
+    headers: { cookie: cookieHeader(cookies, ["WorkosCursorSessionToken"]) },
+  });
+  if (savedOnly.status !== 403) {
+    throw new Error(`usage with only the saved cookie and no Origin was ${savedOnly.status}`);
+  }
+  const ruleShaped = await httpsRequest({
+    port,
+    host: "cursor.com",
+    path: "/api/usage-summary",
+    headers: { cookie: cookieHeader(cookies, ["WorkosCursorSessionToken", "__cf_bm"]) },
+  });
+  if (ruleShaped.status !== 200) {
+    throw new Error(`usage with the saved-session header was ${ruleShaped.status}`);
+  }
 
   const pageIdentity = await httpsRequest({
     port,
@@ -248,6 +270,21 @@ async function checkStandIn(standIn) {
   });
   if (chatSession.status !== 200 || !chatSession.body.includes("accessToken")) {
     throw new Error(`chatgpt session was ${chatSession.status}`);
+  }
+  const poisoned = "semicolon;stolen=value";
+  standIn.clearRequests();
+  await httpsRequest({
+    port,
+    host: "cursor.com",
+    path: "/api/usage-summary",
+    headers: {
+      origin: "chrome-extension://standincheck",
+      cookie: `WorkosCursorSessionToken=${poisoned}`,
+    },
+  });
+  const logged = JSON.stringify(publicRequestLog(standIn.requests()));
+  if (logged.includes("stolen") || logged.includes("semicolon") || logged.includes(poisoned)) {
+    throw new Error("failure log included a cookie value");
   }
   console.log("stand-in: cursor and chatgpt origins, cookies, and logout ok");
 }
@@ -404,147 +441,123 @@ async function ensureWindowManager() {
   await sleep(400);
 }
 
-function paeth(left, up, upLeft) {
-  const estimate = left + up - upLeft;
-  const leftDistance = Math.abs(estimate - left);
-  const upDistance = Math.abs(estimate - up);
-  const diagonal = Math.abs(estimate - upLeft);
-  if (leftDistance <= upDistance && leftDistance <= diagonal) return left;
-  if (upDistance <= diagonal) return up;
-  return upLeft;
+function parseTsv(tsv) {
+  const words = [];
+  for (const line of tsv.split("\n").slice(1)) {
+    if (!line.trim()) continue;
+    const parts = line.split("\t");
+    if (parts.length < 12) continue;
+    const text = parts.slice(11).join("\t").trim();
+    if (!text) continue;
+    words.push({
+      left: Number(parts[6]),
+      top: Number(parts[7]),
+      width: Number(parts[8]),
+      height: Number(parts[9]),
+      conf: Number(parts[10]),
+      text,
+    });
+  }
+  return words;
 }
 
-function decodePng(file) {
-  const buf = fs.readFileSync(file);
-  let offset = 8;
-  let width = 0;
-  let height = 0;
-  let colorType = 2;
-  const chunks = [];
-  while (offset < buf.length) {
-    const length = buf.readUInt32BE(offset);
-    const type = buf.toString("ascii", offset + 4, offset + 8);
-    const data = buf.subarray(offset + 8, offset + 8 + length);
-    if (type === "IHDR") {
-      width = data.readUInt32BE(0);
-      height = data.readUInt32BE(4);
-      colorType = data[9];
-    } else if (type === "IDAT") chunks.push(data);
-    else if (type === "IEND") break;
-    offset += 12 + length;
-  }
-  if (colorType !== 2 && colorType !== 6) throw new Error(`unsupported screenshot color type ${colorType}`);
-  const channels = colorType === 6 ? 4 : 3;
-  const raw = zlib.inflateSync(Buffer.concat(chunks));
-  const stride = width * channels;
-  const rgb = Buffer.alloc(height * width * 3);
-  let src = 0;
-  let previous = Buffer.alloc(stride);
-  for (let y = 0; y < height; y += 1) {
-    const filter = raw[src];
-    src += 1;
-    const row = Buffer.from(raw.subarray(src, src + stride));
-    src += stride;
-    for (let index = 0; index < stride; index += 1) {
-      const left = index >= channels ? row[index - channels] : 0;
-      const up = previous[index];
-      const upLeft = index >= channels ? previous[index - channels] : 0;
-      let value = row[index];
-      if (filter === 1) value = (value + left) & 255;
-      else if (filter === 2) value = (value + up) & 255;
-      else if (filter === 3) value = (value + Math.floor((left + up) / 2)) & 255;
-      else if (filter === 4) value = (value + paeth(left, up, upLeft)) & 255;
-      row[index] = value;
-    }
-    for (let x = 0; x < width; x += 1) {
-      const from = x * channels;
-      const to = (y * width + x) * 3;
-      rgb[to] = row[from];
-      rgb[to + 1] = row[from + 1];
-      rgb[to + 2] = row[from + 2];
-    }
-    previous = row;
-  }
-  return { width, height, rgb };
+function allowWord(words) {
+  const text = words.map((word) => word.text).join(" ");
+  if (!/additional permissions/i.test(text) || !/cursor\.?com/i.test(text)) return null;
+  const site = words.filter((word) => /cursor\.?com/i.test(word.text) && word.conf >= 40);
+  if (site.length === 0) return null;
+  const siteBottom = Math.max(...site.map((word) => word.top + word.height));
+  const siteLeft = Math.min(...site.map((word) => word.left));
+  return (
+    words.find(
+      (word) =>
+        word.text === "Allow" &&
+        word.conf >= 70 &&
+        word.top >= siteBottom - 10 &&
+        word.top < siteBottom + 360 &&
+        word.left > siteLeft - 800,
+    ) ?? null
+  );
 }
 
-function allowButtonPoint(file) {
-  const { width, height, rgb } = decodePng(file);
-  const blue = new Uint8Array(width * height);
-  for (let y = 0; y < height; y += 1) {
-    for (let x = 0; x < width; x += 1) {
-      const index = (y * width + x) * 3;
-      const red = rgb[index];
-      const green = rgb[index + 1];
-      const blueValue = rgb[index + 2];
-      if (blueValue > 120 && blueValue - Math.max(red, green) > 40) blue[y * width + x] = 1;
-    }
+async function windowOrigin(windowId) {
+  const { stdout } = await execFileAsync("xdotool", ["getwindowgeometry", "--shell", windowId]);
+  const values = Object.fromEntries(
+    stdout
+      .split("\n")
+      .filter((line) => line.includes("="))
+      .map((line) => {
+        const [key, value] = line.split("=");
+        return [key, Number(value)];
+      }),
+  );
+  if (!Number.isFinite(values.X) || !Number.isFinite(values.Y)) {
+    throw new Error("Chromium window geometry was not readable");
   }
-  const seen = new Uint8Array(width * height);
-  let best = null;
-  for (let start = 0; start < blue.length; start += 1) {
-    if (!blue[start] || seen[start]) continue;
-    const stack = [start];
-    seen[start] = 1;
-    let count = 0;
-    let minX = width;
-    let minY = height;
-    let maxX = 0;
-    let maxY = 0;
-    while (stack.length > 0) {
-      const cursor = stack.pop();
-      const x = cursor % width;
-      const y = Math.floor(cursor / width);
-      count += 1;
-      if (x < minX) minX = x;
-      if (y < minY) minY = y;
-      if (x > maxX) maxX = x;
-      if (y > maxY) maxY = y;
-      for (const next of [cursor - 1, cursor + 1, cursor - width, cursor + width]) {
-        if (next < 0 || next >= blue.length || !blue[next] || seen[next]) continue;
-        if (next === cursor - 1 && x === 0) continue;
-        if (next === cursor + 1 && x === width - 1) continue;
-        seen[next] = 1;
-        stack.push(next);
-      }
-    }
-    const buttonWidth = maxX - minX;
-    const buttonHeight = maxY - minY;
-    if (count < 400 || buttonWidth < 40 || buttonWidth > 160 || buttonHeight < 16 || buttonHeight > 80) continue;
-    if (!best || count > best.count) best = { count, minX, maxX, minY, maxY, buttonWidth };
-  }
-  if (!best) return null;
-  return {
-    x: best.maxX + Math.round(best.buttonWidth / 2),
-    y: Math.round((best.minY + best.maxY) / 2),
-  };
+  return values;
 }
+
+const PROMPT_SCALE = 3;
 
 async function clickAllowLinux() {
   await ensureWindowManager();
-  const windowId = await browserWindow();
-  await execFileAsync("xdotool", ["windowactivate", "--sync", windowId]);
-  const shot = path.join(os.tmpdir(), "ai-limits-prompt.png");
+  const windows = await chromiumWindows();
+  if (windows.length === 0) throw new Error("Chromium window was not found");
+  const shot = path.join(os.tmpdir(), "ai-limits-root.png");
+  const cropped = path.join(os.tmpdir(), "ai-limits-prompt.png");
+  const scaled = path.join(os.tmpdir(), "ai-limits-prompt-ocr.png");
   await execFileAsync("import", ["-window", "root", shot]);
-  const point = allowButtonPoint(shot);
+  let verified = null;
+  for (const windowId of windows) {
+    const origin = await windowOrigin(windowId);
+    await execFileAsync("convert", [
+      shot,
+      "-crop",
+      `${origin.WIDTH}x${origin.HEIGHT}+${origin.X}+${origin.Y}`,
+      "+repage",
+      cropped,
+    ]);
+    await execFileAsync("convert", [cropped, "-resize", "300%", "-sharpen", "0x2", scaled]);
+    const { stdout } = await execFileAsync("tesseract", [scaled, "stdout", "-l", "eng", "--psm", "11", "tsv"], {
+      timeout: 20_000,
+    });
+    const word = allowWord(parseTsv(stdout));
+    if (!word) continue;
+    verified = { origin, word };
+    break;
+  }
+  fs.rmSync(scaled, { force: true });
+  if (!verified) {
+    const kept = path.join(root, "artifacts", "extension", "permission-dialog.png");
+    fs.mkdirSync(path.dirname(kept), { recursive: true });
+    fs.copyFileSync(cropped, kept);
+    fs.rmSync(shot, { force: true });
+    fs.rmSync(cropped, { force: true });
+    throw new Error("permission dialog was not verified; nothing was granted");
+  }
   fs.rmSync(shot, { force: true });
-  if (!point) throw new Error("Allow button was not visible");
-  await execFileAsync("xdotool", ["mousemove", String(point.x), String(point.y)]);
+  fs.rmSync(cropped, { force: true });
+  if (process.env.AI_LIMITS_EXTENSION_REFUSE_ALLOW === "1") {
+    throw new Error("Allow label was read and refused; nothing was granted");
+  }
+  const x = verified.origin.X + Math.round((verified.word.left + verified.word.width / 2) / PROMPT_SCALE);
+  const y = verified.origin.Y + Math.round((verified.word.top + verified.word.height * 0.3) / PROMPT_SCALE);
+  await execFileAsync("xdotool", ["mousemove", "--sync", String(x), String(y)]);
   await sleep(150);
   await execFileAsync("xdotool", ["click", "1"]);
 }
 
-async function browserWindow() {
+async function chromiumWindows() {
+  const ids = [];
   for (const className of ["Chromium-browser", "chromium-browser", "Google-chrome", "Chromium"]) {
     try {
       const { stdout } = await execFileAsync("xdotool", ["search", "--class", className]);
-      const id = stdout.trim().split("\n").filter(Boolean).at(-1);
-      if (id) return id;
+      ids.push(...stdout.trim().split("\n").filter(Boolean));
     } catch {
       // Try the next class. Chrome for Testing reports Chromium-browser.
     }
   }
-  throw new Error("Chromium window was not found");
+  return [...new Set(ids)];
 }
 
 async function clickAllow() {
@@ -560,7 +573,7 @@ async function clickAllow() {
 
 async function acceptPermissionPrompt(context, expected) {
   if (await hasPermissions(context, expected)) return "already-granted";
-  const deadline = Date.now() + 15_000;
+  const deadline = Date.now() + 25_000;
   while (Date.now() < deadline) {
     try {
       await clickAllow();
@@ -568,7 +581,7 @@ async function acceptPermissionPrompt(context, expected) {
       if (await hasPermissions(context, expected)) return "clicked-allow";
     } catch (error) {
       keySenderNote = clickFailure(error);
-      if (/1002|assistive access|-1728|not allowed to send keystrokes/.test(keySenderNote)) break;
+      if (/1002|assistive access|-1728|not allowed to send keystrokes|refused/.test(keySenderNote)) break;
     }
     await sleep(250);
   }
@@ -664,13 +677,16 @@ async function shot(page, name) {
   return path.relative(root, file);
 }
 
-async function runStory(context, panel, standIn, through) {
+async function runStory(context, panel, errors, standIn, through) {
   const results = [];
   const wanted = new Set(STORY.slice(0, STORY.indexOf(through) + 1));
+  let seenErrors = 0;
   const record = async (name, fn) => {
     if (!wanted.has(name)) return;
     try {
       await fn();
+      if (errors.length > seenErrors) throw new Error(`side panel error: ${errors[seenErrors]}`);
+      seenErrors = errors.length;
       results.push({ name, pass: true });
       console.log(`✓ ${name}`);
     } catch (error) {
@@ -681,7 +697,7 @@ async function runStory(context, panel, standIn, through) {
       console.log(`    ${message.split("\n").join("\n    ")}`);
       if (screenshot) console.log(`    screenshot: ${screenshot}`);
       const recent = standIn.requests().slice(-8);
-      if (recent.length > 0) console.log(`    recent: ${JSON.stringify(recent)}`);
+      if (recent.length > 0) console.log(`    recent: ${JSON.stringify(publicRequestLog(recent))}`);
     }
   };
 
@@ -731,9 +747,21 @@ async function runStory(context, panel, standIn, through) {
   await record("replay", async () => {
     if (stop()) throw new Error("skipped because an earlier scenario failed");
     const mark = standIn.requests().length;
+    const watched = watchSavedSessionRule(context);
     const card = panel.locator("article", { hasText: "Pro" }).first();
     await card.getByRole("button", { name: /^Refresh / }).click();
-    await waitForUsage(standIn, mark, "synthetic-cursor-1");
+    const hit = await waitForUsage(standIn, mark, "synthetic-cursor-1");
+    if (hit.origin || hit.secFetchSite !== "none") {
+      throw new Error("usage replay was not the service-worker request");
+    }
+    if (!hit.authCookie || !hit.botCookie || hit.pageCookie) {
+      throw new Error("usage replay did not have the saved-session cookie header");
+    }
+    const rule = await watched;
+    if (!rule.found) throw new Error("replay did not install the saved-session DNR rule");
+    if (!rule.removesSetCookie || !rule.domain || !rule.xhr || !rule.workerOnly) {
+      throw new Error("saved-session DNR rule does not match the replay");
+    }
     const live = await liveCursor(context);
     const liveAccount = standIn.accountFor(live.token);
     if (liveAccount?.accountId !== "synthetic-cursor-2") {
@@ -775,6 +803,36 @@ async function waitForSitePage(context, prefix) {
   throw new Error(`sign-in tab did not open (${prefix})`);
 }
 
+function watchSavedSessionRule(context) {
+  const worker = context.serviceWorkers()[0];
+  return worker.evaluate(async () => {
+    const deadline = Date.now() + 20_000;
+    while (Date.now() < deadline) {
+      const rules = await chrome.declarativeNetRequest.getSessionRules();
+      const rule = rules.find((item) => item.id === 2);
+      const setsCookie = (rule?.action?.requestHeaders ?? []).some(
+        (header) =>
+          header.header.toLowerCase() === "cookie" &&
+          header.operation === "set" &&
+          String(header.value).includes("WorkosCursorSessionToken="),
+      );
+      if (setsCookie) {
+        return {
+          found: true,
+          removesSetCookie: (rule.action?.responseHeaders ?? []).some(
+            (header) => header.header.toLowerCase() === "set-cookie" && header.operation === "remove",
+          ),
+          domain: (rule.condition?.requestDomains ?? []).includes("cursor.com"),
+          xhr: (rule.condition?.resourceTypes ?? []).includes("xmlhttprequest"),
+          workerOnly: (rule.condition?.tabIds ?? []).includes(-1),
+        };
+      }
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    }
+    return { found: false };
+  });
+}
+
 async function waitForUsage(standIn, mark, accountId) {
   const deadline = Date.now() + 30_000;
   while (Date.now() < deadline) {
@@ -802,7 +860,7 @@ async function waitForStatus(standIn, mark, requestPath, status) {
 async function runStillSignedIn(extensionDir, port, standIn) {
   const launched = await launchExtension(extensionDir, port);
   try {
-    const { panel } = await openPanel(launched.context, extensionDir);
+    const { panel, errors } = await openPanel(launched.context, extensionDir);
     await signIn(launched.context);
     await panel.getByRole("button", { name: "Connect Cursor" }).waitFor({ timeout: 20_000 });
     await clickAndAllow(
@@ -825,7 +883,39 @@ async function runStillSignedIn(extensionDir, port, standIn) {
     if (live.token) throw new Error("the auth cookie was still in the browser");
     if (!live.names.includes("cursor_page")) throw new Error("the open tab's page cookie was cleared");
     if (!live.names.includes("__cf_bm")) throw new Error("the bot-protection cookie was cleared");
+    if (errors.length > 0) throw new Error(`side panel error: ${errors[0]}`);
     return { name: "still-signed-in", pass: true };
+  } finally {
+    await launched.context.close().catch(() => undefined);
+    fs.rmSync(launched.userDataDir, { recursive: true, force: true });
+  }
+}
+
+async function proveRefuse(extensionDir, standIn) {
+  process.env.AI_LIMITS_EXTENSION_REFUSE_ALLOW = "1";
+  const launched = await launchExtension(extensionDir, standIn.port);
+  try {
+    const { panel } = await openPanel(launched.context, extensionDir);
+    await signIn(launched.context);
+    await panel.getByRole("button", { name: "Connect Cursor" }).waitFor({ timeout: 20_000 });
+    let refused = false;
+    try {
+      await clickAndAllow(
+        launched.context,
+        panel.getByRole("button", { name: "Connect Cursor" }),
+        CONNECT_PERMISSIONS,
+      );
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      if (!message.includes("refused")) throw error;
+      refused = true;
+      console.log(`prove-refuse: ${message}`);
+    }
+    if (!refused) throw new Error("the refused dialog was granted");
+    if (await hasPermissions(launched.context, CONNECT_PERMISSIONS)) {
+      throw new Error("refuse proof granted the permission");
+    }
+    console.log("prove-refuse: Allow was read and not clicked; permission stays ungranted");
   } finally {
     await launched.context.close().catch(() => undefined);
     fs.rmSync(launched.userDataDir, { recursive: true, force: true });
@@ -849,6 +939,10 @@ async function main() {
   try {
     await checkStandIn(standIn);
     standIn.reset();
+    if (options.proveRefuse) {
+      await proveRefuse(extensionDir, standIn);
+      return;
+    }
     const through = !options.only || options.only === "still-signed-in"
       ? (options.only ? undefined : "log-out")
       : options.only;
@@ -856,8 +950,8 @@ async function main() {
       const launched = await launchExtension(extensionDir, standIn.port);
       console.log(`browser: ${launched.headless ? "headless" : "headed"}`);
       try {
-        const { panel } = await openPanel(launched.context, extensionDir);
-        results.push(...await runStory(launched.context, panel, standIn, through));
+        const { panel, errors } = await openPanel(launched.context, extensionDir);
+        results.push(...await runStory(launched.context, panel, errors, standIn, through));
       } finally {
         await launched.context.close().catch(() => undefined);
         fs.rmSync(launched.userDataDir, { recursive: true, force: true });

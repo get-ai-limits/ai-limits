@@ -5,7 +5,7 @@ Tier 1. Tiers 2 and 3 are out of scope here.
 
 | Tier | What it drives | Where it runs |
 | --- | --- | --- |
-| 1 | The built extension: background worker, declarativeNetRequest rules, the `cookies` API, and the permission prompt. Local HTTPS stand-ins stand in for cursor.com and chatgpt.com. | This suite, `pnpm test:extension`. CI runs it next to the real-browser suite. |
+| 1 | The built extension against the Cursor stand-in: background worker, declarativeNetRequest rules, the `cookies` API, and the permission prompt. The ChatGPT stand-in is self-checked and is not driven by a scenario. | This suite, `pnpm test:extension`. CI runs it next to the real-browser suite. |
 | 2 | A live browser profile signed in to the real sites. | Not this suite. It needs a person and a real account. |
 | 3 | Cloud computers. | A separate research task, not this suite. |
 
@@ -28,10 +28,13 @@ Playwright one is not installed.
 The permission prompt is a native dialog, so the browser opens headed and the
 harness clicks Allow. On macOS that click needs assistive access for the
 process that runs the suite. On Linux the dialog ignores a click until a
-window manager is running, and the focused button is Deny, so the harness
-starts Openbox and clicks the button to the right of that blue button. That
-needs `xvfb`, `xauth`, `xdotool`, `openbox`, and `imagemagick`. A machine
-without a display runs `xvfb-run --auto-servernum pnpm test:extension`.
+window manager is running. The harness starts Openbox, screenshots the
+browser window, and clicks only when OCR reads the Allow label beside
+Deny on the permission dialog that names cursor.com. Anything else is
+left unclicked.
+That needs `xvfb`, `xauth`, `xdotool`, `openbox`, `imagemagick`, and
+`tesseract` (`tesseract-ocr`). A machine without a display runs
+`xvfb-run --auto-servernum pnpm test:extension`.
 `AI_LIMITS_EXTENSION_HEADLESS=1` forces headless; the prompt then cannot be
 accepted.
 
@@ -55,9 +58,12 @@ A failing scenario writes `artifacts/extension/<scenario>.png`.
    sign-in (HttpOnly auth cookie only; bot-protection cookies stay in the
    browser and are not saved), signs the browser out locally, and the new
    sign-in completes the guide.
-3. **replay.** Refresh the parked account. The stand-in sees that account's
-   cookie on the usage request while the browser is still signed in as the
-   other account.
+3. **replay.** Refresh the parked account. The suite reads the session
+   declarativeNetRequest rule while the refresh runs. The stand-in sees a
+   service-worker usage read whose cookie header is the saved auth cookie
+   plus the bot cookie, not the browser's page cookie. A usage read with no
+   Origin and only the saved cookie is rejected, so skipping the rule does
+   not pass. The browser stays signed in as the other account.
 4. **log-out.** Log out on the site. The stand-in revokes every session tied
    to that browser's bot-protection cookie, so the saved sign-in ends and the
    card says so.
@@ -66,8 +72,13 @@ A failing scenario writes `artifacts/extension/<scenario>.png`.
    sign-in.
 
 The stand-ins are a real HTTPS server. Usage endpoints reject a website
-Origin other than the site itself or the extension. Nothing here contacts
-the real sites or uses a real cookie.
+Origin other than the site itself or the extension. A cursor usage read
+with no Origin is accepted for the live browser jar, which includes the
+page cookie, and for the saved-session header, which is the auth cookie
+plus the bot cookie. The saved cookie on its own is rejected. The
+scenarios drive cursor.com. The chatgpt.com stand-in is checked at
+startup and is not driven by a scenario. Nothing here contacts the real
+sites or uses a real cookie.
 
 ## Layout
 
