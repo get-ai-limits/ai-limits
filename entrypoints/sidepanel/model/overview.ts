@@ -35,7 +35,7 @@ export interface OverviewPool {
   ageMs?: number;
 }
 
-/** Consecutive accounts of one provider, sitting where its first account sits. */
+/** Every account of one provider, sitting where its first account sits. */
 export interface OverviewProviderGroup {
   providerKind: ProviderKind;
   plans: OverviewPlan[];
@@ -108,9 +108,10 @@ function planUsedUp(
 }
 
 /**
- * Connected accounts in saved order, grouped by provider. A run of the same
- * provider is one group and sits where its first account sits, so interleaved
- * accounts of one provider stay separate groups.
+ * Connected accounts in saved order, grouped by provider. Every account of
+ * one provider is one group, placed where that provider's first account sits.
+ * Later accounts of the same provider join that group and keep their saved
+ * relative order, so `[A1, B1, A2]` is `A[A1, A2]`, `B[B1]`.
  */
 export function overviewModel(input: OverviewModelInput): OverviewModel {
   const plans: OverviewPlan[] = input.instances
@@ -135,12 +136,18 @@ export function overviewModel(input: OverviewModelInput): OverviewModel {
     });
 
   const groups: OverviewProviderGroup[] = [];
+  const groupByKind = new Map<ProviderKind, OverviewProviderGroup>();
   for (const plan of plans) {
-    const current = groups.at(-1);
-    if (current?.providerKind === plan.providerKind) {
-      current.plans.push(plan);
+    const existing = groupByKind.get(plan.providerKind);
+    if (existing) {
+      existing.plans.push(plan);
     } else {
-      groups.push({ providerKind: plan.providerKind, plans: [plan] });
+      const group: OverviewProviderGroup = {
+        providerKind: plan.providerKind,
+        plans: [plan],
+      };
+      groupByKind.set(plan.providerKind, group);
+      groups.push(group);
     }
   }
 

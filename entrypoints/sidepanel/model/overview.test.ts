@@ -65,7 +65,7 @@ const weekly = (usedRatio: number, resetsAt?: number) =>
   quota("weekly", usedRatio, resetsAt === undefined ? {} : { resetsAt });
 
 describe("overviewModel groups", () => {
-  test("keeps interleaved accounts as separate groups at the first account", () => {
+  test("pulls interleaved accounts into one group at the first account", () => {
     const model = overviewModel({
       now: NOW,
       hideExhausted: false,
@@ -77,18 +77,44 @@ describe("overviewModel groups", () => {
       ],
     });
 
-    expect(model.groups.map((group) => group.plans.map((plan) => plan.instanceId))).toEqual([
-      ["claude:11111111-1111-4111-8111-111111111111"],
-      ["cursor:22222222-2222-4222-8222-222222222222"],
-      ["claude:33333333-3333-4333-8333-333333333333"],
-      ["chatgpt:default"],
+    expect(model.groups.map((group) => [group.providerKind, group.plans.map((plan) => plan.instanceId)])).toEqual([
+      ["claude", [
+        "claude:11111111-1111-4111-8111-111111111111",
+        "claude:33333333-3333-4333-8333-333333333333",
+      ]],
+      ["cursor", ["cursor:22222222-2222-4222-8222-222222222222"]],
+      ["chatgpt", ["chatgpt:default"]],
     ]);
-    expect(model.plans.map((plan) => plan.instanceId)).toEqual(
-      model.groups.flatMap((group) => group.plans.map((plan) => plan.instanceId)),
-    );
+    // The flat list stays in saved order; only groups pull accounts together.
+    expect(model.plans.map((plan) => plan.instanceId)).toEqual([
+      "claude:11111111-1111-4111-8111-111111111111",
+      "cursor:22222222-2222-4222-8222-222222222222",
+      "claude:33333333-3333-4333-8333-333333333333",
+      "chatgpt:default",
+    ]);
   });
 
-  test("joins only consecutive accounts, including hidden ones, in saved order", () => {
+  test("places [A1, B1, A2] as A[A1, A2] then B[B1]", () => {
+    const model = overviewModel({
+      now: NOW,
+      hideExhausted: false,
+      instances: [
+        instance("claude:11111111-1111-4111-8111-111111111111", "claude"),
+        instance("cursor:22222222-2222-4222-8222-222222222222", "cursor"),
+        instance("claude:33333333-3333-4333-8333-333333333333", "claude"),
+      ],
+    });
+
+    expect(model.groups.map((group) => group.plans.map((plan) => plan.instanceId))).toEqual([
+      [
+        "claude:11111111-1111-4111-8111-111111111111",
+        "claude:33333333-3333-4333-8333-333333333333",
+      ],
+      ["cursor:22222222-2222-4222-8222-222222222222"],
+    ]);
+  });
+
+  test("keeps hidden accounts in the group, in saved order", () => {
     const model = overviewModel({
       now: NOW,
       hideExhausted: false,
