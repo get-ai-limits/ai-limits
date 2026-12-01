@@ -40,10 +40,6 @@ export function ProviderConnectRow({
   onConnect,
 }: ProviderConnectRowProps) {
   const name = localizeProviderName(providerKind);
-  const connectionMethod =
-    credentialKind === "api-key"
-      ? l10n.t("common.apiKey")
-      : l10n.t("common.browserSession");
   const headingId = `connect-${providerKind}`;
   const capabilities = formatList(
     providerCapabilityIds(providerKind).map((id) =>
@@ -51,6 +47,7 @@ export function ProviderConnectRow({
     ),
   );
   const connectNote = localizeConnectNote(providerKind);
+  const helpDetail = [capabilities, connectNote].filter(Boolean).join(" ");
   const addsAccount = !isReconnect && connectedCount > 0;
   const actionLabel = isReconnect
     ? l10n.t("connections.reconnectProvider", { provider: name })
@@ -74,23 +71,20 @@ export function ProviderConnectRow({
                 aria-label={l10n.t("connections.howItConnectsNamed", {
                   provider: name,
                 })}
-                title={l10n.t("connections.howItConnects")}
+                title={helpDetail || l10n.t("connections.howItConnects")}
               >
                 <Icon name="info" />
+                {helpDetail ? (
+                  <span className="visually-hidden">{helpDetail}</span>
+                ) : null}
               </a>
             </div>
-            <p>
-              {addsAccount
-                ? l10n.t("connections.accountsConnected", {
-                    count: connectedCount,
-                  })
-                : l10n.t("connections.canShow", {
-                    method: connectionMethod,
-                    capabilities,
-                  })}
-            </p>
-            {connectNote ? (
-              <p className="provider-connect-row__note">{connectNote}</p>
+            {addsAccount ? (
+              <p>
+                {l10n.t("connections.accountsConnected", {
+                  count: connectedCount,
+                })}
+              </p>
             ) : null}
           </div>
         </div>

@@ -1780,7 +1780,7 @@ describe("Cockpit", () => {
     expect(screen.getByRole("button", { name: "Connect Claude" })).toBeVisible();
     expect(screen.getByRole("button", { name: "Connect Kimi" })).toBeVisible();
     expect(screen.getByRole("button", { name: "Connect Cursor" })).toBeVisible();
-    expect(screen.getAllByText(/^(Browser session|API key) · /)).toHaveLength(23);
+    expect(screen.queryByText(/^(Browser session|API key) · /)).not.toBeInTheDocument();
     expect(screen.getAllByRole("link", { name: /^How .+ connects$/ })).toHaveLength(24);
     expect(screen.queryByText(/Connect asks for permission for that provider only/)).not.toBeInTheDocument();
   });
@@ -1883,15 +1883,18 @@ describe("Cockpit", () => {
     const chatgptRow = screen
       .getByRole("button", { name: "Connect ChatGPT" })
       .closest("article")!;
-    expect(within(chatgptRow).getByText(/^Browser session · /)).toBeVisible();
+    expect(within(chatgptRow).queryByText(/^Browser session · /)).not.toBeInTheDocument();
+    expect(
+      within(chatgptRow).getByRole("link", { name: "How ChatGPT connects" }),
+    ).toHaveAccessibleDescription("Message limits, Credits");
 
     const elevenLabsRow = screen
       .getByRole("button", { name: "Connect ElevenLabs" })
       .closest("article")!;
-    expect(within(elevenLabsRow).getByText(/^API key · /)).toBeVisible();
+    expect(within(elevenLabsRow).queryByText(/^API key · /)).not.toBeInTheDocument();
     expect(
-      within(elevenLabsRow).queryByText("Browser session"),
-    ).not.toBeInTheDocument();
+      within(elevenLabsRow).getByRole("link", { name: "How ElevenLabs connects" }),
+    ).toHaveAccessibleDescription("Monthly credits, Voice limits");
 
     const connectElevenLabs = screen.getByRole("button", {
       name: "Connect ElevenLabs",
@@ -2194,11 +2197,14 @@ describe("Cockpit", () => {
 
     renderCockpit(createEmptyFixtureState());
     let kimi = screen.getByRole("article", { name: "Kimi" });
-    expect(within(kimi).getByText(connectionDisclosure)).toBeVisible();
+    expect(within(kimi).queryByText(connectionDisclosure)).not.toBeInTheDocument();
     expect(within(kimi).getByRole("link", { name: "How Kimi connects" })).toHaveAttribute(
       "href",
       "https://get-ai-limits.com/connections/#kimi",
     );
+    expect(
+      within(kimi).getByRole("link", { name: "How Kimi connects" }),
+    ).toHaveAccessibleDescription(new RegExp(connectionDisclosure));
     cleanup();
 
     const state = createEmptyFixtureState();
@@ -2207,11 +2213,14 @@ describe("Cockpit", () => {
     fireEvent.click(screen.getByRole("button", { name: "Add provider" }));
 
     kimi = screen.getByRole("article", { name: "Kimi" });
-    expect(within(kimi).getByText(connectionDisclosure)).toBeVisible();
+    expect(within(kimi).queryByText(connectionDisclosure)).not.toBeInTheDocument();
     expect(within(kimi).getByRole("link", { name: "How Kimi connects" })).toHaveAttribute(
       "href",
       "https://get-ai-limits.com/connections/#kimi",
     );
+    expect(
+      within(kimi).getByRole("link", { name: "How Kimi connects" }),
+    ).toHaveAccessibleDescription(new RegExp(connectionDisclosure));
   });
 
   it("renders connected quota pace and credits", () => {
@@ -2675,13 +2684,16 @@ describe("Cockpit", () => {
     expect(
       screen.getByRole("button", { name: "Connect ChatGPT" }),
     ).toBeVisible();
-    expect(within(chatGpt).getByText("Browser session · Message limits, Credits")).toBeVisible();
-    expect(within(chatGpt).getByRole("link", { name: "How ChatGPT connects" })).toBeVisible();
+    expect(within(chatGpt).queryByText(/Browser session/)).not.toBeInTheDocument();
     expect(
-      within(screen.getByRole("article", { name: "Warp" })).getByText(
-        "Warp keys can start runs billed to you. Use a separate key with an expiry.",
-      ),
-    ).toBeVisible();
+      within(chatGpt).getByRole("link", { name: "How ChatGPT connects" }),
+    ).toHaveAccessibleDescription("Message limits, Credits");
+    expect(
+      within(screen.getByRole("article", { name: "Warp" }))
+        .getByRole("link", { name: "How Warp connects" }),
+    ).toHaveAccessibleDescription(
+      /Warp keys can start runs billed to you\. Use a separate key with an expiry\./,
+    );
   });
 
   it("removes redundant source and connection badges after collection", () => {

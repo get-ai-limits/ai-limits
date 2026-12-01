@@ -88,6 +88,18 @@ addProvider:
   title: Add provider
   available: "Available · {count}"
   allConnected: All supported providers are connected.
+  searchLabel: Search providers
+  searchPlaceholder: Search by name
+  subscriptions: Subscriptions
+  apiKeys: API keys
+  matchCount:
+    zero: "{count} matches"
+    one: "{count} match"
+    two: "{count} matches"
+    few: "{count} matches"
+    many: "{count} matches"
+    other: "{count} matches"
+  noMatches: "No providers match “{query}”."
 
 connections:
   canShow: "{method} · {capabilities}"

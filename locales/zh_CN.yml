@@ -88,6 +88,18 @@ addProvider:
   title: 添加服务
   available: "可添加 · {count}"
   allConnected: 所有支持的服务均已连接。
+  searchLabel: 搜索服务
+  searchPlaceholder: 按名称搜索
+  subscriptions: 订阅
+  apiKeys: API 密钥
+  matchCount:
+    zero: "{count} 个匹配"
+    one: "{count} 个匹配"
+    two: "{count} 个匹配"
+    few: "{count} 个匹配"
+    many: "{count} 个匹配"
+    other: "{count} 个匹配"
+  noMatches: "没有服务匹配“{query}”。"
 
 connections:
   canShow: "{method} · {capabilities}"
