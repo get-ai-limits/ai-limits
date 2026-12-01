@@ -2260,7 +2260,7 @@ describe("Cockpit", () => {
       within(manage).queryByRole("button", { name: "Replace ChatGPT API key" }),
     ).not.toBeInTheDocument();
     expect(
-      within(manage).queryByRole("button", { name: "Reconnect ChatGPT" }),
+      within(manage).queryByRole("button", { name: "Sign in to ChatGPT again" }),
     ).not.toBeInTheDocument();
     expect(
       within(manage).getByRole("button", { name: "Disconnect ChatGPT" }),
@@ -2360,7 +2360,9 @@ describe("Cockpit", () => {
     expect(
       within(manage).getByRole("button", { name: "Replace Work relay API key" }),
     ).toBeVisible();
-    expect(within(manage).queryByRole("button", { name: /Reconnect/ })).not.toBeInTheDocument();
+    expect(
+      within(manage).queryByRole("button", { name: /Sign in to .+ again/ }),
+    ).not.toBeInTheDocument();
     fireEvent.click(
       within(manage).getByRole("button", { name: "Replace Work relay API key" }),
     );
@@ -2406,8 +2408,12 @@ describe("Cockpit", () => {
         onConnectProvider={onConnectProvider}
       />,
     );
-    fireEvent.click(screen.getAllByRole("button", { name: /^Open Cursor.*details$/ })[0]!);
-    fireEvent.click(screen.getByRole("button", { name: /^Reconnect Cursor/ }));
+    fireEvent.click(
+      screen.getByRole("button", { name: /Open Cursor · default details/ }),
+    );
+    fireEvent.click(
+      screen.getByRole("button", { name: "Sign in to Cursor · default again" }),
+    );
     expect(onConnectProvider).toHaveBeenCalledWith("cursor", cursor.id);
   });
 
@@ -4057,9 +4063,119 @@ describe("Cockpit", () => {
       />,
     );
 
-    expect(screen.getByText(/its saved sign-in is missing or has ended/)).toBeVisible();
+    expect(screen.getByText("The saved sign-in ended.")).toBeVisible();
     expect(screen.queryByText("Sign in to the provider and try again.")).not.toBeInTheDocument();
+    expect(screen.queryByText(/Log out on the site ends it/)).not.toBeInTheDocument();
     expect(screen.getAllByRole("button", { name: /^Reconnect Cursor/ })).toHaveLength(1);
+  });
+
+  it("tags each account's recorded read source on the provider page only", () => {
+    const state = createFixtureState(NOW);
+    const cursor = state.instances.find((instance) => instance.providerKind === "cursor")!;
+    const savedId = "cursor:55555555-5555-4555-8555-555555555555" as ProviderInstanceId;
+    const absentId = "cursor:66666666-6666-4666-8666-666666666666" as ProviderInstanceId;
+    state.instances = [
+      ...state.instances.map((instance) =>
+        instance.id === cursor.id ? { ...instance, readSource: "browser" as const } : instance,
+      ),
+      { ...cursor, id: savedId, userLabel: "Cursor saved", readSource: "saved" as const },
+      { ...cursor, id: absentId, userLabel: "Cursor new", readSource: undefined },
+    ];
+
+    renderCockpit(state);
+
+    expect(screen.queryByText("In this browser")).not.toBeInTheDocument();
+    expect(screen.queryByText("Saved sign-in")).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getAllByRole("button", { name: /^Open Cursor.*details$/ })[0]!);
+
+    const browserAccount = screen.getByRole("article", { name: "Cursor" });
+    const savedAccount = screen.getByRole("article", { name: "Cursor saved" });
+    const absentAccount = screen.getByRole("article", { name: "Cursor new" });
+    expect(within(browserAccount).getByText("In this browser")).toBeVisible();
+    expect(within(browserAccount).queryByText("Saved sign-in")).not.toBeInTheDocument();
+    expect(within(savedAccount).getByText("Saved sign-in")).toBeVisible();
+    expect(within(savedAccount).queryByText("In this browser")).not.toBeInTheDocument();
+    expect(within(absentAccount).queryByText("In this browser")).not.toBeInTheDocument();
+    expect(within(absentAccount).queryByText("Saved sign-in")).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Overview" }));
+    expect(screen.queryByText("In this browser")).not.toBeInTheDocument();
+    expect(screen.queryByText("Saved sign-in")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Settings" }));
+    expect(screen.queryByText("In this browser")).not.toBeInTheDocument();
+    expect(screen.queryByText("Saved sign-in")).not.toBeInTheDocument();
+  });
+
+  it("labels Manage sign-in again with a one-line reason and keeps the handler", () => {
+    const state = createFixtureState(NOW);
+    state.providers = state.providers.map((provider) =>
+      provider.providerKind === "cursor"
+        ? { ...provider, cardinality: "multiple", savedSignIns: true }
+        : provider,
+    );
+    const cursor = state.instances.find((instance) => instance.providerKind === "cursor")!;
+    const replacedId = cursor.id;
+    const endedId = "cursor:77777777-7777-4777-8777-777777777777" as ProviderInstanceId;
+    const failure = (
+      category: "other_account" | "signed_out",
+    ): ProviderInstanceView["lastAttempt"] => ({
+      trigger: "scheduled",
+      startedAt: NOW - 2_000,
+      finishedAt: NOW - 1_000,
+      outcome: { kind: "failure", category },
+    });
+    state.instances = [
+      ...state.instances.map((instance) =>
+        instance.id === replacedId
+          ? { ...instance, readSource: "browser" as const, lastAttempt: failure("other_account") }
+          : instance,
+      ),
+      {
+        ...cursor,
+        id: endedId,
+        userLabel: "Cursor ended",
+        readSource: "saved" as const,
+        lastAttempt: failure("signed_out"),
+      },
+    ];
+    const onConnectProvider = vi.fn();
+    render(
+      <Cockpit
+        state={state}
+        now={NOW}
+        onDisplayModeChange={vi.fn()}
+        onRefresh={vi.fn()}
+        onConnectProvider={onConnectProvider}
+      />,
+    );
+
+    fireEvent.click(screen.getAllByRole("button", { name: /^Open Cursor.*details$/ })[0]!);
+    const page = screen.getByRole("region", { name: "Cursor detail" });
+    const manage = within(page).getByRole("region", { name: "Manage" });
+    const replaced = within(manage).getByRole("button", {
+      name: "Sign in to Cursor again",
+    });
+    const ended = within(manage).getByRole("button", {
+      name: "Sign in to Cursor ended again",
+    });
+    expect(replaced).toBeVisible();
+    expect(replaced).not.toHaveClass("icon-button");
+    expect(within(manage).getByText("The browser is signed in to a different account.")).toBeVisible();
+    expect(within(manage).getByText("The saved sign-in ended.")).toBeVisible();
+    expect(within(manage).queryByText(/cookie/i)).not.toBeInTheDocument();
+    expect(within(page).queryByRole("button", { name: /^Reconnect/ })).not.toBeInTheDocument();
+
+    const refresh = within(page).getByRole("button", { name: "Refresh Cursor" });
+    expect(refresh).not.toBe(replaced);
+    expect(refresh).toHaveClass("icon-button");
+
+    fireEvent.click(replaced);
+    expect(onConnectProvider).toHaveBeenCalledWith("cursor", replacedId);
+    replaced.focus();
+    expect(replaced).toHaveFocus();
+    fireEvent.click(ended);
+    expect(onConnectProvider).toHaveBeenCalledWith("cursor", endedId);
   });
 
   it("controls automatic refresh and opens a provider from its one-line row", () => {

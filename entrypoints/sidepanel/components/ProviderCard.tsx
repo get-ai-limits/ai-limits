@@ -95,6 +95,11 @@ export interface ProviderCardProps {
   };
   headingLevel?: 2 | 3;
   usagePageUrl?: string;
+  /**
+   * Last good read path from the instance view. Shown only on the provider
+   * page. Absent when no source was recorded.
+   */
+  readSource?: "browser" | "saved";
   openDetailsFocusKey?: string;
   onOpenDetails?: () => void;
   onOpenHistory?: (metricId: string) => void;

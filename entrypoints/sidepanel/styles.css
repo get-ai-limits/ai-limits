@@ -2503,11 +2503,40 @@ section[aria-labelledby="overview-title"] .provider-list {
   justify-self: start;
 }
 
+.provider-manage__signin {
+  display: grid;
+  min-width: 0;
+  justify-items: start;
+  gap: 2px;
+}
+
+.provider-manage__signin-action {
+  color: var(--warm);
+}
+
+.provider-manage__signin-reason {
+  margin: 0;
+  max-width: 28ch;
+  color: var(--text-muted);
+  font-size: 10px;
+  line-height: 1.4;
+}
+
 .provider-detail__status {
   display: flex;
   align-items: center;
   min-width: 0;
   gap: 8px;
+}
+
+.provider-detail__source {
+  padding: 1px 6px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  color: var(--text-muted);
+  font-size: 10px;
+  font-weight: 650;
+  white-space: nowrap;
 }
 
 .provider-detail__status > span:last-child:not(.status-chip) {

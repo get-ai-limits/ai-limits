@@ -22,7 +22,7 @@ export async function run({ page, fail }) {
       fail(`missing card for ${expected}; saw ${JSON.stringify(names)}`);
     }
   }
-  const otherAccount = page.getByText("A different account is signed in on this provider's site");
+  const otherAccount = page.getByText("The browser is signed in to a different account.");
   if ((await otherAccount.count()) !== 1) fail("other-account message is not shown exactly once");
 
   if (process.env.AI_LIMITS_OVERVIEW_SHOT) {

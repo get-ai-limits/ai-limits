@@ -193,6 +193,12 @@ providerDetail:
   openUsage: 用量页面
   openUsageNamed: "打开 {label} 的用量页面"
   connectionTitle: "连接"
+  readSourceBrowser: 此浏览器中
+  readSourceSaved: 已保存的登录
+  signInAgain: 重新登录此账号
+  signInAgainNamed: "重新登录 {label}"
+  signInAgainReplaced: 浏览器已登录另一个账号。
+  signInAgainEnded: 保存的登录已失效。
   disconnectNamed: "断开 {label}"
   disconnectConfirmGroup: 确认断开连接
   disconnectConfirmWarning: "将删除此连接保存的凭据、设置、用量和历史。此操作无法撤销。"
@@ -716,13 +722,13 @@ dynamicApi:
 
 errors:
   signedOut: 请登录该服务后再试。
-  savedSignInEnded: "此浏览器未登录这个账号，而且它保存的登录不存在或已失效（在网站上退出登录会使其失效）。请选择重新连接，重新登录这个账号。"
+  savedSignInEnded: 保存的登录已失效。
   credentialInvalid: API 密钥无效。请输入有效密钥后再试。
   credentialScopeRequired: 此 API 密钥无法读取用量。请更新其权限后再试。
   challengeBlocked: 请打开该服务并完成安全验证后再试。
   providerChanged: AI Limits 无法读取此服务的用量响应。
   temporaryError: AI Limits 无法刷新此服务。请稍后再试。
-  otherAccount: 该服务网站当前登录的是另一个账号。请在网站上切换回这个账号，或者在有多个账号时选择重新连接，让此卡片重新登录。
+  otherAccount: 浏览器已登录另一个账号。
   duplicateAccount: 该服务网站当前登录的账号已经连接过了。请先在网站上登录另一个账号，再添加。
   kimiRetrySession: Kimi 仍在启动。请再点一次刷新，或打开/重新加载 Kimi。
   gumloopRetrySession: 无法读取你的 Gumloop 登录状态。请打开 gumloop.com，确认已登录，然后点击刷新。

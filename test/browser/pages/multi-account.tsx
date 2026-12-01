@@ -10,7 +10,7 @@ import { createFixtureState } from "../../../providers/fixtures";
 
 /**
  * Two ChatGPT logins and two Cursor logins: one of each signed in, the other
- * Cursor login holding its last reading under "a different account" status.
+ * Cursor login holding its last reading under a different-account status.
  */
 const NOW = Date.UTC(2026, 10, 26, 16);
 const HOUR = 60 * 60 * 1_000;

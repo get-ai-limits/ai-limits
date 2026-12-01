@@ -212,6 +212,15 @@ function AccountSection({
             label={status.label}
             tone={status.attention ? "attention" : "neutral"}
           />
+          {provider.readSource ? (
+            <span className="provider-detail__source">
+              {l10n.t(
+                provider.readSource === "saved"
+                  ? "providerDetail.readSourceSaved"
+                  : "providerDetail.readSourceBrowser",
+              )}
+            </span>
+          ) : null}
           {showingLastKnown ? (
             <span>{l10n.t("providerDetail.showingLastKnown")}</span>
           ) : null}

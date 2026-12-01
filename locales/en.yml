@@ -193,6 +193,12 @@ providerDetail:
   openUsage: Usage page
   openUsageNamed: "Open the {label} usage page"
   connectionTitle: "Connection"
+  readSourceBrowser: In this browser
+  readSourceSaved: Saved sign-in
+  signInAgain: Sign in to this account again
+  signInAgainNamed: "Sign in to {label} again"
+  signInAgainReplaced: The browser is signed in to a different account.
+  signInAgainEnded: The saved sign-in ended.
   disconnectNamed: "Disconnect {label}"
   disconnectConfirmGroup: Confirm disconnect
   disconnectConfirmWarning: "Deletes this connection's saved credentials, settings, usage and history. This can't be undone."
@@ -716,13 +722,13 @@ dynamicApi:
 
 errors:
   signedOut: Sign in to the provider and try again.
-  savedSignInEnded: "This account isn't signed in here, and its saved sign-in is missing or has ended (Log out on the site ends it). Choose Reconnect to sign it in again."
+  savedSignInEnded: The saved sign-in ended.
   credentialInvalid: The API key is invalid. Enter a valid key and try again.
   credentialScopeRequired: The API key cannot read usage. Update its permissions and try again.
   challengeBlocked: Open the provider and complete its security check before trying again.
   providerChanged: AI Limits could not read this provider's usage response.
   temporaryError: AI Limits could not refresh this provider. Try again later.
-  otherAccount: "A different account is signed in on this provider's site. Switch back to this account there, or, with several accounts, choose Reconnect to sign this card in again."
+  otherAccount: The browser is signed in to a different account.
   duplicateAccount: The account signed in on this provider's site is already connected. Sign in to a different account there, then add it.
   kimiRetrySession: Kimi was still starting. Try Refresh once more, or open or reload Kimi.
   gumloopRetrySession: Could not read your Gumloop sign-in. Open gumloop.com, make sure you are signed in, then press Refresh.
