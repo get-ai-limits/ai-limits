@@ -143,29 +143,28 @@ describe("navigateCockpit", () => {
     ).toBe(settings);
   });
 
-  it("treats Settings for two instances as different screens", () => {
-    const personal: CockpitNavigationState = {
-      current: { name: "settings", instanceId: personalRelay },
-      backStack: [
-        overview,
-        {
-          name: "provider",
-          providerKind: "newapi",
-          deepLink: { at: "account", instanceId: personalRelay },
-        },
-      ],
+  it("opens the provider page at Manage from a Settings row", () => {
+    const settings: CockpitNavigationState = {
+      current: { name: "settings" },
+      backStack: [overview],
     };
 
-    const work = navigateCockpit(personal, {
+    const manage = navigateCockpit(settings, {
       type: "push",
-      screen: { name: "settings", instanceId: workRelay },
+      screen: {
+        name: "provider",
+        providerKind: "newapi",
+        deepLink: { at: "manage" },
+      },
     });
 
-    expect(work.current).toEqual({
-      name: "settings",
-      instanceId: workRelay,
+    expect(manage.current).toEqual({
+      name: "provider",
+      providerKind: "newapi",
+      deepLink: { at: "manage" },
     });
-    expect(work.backStack.at(-1)).toEqual(personal.current);
+    expect(manage.backStack.at(-1)).toEqual({ name: "settings" });
+    expect(navigateCockpit(manage, { type: "pop" })).toEqual(settings);
   });
 
   it("returns from Add Provider to Settings", () => {
@@ -315,9 +314,9 @@ describe("navigateCockpit", () => {
     });
   });
 
-  it("keeps Settings opened for a provider when that provider disconnects", () => {
+  it("keeps Settings open when the provider behind it disconnects", () => {
     const settings: CockpitNavigationState = {
-      current: { name: "settings", instanceId: chatGptInstance },
+      current: { name: "settings" },
       backStack: [
         overview,
         {
@@ -334,7 +333,7 @@ describe("navigateCockpit", () => {
         instanceId: chatGptInstance,
       }),
     ).toEqual({
-      current: { name: "settings", instanceId: chatGptInstance },
+      current: { name: "settings" },
       backStack: [overview, { name: "provider", providerKind: "chatgpt" }],
     });
   });

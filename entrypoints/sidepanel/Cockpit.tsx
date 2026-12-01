@@ -76,7 +76,7 @@ import { usageGroupViews } from "./usage-groups";
 import { balanceMetrics, counterMetrics, historyMetrics, quotaMetrics } from "./metrics";
 import { instanceLabels } from "./instance-label";
 import { needsSignInSwitch } from "./sign-in-switch";
-import { mergeSubsetOrder, moveInstanceId } from "./arrangement";
+import { mergeSubsetOrder } from "./arrangement";
 import { overviewModel } from "./model/overview";
 
 export interface ApiKeySubmission {
@@ -618,12 +618,8 @@ export function Cockpit({
   const restoreFocusTarget = useRef<string | null>(null);
 
   useEffect(() => {
-    // Settings opened for one provider scrolls that row into place during
-    // layout. Leave that scroll position in place.
-    if (!(view.name === "settings" && view.instanceId)) {
-      document.documentElement.scrollTop = 0;
-      document.body.scrollTop = 0;
-    }
+    document.documentElement.scrollTop = 0;
+    document.body.scrollTop = 0;
 
     const focusKey = restoreFocusTarget.current;
     if (focusKey) {
@@ -727,9 +723,7 @@ export function Cockpit({
     instanceId?: ProviderInstanceId,
   ) => {
     const focusKey =
-      view.name === "settings"
-        ? `settings-replace-api-key-${instanceId}`
-        : view.name === "provider"
+      view.name === "provider"
           ? mode === "replace"
             ? `manage-replace-${instanceId}`
             : `manage-add-account-${providerKind}`
@@ -1139,11 +1133,11 @@ export function Cockpit({
           autoRefresh={state.preferences.autoRefresh}
           autoRefreshPending={autoRefreshPending}
           localeOverride={localeOverride}
-          instances={state.instances}
-          providers={state.providers}
+          instances={state.instances.filter(
+            (instance) => instance.access === "granted",
+          )}
           now={now}
           confirmDelete={confirmDelete}
-          highlightInstanceId={view.instanceId}
           addProviderButtonRef={settingsAddProviderButton}
           closeLabel={
             previousScreen?.name === "provider" &&
@@ -1176,16 +1170,16 @@ export function Cockpit({
           }
           onAutoRefreshChange={onAutoRefreshChange}
           onLocaleOverrideChange={onLocaleOverrideChange}
-          onReconnectProvider={connectProvider}
-          onDisconnectInstance={disconnectInstance}
-          onRenameInstance={onRenameInstance}
-          onReplaceApiKey={(providerKind, instanceId) =>
-            openApiKeyConnect(providerKind, "replace", instanceId)
+          onOpenProvider={(providerKind) =>
+            pushScreen(
+              {
+                name: "provider",
+                providerKind,
+                deepLink: { at: "manage" },
+              },
+              `settings-provider-${providerKind}`,
+            )
           }
-          onMoveInstance={(instanceId, offset) =>
-            onReorderInstances(moveInstanceId(allInstanceIds, instanceId, offset))
-          }
-          onSetInstanceHidden={onSetInstanceHidden}
           onDeleteLocalData={onDeleteLocalData}
           onConfirmDeleteChange={setConfirmDelete}
         />

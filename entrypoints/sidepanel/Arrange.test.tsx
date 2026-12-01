@@ -353,7 +353,7 @@ describe("provider arrangement", () => {
     expect(onReorderInstances).not.toHaveBeenCalled();
   });
 
-  it("moves and hides providers from Settings", () => {
+  it("does not move or hide providers from Settings", () => {
     const { onReorderInstances, onSetInstanceHidden } = renderArranged([
       instance("chatgpt:default"),
       instance("claude:default", { hidden: true }),
@@ -361,30 +361,19 @@ describe("provider arrangement", () => {
     ]);
     fireEvent.click(screen.getByRole("button", { name: "Settings" }));
 
-    expect(screen.getByRole("button", { name: "Move ChatGPT up" })).toBeDisabled();
-    expect(screen.getByRole("button", { name: "Move Grok down" })).toBeDisabled();
     expect(
-      screen.getByRole("switch", { name: "Show on Overview: Grok" }),
-    ).toBeChecked();
+      screen.queryByRole("button", { name: /Move / }),
+    ).not.toBeInTheDocument();
     expect(
-      screen.getByRole("switch", { name: "Show on Overview: Claude" }),
-    ).not.toBeChecked();
-
-    fireEvent.click(screen.getByRole("button", { name: "Move Claude up" }));
-    expect(onReorderInstances).toHaveBeenLastCalledWith([
-      "claude:default",
-      "chatgpt:default",
-      "grok:default",
-    ]);
-    fireEvent.click(screen.getByRole("button", { name: "Move Claude down" }));
-    expect(onReorderInstances).toHaveBeenLastCalledWith([
-      "chatgpt:default",
-      "grok:default",
-      "claude:default",
-    ]);
-
-    fireEvent.click(screen.getByRole("switch", { name: "Show on Overview: Claude" }));
-    expect(onSetInstanceHidden).toHaveBeenCalledWith("claude:default", false);
+      screen.queryByRole("switch", { name: /Show .* on Overview/ }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Open Grok" }),
+    ).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Open ChatGPT" })).toBeVisible();
+    expect(screen.getByRole("button", { name: "Open Claude" })).toBeVisible();
+    expect(onReorderInstances).not.toHaveBeenCalled();
+    expect(onSetInstanceHidden).not.toHaveBeenCalled();
   });
 
   it("keeps keyboard focus on the handle as the row moves", () => {

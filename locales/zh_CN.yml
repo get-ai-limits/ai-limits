@@ -448,9 +448,14 @@ settings:
   language: 语言
   languageFollowChrome: 跟随浏览器
   connectedProviders: 已连接的服务
-  instanceSettings: "{label} 设置"
-  identityNamed: "{provider} · {label}"
-  freshnessMethod: "{freshness} · {method}"
+  openProvider: "打开 {provider}"
+  accountCount:
+    zero: "{count} 个账号"
+    one: "{count} 个账号"
+    two: "{count} 个账号"
+    few: "{count} 个账号"
+    many: "{count} 个账号"
+    other: "{count} 个账号"
   noProviders: 尚未连接服务。
   renameGroup: "重命名 {label}"
   instanceLabel: 实例标签
@@ -464,11 +469,6 @@ settings:
   disconnectNamed: "断开 {label}"
   showOnOverview: 在总览中显示
   showOnOverviewNamed: "在总览中显示：{label}"
-  moveUp: 上移
-  moveDown: 下移
-  moveUpNamed: "上移 {label}"
-  moveDownNamed: "下移 {label}"
-  orderExplanation: "隐藏的服务会继续刷新。"
   deleteTitle: 删除全部本地数据
   deleteExplanation: "删除所有连接、历史和设置。没有云端副本。"
   confirmGroup: 确认删除本地数据
@@ -492,6 +492,7 @@ status:
   staleFallback: 上次已知数值
   attention: "需注意 · {freshness}"
   needsAttention: 需要处理
+  connected: 已连接
   notConnected: 未连接
   noUsageYet: 尚无用量
 
