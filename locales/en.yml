@@ -170,12 +170,7 @@ overview:
   allHiddenTitle: Every provider is hidden
   allHiddenCopy: "They keep refreshing. Show them here or in Settings."
   showAll: Show all
-  allExhaustedTitle: Every plan is used up for now
-  allExhaustedCopy: "They come back when a limit resets. To see them now, turn off Hide used-up plans in Settings."
   usedUp: Used up
-  usedUpUntil: "Used up · {reset}"
-  view: View
-  viewNamed: "View {label}"
   movedTo: "{label} moved to position {position} of {total}."
 
 providerDetail:
@@ -448,8 +443,6 @@ settings:
   automaticRefresh: Automatic refresh
   automaticOn: On · about every 15 minutes
   automaticOff: "Off"
-  hideExhausted: Hide used-up plans
-  hideExhaustedDescription: "Hides a plan until its limit resets."
   language: Language
   languageFollowChrome: Follow browser
   connectedProviders: Connected providers
@@ -602,7 +595,6 @@ announcements:
   renameFailed: "Couldn’t rename {label}."
   arrangeFailed: Couldn’t save the provider order. Try again.
   visibilityFailed: "Couldn’t update {label}. Try again."
-  hideExhaustedFailed: Couldn’t update Hide used-up plans. Try again.
   localDataDeleted: Local usage data deleted and providers disconnected.
   localDataPartial: Local usage data deleted. Some provider access could not be removed.
   localDataFailed: Couldn’t delete local data.

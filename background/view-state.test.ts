@@ -77,7 +77,7 @@ describe("public app view state", () => {
   test("copies only normalized metric, history, and attempt view data", () => {
     const state: InstanceAppState = {
       version: 5,
-      preferences: { displayMode: "used", autoRefresh: true, hideExhausted: false },
+      preferences: { displayMode: "used", autoRefresh: true },
       instances: [
         {
           id: "kimi:default",
@@ -133,7 +133,7 @@ describe("public app view state", () => {
   test("projects a hidden instance", () => {
     const view = projectAppViewState({
       version: 5,
-      preferences: { displayMode: "used", autoRefresh: true, hideExhausted: false },
+      preferences: { displayMode: "used", autoRefresh: true },
       instances: [
         {
           id: "kimi:default",
@@ -153,7 +153,7 @@ describe("public app view state", () => {
   test("projects a pinned instance", () => {
     const view = projectAppViewState({
       version: 5,
-      preferences: { displayMode: "used", autoRefresh: true, hideExhausted: false },
+      preferences: { displayMode: "used", autoRefresh: true },
       instances: [
         {
           id: "kimi:default",
@@ -173,7 +173,7 @@ describe("public app view state", () => {
   test("projects a read source and a saved sign-in only where one exists", () => {
     const state = {
       version: 5 as const,
-      preferences: { displayMode: "used" as const, autoRefresh: true, hideExhausted: false },
+      preferences: { displayMode: "used" as const, autoRefresh: true },
       instances: [
         {
           id: "cursor:default" as const,

@@ -28,37 +28,29 @@ function instance(
   };
 }
 
-function arrangedState(
-  instances: ProviderInstanceView[],
-  hideExhausted = false,
-): AppViewState {
+function arrangedState(instances: ProviderInstanceView[]): AppViewState {
   return {
-    preferences: { displayMode: "used", autoRefresh: true, hideExhausted },
+    preferences: { displayMode: "used", autoRefresh: true },
     providers: createEmptyFixtureState().providers,
     instances,
   };
 }
 
-function renderArranged(
-  instances: ProviderInstanceView[],
-  { hideExhausted = false }: { hideExhausted?: boolean } = {},
-) {
+function renderArranged(instances: ProviderInstanceView[]) {
   const onReorderInstances = vi.fn();
   const onSetInstanceHidden = vi.fn();
-  const onHideExhaustedChange = vi.fn();
   const view = render(
     <Cockpit
-      state={arrangedState(instances, hideExhausted)}
+      state={arrangedState(instances)}
       now={NOW}
       onDisplayModeChange={vi.fn()}
       onRefresh={vi.fn()}
       onConnectProvider={vi.fn()}
       onReorderInstances={onReorderInstances}
       onSetInstanceHidden={onSetInstanceHidden}
-      onHideExhaustedChange={onHideExhaustedChange}
     />,
   );
-  return { ...view, onReorderInstances, onSetInstanceHidden, onHideExhaustedChange };
+  return { ...view, onReorderInstances, onSetInstanceHidden };
 }
 
 function usedUpClaude(resetsAt = NOW + 2 * 60 * 60 * 1_000): Partial<ProviderInstanceView> {
@@ -120,118 +112,103 @@ describe("provider arrangement", () => {
     ]);
   });
 
-  it("keeps used-up plans on the Overview until the setting hides them", () => {
+  it("dims a used-up plan in place and replaces its bar with when it resets", () => {
+    const resetsAt = NOW + 2 * 60 * 60 * 1_000;
     renderArranged([
       instance("chatgpt:default"),
-      instance("claude:default", usedUpClaude()),
+      instance("claude:default", usedUpClaude(resetsAt)),
+      instance("kimi:default", { hidden: true }),
     ]);
+
     expect(overviewCardNames()).toEqual(["ChatGPT", "Claude"]);
-    expect(screen.queryByText(/hidden$/)).toBeNull();
-  });
-
-  it("moves used-up plans into the hidden list with when they come back", () => {
-    const resetsAt = NOW + 2 * 60 * 60 * 1_000;
-    renderArranged(
-      [
-        instance("chatgpt:default"),
-        instance("claude:default", usedUpClaude(resetsAt)),
-        instance("kimi:default", { hidden: true }),
-      ],
-      { hideExhausted: true },
-    );
-
-    expect(overviewCardNames()).toEqual(["ChatGPT"]);
-    expect(screen.getByText("2 hidden")).toBeInTheDocument();
-    expect(screen.getByText(/^Used up · Resets /)).toBeInTheDocument();
+    expect(screen.getByText("1 hidden")).toBeInTheDocument();
+    const claude = screen.getByRole("article", { name: "Claude" });
+    expect(claude).toHaveClass("provider-card--used-up");
+    expect(within(claude).getByText(/^Resets /)).toBeVisible();
+    expect(within(claude).queryByRole("meter")).toBeNull();
     expect(screen.getByRole("button", { name: "Show Kimi" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "View Claude" })).toBeNull();
 
-    fireEvent.click(screen.getByRole("button", { name: "View Claude" }));
+    fireEvent.click(screen.getByRole("button", { name: "Open Claude details" }));
     expect(
       screen.getByRole("heading", { level: 1, name: /Claude/ }),
     ).toBeVisible();
   });
 
-  it("reopens the hidden list when returning from a used-up plan", () => {
-    renderArranged(
-      [instance("chatgpt:default"), instance("claude:default", usedUpClaude())],
-      { hideExhausted: true },
-    );
-    fireEvent.click(screen.getByText("1 hidden"));
-    fireEvent.click(screen.getByRole("button", { name: "View Claude" }));
+  it("returns from a used-up plan to its card, not a hidden list", () => {
+    renderArranged([
+      instance("chatgpt:default"),
+      instance("claude:default", usedUpClaude()),
+    ]);
+    fireEvent.click(screen.getByRole("button", { name: "Open Claude details" }));
     fireEvent.click(screen.getByRole("button", { name: "Overview" }));
 
-    const view = screen.getByRole("button", { name: "View Claude" });
-    expect(view.closest("details")).toHaveProperty("open", true);
-    expect(view).toHaveFocus();
+    const details = screen.getByRole("button", { name: "Open Claude details" });
+    expect(details.closest("details")).toBeNull();
+    expect(details).toHaveFocus();
+    expect(screen.queryByText(/hidden$/)).toBeNull();
   });
 
-  it("keeps a used-up plan's card when its last refresh failed", () => {
-    renderArranged(
-      [
-        instance("claude:default", {
-          ...usedUpClaude(),
-          lastAttempt: {
-            trigger: "manual_provider",
-            startedAt: NOW,
-            finishedAt: NOW,
-            outcome: { kind: "failure", category: "signed_out" },
-          },
-        }),
-      ],
-      { hideExhausted: true },
-    );
+  it("keeps a failed refresh as a normal card", () => {
+    renderArranged([
+      instance("claude:default", {
+        ...usedUpClaude(),
+        lastAttempt: {
+          trigger: "manual_provider",
+          startedAt: NOW,
+          finishedAt: NOW,
+          outcome: { kind: "failure", category: "signed_out" },
+        },
+      }),
+    ]);
+    const claude = screen.getByRole("article", { name: "Claude" });
+    expect(claude).not.toHaveClass("provider-card--used-up");
     expect(overviewCardNames()).toEqual(["Claude"]);
   });
 
-  it("moves focus to the hidden list when a focused card becomes used up", () => {
-    const view = renderArranged(
-      [instance("chatgpt:default"), instance("claude:default")],
-      { hideExhausted: true },
-    );
+  it("keeps focus on a card that becomes used up", () => {
+    const view = renderArranged([
+      instance("chatgpt:default"),
+      instance("claude:default"),
+    ]);
     screen.getByRole("button", { name: "Refresh Claude" }).focus();
     view.rerender(
       <Cockpit
-        state={arrangedState(
-          [instance("chatgpt:default"), instance("claude:default", usedUpClaude())],
-          true,
-        )}
+        state={arrangedState([
+          instance("chatgpt:default"),
+          instance("claude:default", usedUpClaude()),
+        ])}
         now={NOW}
         onDisplayModeChange={vi.fn()}
         onRefresh={vi.fn()}
         onConnectProvider={vi.fn()}
       />,
     );
-    expect(screen.getByText("1 hidden")).toHaveFocus();
+    expect(screen.getByRole("button", { name: "Refresh Claude" })).toHaveFocus();
+    expect(screen.queryByText(/hidden$/)).toBeNull();
   });
 
-  it("brings a used-up plan back once its window resets", () => {
-    renderArranged(
-      [instance("claude:default", usedUpClaude(NOW - 1))],
-      { hideExhausted: true },
-    );
+  it("restores the bar once the used-up window resets", () => {
+    renderArranged([instance("claude:default", usedUpClaude(NOW - 1))]);
+    const claude = screen.getByRole("article", { name: "Claude" });
+    expect(claude).not.toHaveClass("provider-card--used-up");
+    expect(within(claude).getByRole("meter")).toBeInTheDocument();
     expect(overviewCardNames()).toEqual(["Claude"]);
   });
 
-  it("explains an Overview where every plan is used up", () => {
-    renderArranged(
-      [instance("claude:default", usedUpClaude())],
-      { hideExhausted: true },
+  it("leaves every used-up plan on the Overview", () => {
+    renderArranged([instance("claude:default", usedUpClaude())]);
+    expect(screen.getByRole("article", { name: "Claude" })).toHaveClass(
+      "provider-card--used-up",
     );
-    expect(
-      screen.getByRole("heading", { name: "Every plan is used up for now" }),
-    ).toBeVisible();
-    expect(screen.queryByRole("button", { name: "Show all" })).toBeNull();
-    expect(screen.getByText("1 hidden")).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Every plan is used up for now" })).toBeNull();
+    expect(screen.queryByText(/hidden$/)).toBeNull();
   });
 
-  it("turns hiding used-up plans on from Settings", () => {
-    const { onHideExhaustedChange } = renderArranged([instance("chatgpt:default")]);
+  it("does not offer a hide used-up setting", () => {
+    renderArranged([instance("chatgpt:default")]);
     fireEvent.click(screen.getByRole("button", { name: "Settings" }));
-
-    const toggle = screen.getByRole("switch", { name: "Hide used-up plans" });
-    expect(toggle).not.toBeChecked();
-    fireEvent.click(toggle);
-    expect(onHideExhaustedChange).toHaveBeenCalledWith(true);
+    expect(screen.queryByRole("switch", { name: "Hide used-up plans" })).toBeNull();
   });
 
   it("arranges connected providers by keyboard without moving ones awaiting reconnection", () => {

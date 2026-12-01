@@ -188,7 +188,7 @@ function twoNewApiInstances(): AppViewState {
     },
   ];
   return {
-    preferences: { displayMode: "used", autoRefresh: true, hideExhausted: false },
+    preferences: { displayMode: "used", autoRefresh: true },
     providers: createEmptyFixtureState().providers,
     instances: [
       {
@@ -1807,7 +1807,7 @@ describe("Cockpit", () => {
 
   it("labels an existing permission-required Cursor action as Reconnect", () => {
     const state: AppViewState = {
-      preferences: { displayMode: "used", autoRefresh: true, hideExhausted: false },
+      preferences: { displayMode: "used", autoRefresh: true },
       providers: createEmptyFixtureState().providers,
       instances: [
         {

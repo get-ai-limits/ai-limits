@@ -170,12 +170,7 @@ overview:
   allHiddenTitle: 所有服务都已隐藏
   allHiddenCopy: "它们会继续刷新。可在这里或设置中重新显示。"
   showAll: 全部显示
-  allExhaustedTitle: 所有套餐的额度暂时都已用完
-  allExhaustedCopy: "额度重置后会重新显示。如需立即查看，请在设置中关闭“隐藏已用完的套餐”。"
   usedUp: 已用完
-  usedUpUntil: "已用完 · {reset}"
-  view: 查看
-  viewNamed: "查看 {label}"
   movedTo: "{label} 已移到第 {position} 位，共 {total} 位。"
 
 providerDetail:
@@ -448,8 +443,6 @@ settings:
   automaticRefresh: 自动刷新
   automaticOn: 开 · 大约每 15 分钟
   automaticOff: "关闭"
-  hideExhausted: 隐藏已用完的套餐
-  hideExhaustedDescription: "在额度重置前隐藏该套餐。"
   language: 语言
   languageFollowChrome: 跟随浏览器
   connectedProviders: 已连接的服务
@@ -602,7 +595,6 @@ announcements:
   renameFailed: "无法重命名 {label}。"
   arrangeFailed: 无法保存服务顺序。请重试。
   visibilityFailed: "无法更新 {label}。请重试。"
-  hideExhaustedFailed: 无法更新“隐藏已用完的套餐”。请重试。
   localDataDeleted: 已删除本地用量数据并断开所有服务。
   localDataPartial: 已删除本地用量数据。部分服务的访问权限未能移除。
   localDataFailed: 无法删除本地数据。

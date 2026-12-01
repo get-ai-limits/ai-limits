@@ -412,16 +412,6 @@ export function App() {
       }),
     );
 
-  const handleHideExhaustedChange = (enabled: boolean) =>
-    mutateArrangement(
-      (state) => ({
-        ...state,
-        preferences: { ...state.preferences, hideExhausted: enabled },
-      }),
-      { type: "SET_HIDE_EXHAUSTED", enabled },
-      l10n.t("announcements.hideExhaustedFailed"),
-    );
-
   const abandonPermissionIntent = async (permissionIntentId: string) => {
     try {
       commitViewState(
@@ -1031,7 +1021,6 @@ export function App() {
       onStartAddAccount={handleStartAddAccount}
       onOpenSignIn={handleOpenSignIn}
       onAutoRefreshChange={(enabled) => void handleAutoRefreshChange(enabled)}
-      onHideExhaustedChange={(enabled) => void handleHideExhaustedChange(enabled)}
       onLocaleOverrideChange={(locale) => void handleLocaleOverrideChange(locale)}
       onDisconnectInstance={(instanceId) => void handleDisconnectInstance(instanceId)}
       onRenameInstance={handleRenameInstance}

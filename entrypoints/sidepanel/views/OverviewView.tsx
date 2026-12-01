@@ -1,7 +1,6 @@
 import type { Ref } from "react";
 import React, { useEffect, useRef, useState } from "react";
 
-import { formatDateTime } from "../../../i18n/format";
 import { l10n } from "../../../i18n/index";
 import type {
   ApiKeyProviderKind,
@@ -78,16 +77,9 @@ export function OverviewView({
     const plan = planById.get(provider.instanceId);
     return plan === undefined ? [] : [{ ...provider, plan }];
   });
-  const visibleProviders = listed.filter(
-    ({ plan }) => !plan.hidden && plan.exhausted === undefined,
-  );
+  const visibleProviders = listed.filter(({ plan }) => !plan.hidden);
   const hiddenProviders = listed.filter(({ plan }) => plan.hidden);
-  const exhaustedProviders = listed.filter(
-    ({ plan }) => !plan.hidden && plan.exhausted !== undefined,
-  );
-  const tuckedAwayCount = hiddenProviders.length + exhaustedProviders.length;
   const hiddenSummaryRef = useRef<HTMLElement>(null);
-  const exhaustedIds = useRef<Set<ProviderInstanceId> | undefined>(undefined);
 
   useEffect(() => {
     if (!focusOnModeChange.current) return;
@@ -108,22 +100,6 @@ export function OverviewView({
         `[data-focus-key="overview-provider-${instanceId}"]`,
       )
       ?.focus();
-  }, [providers]);
-
-  // A card that becomes used up while it holds focus leaves the Overview, so
-  // focus moves to the hidden list that now counts it.
-  useEffect(() => {
-    const previous = exhaustedIds.current;
-    exhaustedIds.current = new Set(
-      exhaustedProviders.map(({ instanceId }) => instanceId),
-    );
-    if (!previous) return;
-    const newlyUsedUp = exhaustedProviders.some(
-      ({ instanceId }) => !previous.has(instanceId),
-    );
-    const focusLost =
-      document.activeElement === null || document.activeElement === document.body;
-    if (newlyUsedUp && focusLost) hiddenSummaryRef.current?.focus();
   }, [providers]);
 
   const showProvider = (instanceId: ProviderInstanceId) => {
@@ -172,12 +148,7 @@ export function OverviewView({
       <h2 className="visually-hidden" id="overview-title">
         {l10n.t("overview.screen")}
       </h2>
-      {visibleProviders.length === 0 && hiddenProviders.length === 0 ? (
-        <div className="overview-all-hidden">
-          <h3>{l10n.t("overview.allExhaustedTitle")}</h3>
-          <p>{l10n.t("overview.allExhaustedCopy")}</p>
-        </div>
-      ) : visibleProviders.length === 0 ? (
+      {visibleProviders.length === 0 && hiddenProviders.length > 0 ? (
         <div className="overview-all-hidden">
           <h3>{l10n.t("overview.allHiddenTitle")}</h3>
           <p>{l10n.t("overview.allHiddenCopy")}</p>
@@ -197,12 +168,13 @@ export function OverviewView({
         </div>
       ) : null}
       <div className="provider-list">
-        {visibleProviders.map(({ instanceId, providerKind, card, needsApiKeyReplacement, needsSignIn }) => {
+        {visibleProviders.map(({ instanceId, providerKind, card, plan, needsApiKeyReplacement, needsSignIn }) => {
           const operation = providerOperations[instanceId];
           return (
             <ProviderCard
               key={instanceId}
               {...card}
+              usedUp={plan.exhausted}
               operation={operation}
               openDetailsFocusKey={`overview-provider-${instanceId}`}
               onOpenDetails={() => onOpenProvider(instanceId)}
@@ -256,40 +228,12 @@ export function OverviewView({
           );
         })}
       </div>
-      {exhaustedProviders.length > 0 ||
-      (hiddenProviders.length > 0 && visibleProviders.length > 0) ? (
+      {hiddenProviders.length > 0 && visibleProviders.length > 0 ? (
         <details className="overview-hidden">
           <summary ref={hiddenSummaryRef}>
-            {l10n.count("overview.hiddenCount", tuckedAwayCount)}
+            {l10n.count("overview.hiddenCount", hiddenProviders.length)}
           </summary>
           <ul>
-            {exhaustedProviders.map(({ instanceId, providerKind, card, plan }) => (
-              <li key={instanceId}>
-                <ProviderMark providerId={providerKind} size="sm" />
-                <span>
-                  {card.instanceLabel}
-                  <small className="overview-hidden__note">
-                    {plan.exhausted?.reopensAt === undefined
-                      ? l10n.t("overview.usedUp")
-                      : l10n.t("overview.usedUpUntil", {
-                          reset: l10n.t("quota.resets", {
-                            when: formatDateTime(plan.exhausted.reopensAt),
-                          }),
-                        })}
-                  </small>
-                </span>
-                <button
-                  type="button"
-                  data-focus-key={`overview-provider-${instanceId}`}
-                  aria-label={l10n.t("overview.viewNamed", {
-                    label: card.instanceLabel,
-                  })}
-                  onClick={() => onOpenProvider(instanceId)}
-                >
-                  <span aria-hidden="true">{l10n.t("overview.view")}</span>
-                </button>
-              </li>
-            ))}
             {hiddenProviders.map(({ instanceId, providerKind, card }) => (
               <li key={instanceId}>
                 <ProviderMark providerId={providerKind} size="sm" />

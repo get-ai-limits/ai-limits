@@ -68,7 +68,6 @@ describe("overviewModel groups", () => {
   test("pulls interleaved accounts into one group at the first account", () => {
     const model = overviewModel({
       now: NOW,
-      hideExhausted: false,
       instances: [
         instance("claude:11111111-1111-4111-8111-111111111111", "claude"),
         instance("cursor:22222222-2222-4222-8222-222222222222", "cursor"),
@@ -97,7 +96,6 @@ describe("overviewModel groups", () => {
   test("places [A1, B1, A2] as A[A1, A2] then B[B1]", () => {
     const model = overviewModel({
       now: NOW,
-      hideExhausted: false,
       instances: [
         instance("claude:11111111-1111-4111-8111-111111111111", "claude"),
         instance("cursor:22222222-2222-4222-8222-222222222222", "cursor"),
@@ -117,7 +115,6 @@ describe("overviewModel groups", () => {
   test("keeps hidden accounts in the group, in saved order", () => {
     const model = overviewModel({
       now: NOW,
-      hideExhausted: false,
       instances: [
         instance("chatgpt:default", "chatgpt", { hidden: true }),
         instance("chatgpt:44444444-4444-4444-8444-444444444444", "chatgpt"),
@@ -133,7 +130,6 @@ describe("overviewModel groups", () => {
   test("leaves a single-account provider as one group and skips unconnected accounts", () => {
     const model = overviewModel({
       now: NOW,
-      hideExhausted: false,
       instances: [
         instance("warp:default", "warp", { access: "required" }),
         instance("mistral:default", "mistral"),
@@ -162,7 +158,6 @@ describe("overviewModel used-up state", () => {
     const reopensAt = NOW + 6 * 60 * 60 * 1_000;
     const model = overviewModel({
       now: NOW,
-      hideExhausted: true,
       instances: [
         instance("claude:default", "claude", {
           metrics: [fiveHours(1, NOW + 2 * 60 * 60 * 1_000), weekly(1, reopensAt)],
@@ -176,7 +171,6 @@ describe("overviewModel used-up state", () => {
   test("omits the reset when a blocking window has none", () => {
     const model = overviewModel({
       now: NOW,
-      hideExhausted: true,
       instances: [
         instance("claude:default", "claude", {
           metrics: [fiveHours(1), weekly(1)],
@@ -187,17 +181,15 @@ describe("overviewModel used-up state", () => {
     expect(model.plans[0]?.exhausted).toEqual({});
   });
 
-  test("keeps a plan on the Overview when hiding is off, a window remains, or the refresh failed", () => {
+  test("records a used-up plan in place, and leaves one with a window left or a failed refresh unmarked", () => {
     const usedUp = [fiveHours(1), weekly(1, NOW + 60_000)];
-    const hidingOff = overviewModel({
+    const staying = overviewModel({
       now: NOW,
-      hideExhausted: false,
       instances: [instance("claude:default", "claude", { metrics: usedUp })],
     });
     // Cursor's model lanes are separate pools, so one lane left keeps the plan.
     const windowLeft = overviewModel({
       now: NOW,
-      hideExhausted: true,
       instances: [
         instance("cursor:default", "cursor", {
           metrics: [
@@ -209,7 +201,6 @@ describe("overviewModel used-up state", () => {
     });
     const failed = overviewModel({
       now: NOW,
-      hideExhausted: true,
       instances: [
         instance("claude:default", "claude", {
           metrics: usedUp,
@@ -223,7 +214,7 @@ describe("overviewModel used-up state", () => {
       ],
     });
 
-    expect(hidingOff.plans[0]?.exhausted).toBeUndefined();
+    expect(staying.plans[0]?.exhausted).toEqual({ reopensAt: NOW + 60_000 });
     expect(windowLeft.plans[0]?.exhausted).toBeUndefined();
     expect(failed.plans[0]?.exhausted).toBeUndefined();
   });
@@ -231,7 +222,6 @@ describe("overviewModel used-up state", () => {
   test("does not treat a hidden plan as used up", () => {
     const model = overviewModel({
       now: NOW,
-      hideExhausted: true,
       instances: [
         instance("claude:default", "claude", {
           hidden: true,
@@ -250,7 +240,6 @@ describe("overviewModel per-pool age", () => {
     const fetchedAt = NOW;
     const model = overviewModel({
       now: NOW,
-      hideExhausted: false,
       instances: [
         instance("claude:default", "claude", {
           fetchedAt,
@@ -271,7 +260,6 @@ describe("overviewModel per-pool age", () => {
   test("leaves age off a pool read with the snapshot, and off a provider without pools", () => {
     const fresh = overviewModel({
       now: NOW,
-      hideExhausted: false,
       instances: [
         instance("claude:default", "claude", {
           metrics: [quota("five-hour", 0.4), quota("weekly", 0.2, { observedAt: NOW })],
@@ -291,7 +279,6 @@ describe("overviewModel per-pool age", () => {
   test("ages each of a provider's pools on its own", () => {
     const model = overviewModel({
       now: NOW,
-      hideExhausted: false,
       instances: [
         instance("cursor:default", "cursor", {
           metrics: [

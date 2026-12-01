@@ -12,9 +12,9 @@ Connect asks for permission for that provider only, then attempts an authenticat
 
 Checks connected providers about every 15 minutes. Scheduled refresh stays non-interactive and never takes over the browser. Manual Refresh in the header updates every provider right away.
 
-### Hide used-up plans
+### Used-up plans
 
-Moves a plan off the Overview while every one of its usage pools is at its limit and no extra credits or spend are left. A pool is blocked when any of its windows is at 100%. The plan comes back when a limit resets. Hidden plans stay connected and keep refreshing, and a plan whose last refresh failed is never hidden.
+A plan stays on the Overview, dimmed, while every one of its usage pools is at its limit and no extra credits or spend are left. A pool is blocked when any of its windows is at 100%. Its bars are replaced by when the plan resets, and the plan looks normal again when a limit resets. A plan whose last refresh failed is not dimmed, so its error stays visible. Hiding a plan is only something you do yourself in Arrange.
 
 ### Language
 

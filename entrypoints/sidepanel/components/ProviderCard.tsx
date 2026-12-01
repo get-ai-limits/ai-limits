@@ -1,5 +1,6 @@
 import React from "react";
 
+import { formatDateTime } from "../../../i18n/format";
 import { l10n } from "../../../i18n/index";
 import { localizeOperation } from "../../../i18n/presentation";
 import type {
@@ -65,6 +66,11 @@ export interface ProviderCardProps {
   operation?: ProviderOperation;
   attemptMessage?: string;
   hasSnapshot: boolean;
+  /**
+   * The plan is used up. The Overview replaces its bars with when it reopens.
+   * Absent `reopensAt` means a blocking window has no known reset.
+   */
+  usedUp?: { reopensAt?: number };
   history?: {
     metrics: QuotaMetric[];
     observations: UsageHistoryObservation[];
@@ -103,6 +109,7 @@ export function ProviderCard({
   operation,
   attemptMessage,
   hasSnapshot,
+  usedUp,
   history: _history,
   emptyDescription,
   action,
@@ -130,6 +137,14 @@ export function ProviderCard({
             : l10n.t("status.noUsageYet"));
   const statusAttention =
     operation === "waiting_for_session" || stale || Boolean(attemptMessage);
+  const usedUpLabel =
+    usedUp === undefined
+      ? undefined
+      : usedUp.reopensAt === undefined
+        ? l10n.t("overview.usedUp")
+        : l10n.t("quota.resets", {
+            when: formatDateTime(usedUp.reopensAt),
+          });
 
   const identity = (
     <>
@@ -159,7 +174,7 @@ export function ProviderCard({
 
   return (
     <article
-      className="provider-card"
+      className={usedUp ? "provider-card provider-card--used-up" : "provider-card"}
       aria-label={
         instanceLabel === name
           ? name
@@ -219,7 +234,9 @@ export function ProviderCard({
         </div>
       ) : null}
 
-      {quotaGroups.length ? (
+      {usedUpLabel ? (
+        <p className="provider-card__used-up">{usedUpLabel}</p>
+      ) : quotaGroups.length ? (
         <div className="provider-card__quotas">
           {quotaGroups.map((group) => (
             <section
