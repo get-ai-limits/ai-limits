@@ -192,7 +192,6 @@ export function projectAppViewState(
     preferences: {
       displayMode: state.preferences.displayMode,
       autoRefresh: state.preferences.autoRefresh,
-      hideExhausted: state.preferences.hideExhausted,
     },
     providers: providerKinds.map((providerKind) => {
       const provider = providerRegistry[providerKind];

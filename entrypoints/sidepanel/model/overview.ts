@@ -12,9 +12,10 @@ import {
 /**
  * One connected account as the Overview lists it.
  *
- * `exhausted` is set only while Settings hides used-up plans and the last
- * refresh succeeded. A failed refresh keeps the card, so its error and
- * reconnect stay on the Overview.
+ * `exhausted` is set when the last refresh succeeded and every pool is used
+ * up. The Overview dims that plan in place. A failed refresh leaves it unset
+ * so the card keeps its error and reconnect. A plan the user hid is not
+ * marked used up; manual hide is the only thing `hidden` means.
  */
 export interface OverviewPlan {
   instanceId: ProviderInstanceId;
@@ -50,7 +51,6 @@ export interface OverviewModel {
 
 export interface OverviewModelInput {
   instances: readonly ProviderInstanceView[];
-  hideExhausted: boolean;
   now: number;
 }
 
@@ -99,10 +99,9 @@ function overviewPools(snapshot: UsageSnapshot | undefined): OverviewPool[] {
 
 function planUsedUp(
   instance: ProviderInstanceView,
-  hideExhausted: boolean,
   now: number,
 ): PlanExhaustion | undefined {
-  if (!hideExhausted || instance.hidden === true) return undefined;
+  if (instance.hidden === true) return undefined;
   if (instance.lastAttempt?.outcome.kind === "failure") return undefined;
   return planExhaustion(instance.snapshot, now);
 }
@@ -117,7 +116,7 @@ export function overviewModel(input: OverviewModelInput): OverviewModel {
   const plans: OverviewPlan[] = input.instances
     .filter((instance) => instance.access === "granted")
     .map((instance) => {
-      const exhaustion = planUsedUp(instance, input.hideExhausted, input.now);
+      const exhaustion = planUsedUp(instance, input.now);
       return {
         instanceId: instance.id,
         providerKind: instance.providerKind,

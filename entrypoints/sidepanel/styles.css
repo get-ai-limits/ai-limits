@@ -1322,6 +1322,22 @@ section[aria-labelledby="overview-title"] .provider-list {
   box-shadow: 0 1px 2px rgb(23 23 23 / 4%);
 }
 
+.provider-card--used-up {
+  background: var(--surface-muted);
+}
+
+.provider-card--used-up .provider-card__identity {
+  opacity: 0.62;
+}
+
+.provider-card__used-up {
+  margin: 0;
+  padding: 12px 14px;
+  border-top: 1px solid color-mix(in srgb, var(--border) 70%, transparent);
+  color: var(--text-muted);
+  font-size: 13px;
+}
+
 .provider-card__header {
   display: flex;
   align-items: center;

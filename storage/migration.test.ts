@@ -82,7 +82,7 @@ describe("published 0.2.3 storage migration", () => {
     expect(result).toEqual({
       state: {
         version: 5,
-        preferences: { displayMode: "left", autoRefresh: false, hideExhausted: false },
+        preferences: { displayMode: "left", autoRefresh: false },
         instances: [],
       },
       credentialState: { version: 2, credentials: {} },
@@ -652,7 +652,7 @@ describe("published 0.2.3 storage migration", () => {
       {
         aiLimitsState: {
           version: 5,
-          preferences: { displayMode: "used", autoRefresh: true, hideExhausted: false },
+          preferences: { displayMode: "used", autoRefresh: true },
           instances: [],
         },
         aiLimitsCredentials: {
@@ -763,7 +763,7 @@ describe("published 0.2.3 storage migration", () => {
       {
         aiLimitsState: {
           version: 5,
-          preferences: { displayMode: "used", autoRefresh: true, hideExhausted: false },
+          preferences: { displayMode: "used", autoRefresh: true },
           instances: [
             instance("kimi:default", "kimi", true),
             instance("claude:default", "claude", "yes"),
@@ -810,12 +810,90 @@ describe("published 0.2.3 storage migration", () => {
     expect(result.state.instances[0]).not.toHaveProperty("pinned");
   });
 
+  test.each([true, false])(
+    "drops stored hideExhausted %s without other preferences or hidden flags",
+    (hideExhausted) => {
+      const result = migrateLegacyStorage(
+        {
+          aiLimitsState: {
+            version: 5,
+            preferences: {
+              displayMode: "left",
+              autoRefresh: false,
+              hideExhausted,
+            },
+            instances: [
+              {
+                id: "kimi:default",
+                providerKind: "kimi",
+                hidden: true,
+                config: { kind: "fixed" },
+                access: "granted",
+                createdAt: now,
+                history: [],
+              },
+              {
+                id: "claude:default",
+                providerKind: "claude",
+                config: { kind: "fixed" },
+                access: "granted",
+                createdAt: now,
+                history: [],
+                snapshot: {
+                  providerKind: "claude",
+                  source: "web-session",
+                  fetchedAt: now,
+                  metrics: [
+                    {
+                      type: "quota",
+                      id: "five-hour",
+                      label: "5-hour messages",
+                      scope: "general",
+                      usedRatio: 1,
+                    },
+                  ],
+                },
+              },
+            ],
+          },
+          aiLimitsCredentials: { version: 2, credentials: {} },
+        },
+        now,
+        {},
+      );
+
+      expect(result.state.version).toBe(5);
+      expect(result.state.preferences).toEqual({
+        displayMode: "left",
+        autoRefresh: false,
+      });
+      expect(result.state.preferences).not.toHaveProperty("hideExhausted");
+      expect(result.state.instances[0]).toMatchObject({
+        id: "kimi:default",
+        hidden: true,
+      });
+      expect(result.state.instances[1]).toMatchObject({ id: "claude:default" });
+      expect(result.state.instances[1]).not.toHaveProperty("hidden");
+      expect(JSON.stringify(result.state)).not.toContain("hideExhausted");
+
+      const again = migrateLegacyStorage(
+        {
+          aiLimitsState: result.state,
+          aiLimitsCredentials: result.credentialState,
+        },
+        now + day,
+        {},
+      );
+      expect(JSON.stringify(again)).toBe(JSON.stringify(result));
+    },
+  );
+
   test("retains only an exactly bound existing V5 credential", () => {
     const result = migrateLegacyStorage(
       {
         aiLimitsState: {
           version: 5,
-          preferences: { displayMode: "used", autoRefresh: true, hideExhausted: false },
+          preferences: { displayMode: "used", autoRefresh: true },
           instances: [
             {
               id: "elevenlabs:default",

@@ -106,7 +106,6 @@ export interface CockpitProps {
   ) => Promise<AddAccountStart>;
   onOpenSignIn?: (providerKind: BrowserSessionProviderKind) => Promise<boolean>;
   onAutoRefreshChange?: (enabled: boolean) => void;
-  onHideExhaustedChange?: (enabled: boolean) => void;
   onLocaleOverrideChange?: (locale: SupportedLocale | undefined) => void;
   onDisconnectInstance?: (instanceId: ProviderInstanceId) => void;
   onRenameInstance?: (
@@ -491,7 +490,6 @@ export function Cockpit({
   onStartAddAccount,
   onOpenSignIn,
   onAutoRefreshChange = () => undefined,
-  onHideExhaustedChange = () => undefined,
   onLocaleOverrideChange = () => undefined,
   onDisconnectInstance = () => undefined,
   onRenameInstance = async () => true,
@@ -536,7 +534,7 @@ export function Cockpit({
       const dynamicTarget = cockpitRef.current?.querySelector<HTMLElement>(
         `[data-focus-key="${focusKey}"]`,
       );
-      // A target in a collapsed list, such as a used-up plan's View button,
+      // A target in a collapsed list, such as a hidden plan's Show button,
       // can't take focus until its list is open again.
       const collapsed = dynamicTarget?.closest("details");
       if (!staticTarget && collapsed) collapsed.open = true;
@@ -710,7 +708,6 @@ export function Cockpit({
       : card;
   const overview = overviewModel({
     instances: connectedInstances,
-    hideExhausted: state.preferences.hideExhausted,
     now,
   });
   const overviewProviders = connectedInstances.map((instance) => {
@@ -969,7 +966,6 @@ export function Cockpit({
       ) : view.name === "settings" ? (
         <SettingsView
           autoRefresh={state.preferences.autoRefresh}
-          hideExhausted={state.preferences.hideExhausted}
           autoRefreshPending={autoRefreshPending}
           localeOverride={localeOverride}
           instances={state.instances}
@@ -987,7 +983,6 @@ export function Cockpit({
             pushScreen({ name: "add-provider" }, "settings-add-provider")
           }
           onAutoRefreshChange={onAutoRefreshChange}
-          onHideExhaustedChange={onHideExhaustedChange}
           onLocaleOverrideChange={onLocaleOverrideChange}
           onReconnectProvider={connectProvider}
           onDisconnectInstance={disconnectInstance}

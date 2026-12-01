@@ -210,7 +210,6 @@ export interface AppViewState {
   preferences: {
     displayMode: DisplayMode;
     autoRefresh: boolean;
-    hideExhausted: boolean;
   };
   providers: ProviderAvailabilityView[];
   instances: ProviderInstanceView[];
@@ -295,7 +294,6 @@ export type RuntimeCommand =
   | { type: "GET_STATE" }
   | { type: "SET_DISPLAY_MODE"; mode: DisplayMode }
   | { type: "SET_AUTO_REFRESH"; enabled: boolean }
-  | { type: "SET_HIDE_EXHAUSTED"; enabled: boolean }
   | { type: "DELETE_LOCAL_DATA" };
 
 export interface RuntimeCommandFailure {
@@ -1024,15 +1022,10 @@ function parseProviderAvailability(value: unknown): ProviderAvailabilityView {
 export function parseAppViewState(value: unknown): AppViewState {
   if (
     !hasExactKeys(value, ["preferences", "providers", "instances"]) ||
-    !hasExactKeys(value.preferences, [
-      "displayMode",
-      "autoRefresh",
-      "hideExhausted",
-    ]) ||
+    !hasExactKeys(value.preferences, ["displayMode", "autoRefresh"]) ||
     (value.preferences.displayMode !== "used" &&
       value.preferences.displayMode !== "left") ||
     typeof value.preferences.autoRefresh !== "boolean" ||
-    typeof value.preferences.hideExhausted !== "boolean" ||
     !Array.isArray(value.providers) ||
     !Array.isArray(value.instances)
   ) {
@@ -1042,7 +1035,6 @@ export function parseAppViewState(value: unknown): AppViewState {
     preferences: {
       displayMode: value.preferences.displayMode,
       autoRefresh: value.preferences.autoRefresh,
-      hideExhausted: value.preferences.hideExhausted,
     },
     providers: value.providers.map(parseProviderAvailability),
     instances: value.instances.map(parseProviderInstanceView),
