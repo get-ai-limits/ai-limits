@@ -157,6 +157,7 @@ describe("instance coordinator", () => {
   test("stores the last good read source and leaves it when a later read fails", async () => {
     const cursor = "cursor:550e8400-e29b-41d4-a716-446655440000" as const;
     const accountKey = "c".repeat(64);
+    const cookie = "synthetic-session-cookie";
     await connectionRepository.create({
       id: cursor,
       providerKind: "cursor",
@@ -180,10 +181,14 @@ describe("instance coordinator", () => {
     ): CollectionResult => {
       const base = collection();
       if (!base.ok) throw new Error("fixture");
+      // The cookie is not a snapshot field. It rides along so normalization
+      // has to drop it; a spread of the raw snapshot would keep it.
+      const carried = { cookie };
       return {
         ok: true,
         snapshot: {
           ...base.snapshot,
+          ...carried,
           providerKind: "cursor",
           source: "web-session",
           accountKey,
@@ -230,7 +235,12 @@ describe("instance coordinator", () => {
       category: "signed_out",
     });
 
-    const cookie = "synthetic-session-cookie";
+    const probe = reading("saved");
+    if (!probe.ok) throw new Error("fixture");
+    expect(Object.prototype.hasOwnProperty.call(probe.snapshot, "cookie")).toBe(
+      true,
+    );
+    expect(JSON.stringify(probe.snapshot)).toContain(cookie);
     const serialized = JSON.stringify(await loadInstanceAppState());
     const view = projectAppViewState(
       await loadInstanceAppState(),
