@@ -157,7 +157,7 @@ export {
   type ProviderBalanceCategory,
   type ProviderPresentation,
 } from "./provider-presentation";
-export { planExhaustion, type PlanExhaustion } from "./usage-pools";
+export { planExhaustion, poolRoles, type PlanExhaustion, type PoolRole } from "./usage-pools";
 
 export interface ProviderAvailabilityView {
   providerKind: ProviderKind;

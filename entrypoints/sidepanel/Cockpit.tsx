@@ -23,8 +23,10 @@ import {
   paceStatus,
   providerAvailability,
   providerKinds,
+  poolRoles,
   providerPresentation,
   shouldDisplayBalance,
+  type PoolRole,
   type ApiKeyProviderKind,
   type AppViewState,
   type BrowserSessionProviderKind,
@@ -286,6 +288,25 @@ function balanceView(
   };
 }
 
+function withPoolCue(
+  view: QuotaView,
+  role: PoolRole | undefined,
+): QuotaView {
+  return role === undefined ? view : { ...view, role };
+}
+
+/** A pool's own muted age. Under an hour stays in minutes; a day and over uses days. */
+export function poolAgeLabel(ageMs: number): string {
+  const minutes = Math.floor(ageMs / 60_000);
+  const age =
+    minutes < 60
+      ? l10n.count("freshness.poolMinutesAgo", Math.max(1, minutes))
+      : minutes < 24 * 60
+        ? l10n.count("freshness.hoursAgo", Math.floor(minutes / 60))
+        : l10n.count("freshness.daysAgo", Math.floor(minutes / (24 * 60)));
+  return l10n.t("freshness.poolAge", { age });
+}
+
 function formatFreshness(fetchedAt: number, now: number): string {
   const minutes = Math.max(0, Math.floor((now - fetchedAt) / 60_000));
 
@@ -385,10 +406,16 @@ export function providerView(
             .flatMap((group) => group.metricIds) ?? [],
         )
       : undefined;
+  const roles = poolRoles(snapshot);
   const quotas = snapshot?.metrics
     ? quotaMetrics(snapshot)
         .filter((metric) => !hiddenQuotaIds?.has(metric.id))
-        .map((metric) => quotaView(provider.providerKind, metric, mode, now, snapshot.fetchedAt))
+        .map((metric) =>
+          withPoolCue(
+            quotaView(provider.providerKind, metric, mode, now, snapshot.fetchedAt),
+            roles[metric.id],
+          ),
+        )
     : [];
   const values = snapshot?.metrics
     ? [

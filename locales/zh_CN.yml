@@ -498,6 +498,28 @@ freshness:
   updatedJustNow: 刚刚更新
   updatedAge: "更新于 {age}"
   noSuccessfulRead: 尚未成功读取
+  poolAge: "{age}前"
+  poolMinutesAgo:
+    zero: "{count} 分钟"
+    one: "{count} 分钟"
+    two: "{count} 分钟"
+    few: "{count} 分钟"
+    many: "{count} 分钟"
+    other: "{count} 分钟"
+  hoursAgo:
+    zero: "{count} 小时"
+    one: "{count} 小时"
+    two: "{count} 小时"
+    few: "{count} 小时"
+    many: "{count} 小时"
+    other: "{count} 小时"
+  daysAgo:
+    zero: "{count} 天"
+    one: "{count} 天"
+    two: "{count} 天"
+    few: "{count} 天"
+    many: "{count} 天"
+    other: "{count} 天"
   minutesAgo:
     zero: "{count} 分钟前"
     one: "{count} 分钟前"
@@ -515,6 +537,11 @@ pace:
   behind: "落后 {points} 点"
 
 quota:
+  whatFullMeans: "100% 代表什么"
+  whatFullMeansAnchor: "100-代表什么"
+  roleGate: 会用尽套餐
+  roleLane: 一个通道
+  roleOverflow: 超额用量
   percentMode: "{percent}% {mode}"
   percentUsed: "{percent}% 已使用"
   percentLeft: "{percent}% 剩余"

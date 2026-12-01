@@ -388,7 +388,7 @@ describe("Cursor provider package", () => {
       snapshot: {
         fetchedAt: NOW,
         metrics: expect.arrayContaining([
-          monthlyMetric,
+          expect.objectContaining({ ...monthlyMetric, observedAt: NOW }),
           expect.objectContaining({
             id: "grok-bot-weekly",
             usedRatio: 0.92,

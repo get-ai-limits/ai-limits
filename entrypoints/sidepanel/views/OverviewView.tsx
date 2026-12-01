@@ -16,7 +16,8 @@ import {
   type ProviderCardProps,
 } from "../components/ProviderCard";
 import { ProviderMark } from "../components/ProviderMark";
-import type { OverviewModel } from "../model/overview";
+import { poolAgeLabel } from "../Cockpit";
+import type { OverviewModel, OverviewPool } from "../model/overview";
 
 export interface OverviewProvider {
   instanceId: ProviderInstanceId;
@@ -50,6 +51,30 @@ export interface OverviewViewProps {
     providerKind: ProviderKind,
     instanceId: ProviderInstanceId,
   ) => void;
+}
+
+/** The model's pool age, applied to every window of a pool that trails the read. */
+function withPoolAges(
+  card: OverviewProvider["card"],
+  pools: readonly OverviewPool[],
+): OverviewProvider["card"] {
+  const ageByMetric = new Map<string, string>();
+  for (const pool of pools) {
+    if (pool.ageMs === undefined || pool.ageMs <= 0) continue;
+    const label = poolAgeLabel(pool.ageMs);
+    for (const id of pool.metricIds) ageByMetric.set(id, label);
+  }
+  if (ageByMetric.size === 0) return card;
+  return {
+    ...card,
+    usageGroups: card.usageGroups.map((group) => ({
+      ...group,
+      quotas: group.quotas.map((quota) => {
+        const ageLabel = ageByMetric.get(quota.id);
+        return ageLabel === undefined ? quota : { ...quota, ageLabel };
+      }),
+    })),
+  };
 }
 
 export function OverviewView({
@@ -173,7 +198,7 @@ export function OverviewView({
           return (
             <ProviderCard
               key={instanceId}
-              {...card}
+              {...withPoolAges(card, plan.pools)}
               usedUp={plan.exhausted}
               operation={operation}
               openDetailsFocusKey={`overview-provider-${instanceId}`}

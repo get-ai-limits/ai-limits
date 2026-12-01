@@ -16,6 +16,17 @@ Checks connected providers about every 15 minutes. Scheduled refresh stays non-i
 
 A plan stays on the Overview, dimmed, while every one of its usage pools is at its limit and no extra credits or spend are left. A pool is blocked when any of its windows is at 100%. Its bars are replaced by when the plan resets, and the plan looks normal again when a limit resets. A plan whose last refresh failed is not dimmed, so its error stays visible. Hiding a plan is only something you do yourself in Arrange.
 
+### What 100% means
+
+A full bar does not mean the same thing on every pool. The icon beside a pool says which:
+
+- A lock means the bar blocks the plan. Claude's session and weekly windows share one pool, so either one at 100% uses the plan up.
+- A fork means the bar is one lane. Cursor's model allowances are separate, so one lane at 100% blocks only that lane.
+- A wallet means the bar is overflow. ChatGPT's extra credits and Grok's extra usage keep the plan usable after its included pool is full.
+- A pool with no icon is a side allowance, and it is not counted. Grok's rate limits and Cursor's Grok Bot window are reported alongside the plan but do not decide whether it is used up.
+
+The card's freshness is the newest read. A pool read earlier shows its own age, such as "3 h ago", beside that pool.
+
 ### Language
 
 English and Simplified Chinese only. Other browser languages fall back to English. The browser’s own menus and the extension name stay in the browser’s language.
