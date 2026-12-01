@@ -192,6 +192,7 @@ export interface ProviderInstanceView {
   providerKind: ProviderKind;
   userLabel?: string;
   hidden?: true;
+  pinned?: true;
   baseUrl?: string;
   origin?: string;
   access: "required" | "granted";
@@ -280,6 +281,11 @@ export type RuntimeCommand =
       type: "SET_INSTANCE_HIDDEN";
       instanceId: ProviderInstanceId;
       hidden: boolean;
+    }
+  | {
+      type: "SET_INSTANCE_PINNED";
+      instanceId: ProviderInstanceId;
+      pinned: boolean;
     }
   | { type: "REORDER_INSTANCES"; instanceIds: ProviderInstanceId[] }
   | { type: "GET_STATE" }
@@ -933,7 +939,7 @@ function parseProviderInstanceView(value: unknown): ProviderInstanceView {
     !hasExactKeys(
       value,
       ["id", "providerKind", "access", "createdAt", "history"],
-      ["userLabel", "hidden", "baseUrl", "origin", "snapshot", "lastAttempt"],
+      ["userLabel", "hidden", "pinned", "baseUrl", "origin", "snapshot", "lastAttempt"],
     ) ||
     !isProviderInstanceId(value.id) ||
     !isProviderKind(value.providerKind) ||
@@ -944,6 +950,7 @@ function parseProviderInstanceView(value: unknown): ProviderInstanceView {
     (Object.hasOwn(value, "userLabel") &&
       (!isSafeText(value.userLabel, 128) || value.userLabel.trim() !== value.userLabel)) ||
     (Object.hasOwn(value, "hidden") && value.hidden !== true) ||
+    (Object.hasOwn(value, "pinned") && value.pinned !== true) ||
     (Object.hasOwn(value, "baseUrl") && !isSafePublicBaseUrl(value.baseUrl)) ||
     (Object.hasOwn(value, "origin") && !isNormalizedOrigin(value.origin)) ||
     (Object.hasOwn(value, "snapshot") && !isUsageSnapshot(value.snapshot)) ||
@@ -958,6 +965,7 @@ function parseProviderInstanceView(value: unknown): ProviderInstanceView {
     providerKind: value.providerKind,
     ...(value.userLabel === undefined ? {} : { userLabel: value.userLabel as string }),
     ...(value.hidden === true ? { hidden: true as const } : {}),
+    ...(value.pinned === true ? { pinned: true as const } : {}),
     ...(value.baseUrl === undefined ? {} : { baseUrl: value.baseUrl as string }),
     ...(value.origin === undefined ? {} : { origin: value.origin as string }),
     access: value.access,

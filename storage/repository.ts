@@ -122,6 +122,7 @@ export const connectionRepository = {
         id: current.id,
         providerKind: current.providerKind,
         hidden: current.hidden,
+        pinned: current.pinned,
         createdAt: current.createdAt,
       };
       const requested = updater(current);
@@ -135,6 +136,7 @@ export const connectionRepository = {
               id: immutable.id,
               providerKind: immutable.providerKind,
               hidden: immutable.hidden,
+              pinned: immutable.pinned,
               createdAt: immutable.createdAt,
             },
           ],
@@ -184,6 +186,27 @@ export const connectionRepository = {
           instances: state.instances.map((instance) =>
             instance.id === id
               ? { ...instance, hidden: hidden ? true : undefined }
+              : instance,
+          ),
+        },
+        now,
+      );
+    });
+  },
+
+  setPinned(id: ProviderInstanceId, pinned: boolean): Promise<void> {
+    return mutateState(async (state, now) => {
+      // Checked inside the write queue so a provider disconnected just before
+      // this write is reported instead of silently skipped.
+      if (!state.instances.some((instance) => instance.id === id)) {
+        throw new Error("Provider instance is unavailable.");
+      }
+      await writeNormalizedState(
+        {
+          ...state,
+          instances: state.instances.map((instance) =>
+            instance.id === id
+              ? { ...instance, pinned: pinned ? true : undefined }
               : instance,
           ),
         },
@@ -260,6 +283,7 @@ export const usageRepository = {
         providerKind: current.providerKind,
         userLabel: current.userLabel,
         hidden: current.hidden,
+        pinned: current.pinned,
         config:
           current.config.kind === "fixed"
             ? ({ kind: "fixed" } as const)
@@ -279,6 +303,7 @@ export const usageRepository = {
           ? { userLabel: undefined }
           : { userLabel: immutable.userLabel }),
         hidden: immutable.hidden,
+        pinned: immutable.pinned,
         config: immutable.config,
         access: immutable.access,
         createdAt: immutable.createdAt,

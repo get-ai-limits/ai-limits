@@ -145,6 +145,7 @@ export interface ProviderService {
   refreshAll(trigger: "manual_all" | "scheduled"): Promise<RefreshReport>;
   renameInstance(instanceId: ProviderInstanceId, userLabel?: string): Promise<void>;
   setInstanceHidden(instanceId: ProviderInstanceId, hidden: boolean): Promise<void>;
+  setInstancePinned(instanceId: ProviderInstanceId, pinned: boolean): Promise<void>;
   reorderInstances(instanceIds: readonly ProviderInstanceId[]): Promise<void>;
   disconnectInstance(instanceId: ProviderInstanceId): Promise<DisconnectInstanceResult>;
   reconcilePermissions(change?: Browser.permissions.Permissions): Promise<void>;
@@ -1225,6 +1226,9 @@ export function createProviderService(
     },
     async setInstanceHidden(instanceId, hidden) {
       await connectionRepository.setHidden(instanceId, hidden);
+    },
+    async setInstancePinned(instanceId, pinned) {
+      await connectionRepository.setPinned(instanceId, pinned);
     },
     reorderInstances: (instanceIds) => connectionRepository.reorder(instanceIds),
     disconnectInstance,

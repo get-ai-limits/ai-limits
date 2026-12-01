@@ -486,4 +486,29 @@ describe("V5 instance state codec", () => {
       undefined,
     ]);
   });
+
+  test("keeps only a true pinned flag", () => {
+    const state = normalizeInstanceAppState(
+      {
+        version: 5,
+        preferences: { displayMode: "used", autoRefresh: true, hideExhausted: false },
+        instances: ["true", true, "yes"].map((pinned, index) => ({
+          id: ["kimi:default", "claude:default", "grok:default"][index],
+          providerKind: ["kimi", "claude", "grok"][index],
+          pinned,
+          config: { kind: "fixed" },
+          access: "granted",
+          createdAt: 1,
+          history: [],
+        })),
+      },
+      now,
+    );
+    expect(state.instances.map((instance) => instance.pinned)).toEqual([
+      undefined,
+      true,
+      undefined,
+    ]);
+    expect(state.instances[1]).not.toHaveProperty("hidden");
+  });
 });

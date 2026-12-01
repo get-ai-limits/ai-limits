@@ -597,6 +597,7 @@ function normalizeInstance(
     providerKind: value.providerKind,
     ...(userLabel === undefined ? {} : { userLabel }),
     ...(value.hidden === true ? { hidden: true as const } : {}),
+    ...(value.pinned === true ? { pinned: true as const } : {}),
     config,
     ...(isConnectionRevision(value.connectionRevision)
       ? { connectionRevision: value.connectionRevision }

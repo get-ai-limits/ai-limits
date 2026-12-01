@@ -1715,6 +1715,96 @@ describe("generic provider instance service", () => {
     });
   });
 
+  test("a pin survives reconnect, key replacement, rename, and reorder, and disconnect clears it", async () => {
+    const collect = vi.fn(async () => success("chatgpt"));
+    const service = createProviderService({
+      packages: registryWith({
+        chatgpt: { ...providerRegistry.chatgpt, collect },
+        openai: { ...providerRegistry.openai, collect: vi.fn(async () => success("openai")) },
+      }),
+      clock: () => NOW,
+      randomUUID: sequentialUuid(),
+    });
+
+    const connected = await service.connectBrowserProvider(
+      "chatgpt",
+      await authorizedBrowserIntent(service, "chatgpt"),
+    );
+    expect(connected.results[0]?.outcome.kind).toBe("success");
+    const [created] = (await loadInstanceAppState()).instances;
+    expect(created?.pinned).toBeUndefined();
+    await service.setInstancePinned(created!.id, true);
+    await service.renameInstance(created!.id, "Renamed");
+    await service.reorderInstances([created!.id]);
+
+    // Reconnect keeps the row, so the pin stays through a fresh sign-in.
+    const prepared = await service.prepareProviderPermission({
+      providerKind: "chatgpt",
+      instanceId: created!.id,
+      config: { kind: "fixed" },
+    });
+    await service.resolveProviderPermission(prepared.permissionIntentId, true);
+    const reconnected = await service.connectBrowserProvider(
+      "chatgpt",
+      prepared.permissionIntentId,
+    );
+    expect(reconnected.results[0]?.outcome.kind).toBe("success");
+    expect((await loadInstanceAppState()).instances).toEqual([
+      expect.objectContaining({
+        id: created!.id,
+        userLabel: "Renamed",
+        pinned: true,
+      }),
+    ]);
+
+    // Replacing a key keeps the same row, and the pin with it.
+    const keyed = await service.connectApiKeyProvider(
+      await authorizedApiRequest(service, {
+        providerKind: "openai",
+        userLabel: "Personal",
+        config: { kind: "fixed" },
+        apiKey: "first-secret",
+      }),
+    );
+    expect(keyed.result).toBe("connected");
+    const openai = (await loadInstanceAppState()).instances.find(
+      (instance) => instance.providerKind === "openai",
+    );
+    await service.setInstancePinned(openai!.id, true);
+    const replaced = await service.connectApiKeyProvider(
+      await authorizedApiRequest(service, {
+        providerKind: "openai",
+        instanceId: openai!.id,
+        userLabel: "Replaced",
+        config: { kind: "fixed" },
+        apiKey: "replacement-secret",
+      }),
+    );
+    expect(replaced.result).toBe("connected");
+    expect(
+      (await loadInstanceAppState()).instances.find(
+        (instance) => instance.id === openai!.id,
+      ),
+    ).toMatchObject({ userLabel: "Replaced", pinned: true });
+
+    await service.disconnectInstance(created!.id);
+    expect(
+      (await loadInstanceAppState()).instances.map(({ id }) => id),
+    ).toEqual([openai!.id]);
+
+    // Connecting again is a new row. Nothing copies the pin onto it.
+    const again = await service.connectBrowserProvider(
+      "chatgpt",
+      await authorizedBrowserIntent(service, "chatgpt"),
+    );
+    expect(again.results[0]?.outcome.kind).toBe("success");
+    const fresh = (await loadInstanceAppState()).instances.find(
+      (instance) => instance.providerKind === "chatgpt",
+    );
+    expect(fresh?.id).not.toBe(created!.id);
+    expect(fresh).not.toHaveProperty("pinned");
+  });
+
   test("permission-only browser connect creates one singleton instance", async () => {
     const collect = vi.fn(async () => success("claude"));
     const service = createProviderService({
