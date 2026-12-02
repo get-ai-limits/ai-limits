@@ -10,7 +10,7 @@ import {
   readCursorDashboardJsonAsSavedAccount,
   readSavedCursorDashboard,
   SAVED_READ_TIMEOUT_MS,
-  savedReadRegexFilter,
+  savedReadRegexFilters,
   readCursorDashboardStashAtExpectedOrigin,
   startCursorDashboardStashAtExpectedOrigin,
   tabLooksAsleep,
@@ -800,18 +800,47 @@ describe("saved-account dashboard read", () => {
   const MARKER = "0123456789abcdef0123456789abcdef";
 
   test("matches only requests tagged with this read's marker", () => {
-    const filter = new RegExp(savedReadRegexFilter(MARKER));
-    expect(filter.test(`https://cursor.com/api/auth/me?ai-limits-read=${MARKER}`)).toBe(true);
+    const filters = savedReadRegexFilters(MARKER).map((pattern) => new RegExp(pattern));
+    const matches = (url: string) => filters.filter((filter) => filter.test(url));
+    const tagged = (path: string) => `https://cursor.com${path}?ai-limits-read=${MARKER}`;
+    expect(matches(tagged("/api/auth/me"))).toHaveLength(1);
+    expect(matches(tagged("/api/dashboard/get-sand-usage-status"))).toHaveLength(1);
+    expect(matches(tagged("/api/dashboard/get-credit-grants-balance"))).toHaveLength(1);
+    expect(matches(tagged("/api/dashboard/get-aggregated-usage-events"))).toHaveLength(1);
+    expect(matches("https://cursor.com/api/dashboard/get-sand-usage-status")).toHaveLength(0);
+    expect(matches("https://cursor.com/api/auth/me?ai-limits-read=other")).toHaveLength(0);
+    expect(matches(tagged("/api/usage-summary"))).toHaveLength(0);
+    expect(matches(`${tagged("/api/auth/me")}&extra=1`)).toHaveLength(0);
     expect(
-      filter.test(
-        `https://cursor.com/api/dashboard/get-sand-usage-status?ai-limits-read=${MARKER}`,
-      ),
-    ).toBe(true);
-    expect(filter.test("https://cursor.com/api/dashboard/get-sand-usage-status")).toBe(false);
-    expect(filter.test("https://cursor.com/api/auth/me?ai-limits-read=other")).toBe(false);
-    expect(filter.test(`https://cursor.com/api/usage-summary?ai-limits-read=${MARKER}`)).toBe(
-      false,
-    );
+      matches(`https://cursor.com/api/dashboard/get-sand-usage-status-extra?ai-limits-read=${MARKER}`),
+    ).toHaveLength(0);
+    expect(
+      matches(`https://evil.example/https://cursor.com/api/auth/me?ai-limits-read=${MARKER}`),
+    ).toHaveLength(0);
+  });
+
+  test("keeps each saved-read regex under Chrome's compiled limit", () => {
+    // Chrome compiles regexFilter with RE2, Latin-1, never-capture, and
+    // max_mem of 2048 bytes. Unless isUrlFilterCaseSensitive is set, the
+    // match is case-insensitive. RE2 2022-12-01 reproduces Chrome's published
+    // boundary (111 identical characters compile, 112 do not) and rejects the
+    // old nested alternation at a 32-character marker, case-sensitive or not.
+    // Each single-endpoint literal compiles, including a 64-character marker.
+    // This guard is that split: an alternation is the shape that went over
+    // budget, and a literal of this length did not.
+    const legacy = (marker: string) =>
+      `^https://cursor\\.com/api/(auth/me|dashboard/(get-sand-usage-status|get-credit-grants-balance|get-aggregated-usage-events))\\?ai-limits-read=${marker}$`;
+    const overBudget = (pattern: string) => pattern.includes("|");
+    const marker = "a".repeat(64);
+    expect(overBudget(legacy(marker))).toBe(true);
+    const filters = savedReadRegexFilters(marker);
+    expect(filters).toHaveLength(4);
+    expect(filters.every((pattern) => !overBudget(pattern))).toBe(true);
+    expect(Math.max(...filters.map((pattern) => pattern.length))).toBeLessThanOrEqual(144);
+    const auth = filters[0] ?? "";
+    expect(new RegExp(auth, "i").test(
+      `https://CURSOR.com/api/auth/me?ai-limits-read=${marker.toUpperCase()}`,
+    )).toBe(true);
   });
 
   test("the page function tags every request and asks for the account first", async () => {
@@ -858,9 +887,11 @@ describe("saved-account dashboard read", () => {
   });
 
   function bridge(result: unknown, isConnectionAccount = true) {
-    const inTab = vi.fn(async (_tabId: number, _filter: string, operation: () => Promise<unknown>) =>
-      operation(),
-    );
+    const inTab = vi.fn(async (
+      _tabId: number,
+      _filters: readonly string[],
+      operation: () => Promise<unknown>,
+    ) => operation());
     const executeScript = vi.fn(async () => [{ result }]);
     return {
       inTab,
@@ -890,7 +921,7 @@ describe("saved-account dashboard read", () => {
       credits: { ok: false, status: 403 },
       aggregated: { ok: true, value: {} },
     });
-    expect(inTab).toHaveBeenCalledWith(4, savedReadRegexFilter(MARKER), expect.any(Function));
+    expect(inTab).toHaveBeenCalledWith(4, savedReadRegexFilters(MARKER), expect.any(Function));
     expect(executeScript).toHaveBeenCalledWith({
       target: { tabId: 4 },
       world: "MAIN",

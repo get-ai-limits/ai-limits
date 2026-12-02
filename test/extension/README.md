@@ -65,7 +65,11 @@ A failing scenario writes `artifacts/extension/<scenario>.png`.
    service-worker usage read whose cookie header is the saved auth cookie
    plus the bot cookie, not the browser's page cookie. A usage read with no
    Origin and only the saved cookie is rejected, so skipping the rule does
-   not pass. The browser stays signed in as the other account.
+   not pass. An open cursor.com tab is left up during that refresh. The
+   saved account's tagged page read hits the four dashboard endpoints as
+   that account, and the tab's own untagged dashboard request stays the
+   browser's account. A log line that a rule was skipped fails the run.
+   The browser stays signed in as the other account.
 4. **log-out.** Log out on the site. The stand-in revokes every session tied
    to that browser's bot-protection cookie, so the saved sign-in ends and the
    card says so.
