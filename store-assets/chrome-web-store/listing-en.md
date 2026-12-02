@@ -126,8 +126,9 @@ AI Limits is an independent project by TiantianFlow. It is not affiliated with, 
   `cursor.com` or `chatgpt.com` requests from this extension's service worker
   outside any tab, and never touches the browser's own sign-in. For a saved
   Cursor account's Grok Bot, extra-credit and usage-detail values, one rule
-  instead matches only requests in one open cursor.com tab whose URL carries
-  a one-time marker that the extension's bundled read adds (see `scripting`),
+  per tagged request instead matches only requests in one open cursor.com tab
+  whose URL carries a one-time marker that the extension's bundled read adds
+  (see `scripting`),
   sets their Cookie header to that account's saved sign-in, drops any cookie
   returned, and is removed when the read ends. The page's own requests never
   match. No other request is changed.
