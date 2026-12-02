@@ -168,6 +168,19 @@ describe("overviewModel used-up state", () => {
     expect(model.plans[0]?.exhausted).toEqual({ reopensAt });
   });
 
+  test("names the headline pool, not the first window", () => {
+    const model = overviewModel({
+      now: NOW,
+      instances: [
+        instance("chatgpt:default", "chatgpt", {
+          metrics: [fiveHours(0.2, NOW + 60_000), weekly(0.8, NOW + 60_000)],
+        }),
+      ],
+    });
+
+    expect(model.plans[0]?.headlineMetricId).toBe("weekly");
+  });
+
   test("omits the reset when a blocking window has none", () => {
     const model = overviewModel({
       now: NOW,

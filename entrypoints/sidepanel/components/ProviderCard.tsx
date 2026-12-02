@@ -16,6 +16,7 @@ import type {
   UsageHistoryObservation,
 } from "../../../domain/public-protocol";
 import { Icon, type IconName } from "./Icon";
+import { PinButton } from "./PinButton";
 import { FullBarHelp, PoolCue } from "./PoolCue";
 import { InteractionBanner } from "./InteractionBanner";
 import { ProviderMark } from "./ProviderMark";
@@ -89,6 +90,8 @@ export interface ProviderCardProps {
     label: string;
     accessibleLabel: string;
     icon?: IconName;
+    /** A labelled repair, not the refresh icon. */
+    repair?: boolean;
     title?: string;
     focusKey?: string;
     onClick: () => void;
@@ -103,6 +106,19 @@ export interface ProviderCardProps {
   openDetailsFocusKey?: string;
   onOpenDetails?: () => void;
   onOpenHistory?: (metricId: string) => void;
+  /**
+   * Rendered under a compact row that already shows the identity. Skips the
+   * mark, name, instance, plan and heading, and keeps both actions.
+   */
+  embedded?: boolean;
+  /**
+   * A compact row already shows the labelled repair beside the disclosure.
+   * The expanded body then omits its own copy.
+   */
+  repairInBody?: boolean;
+  /** A full card in the pinned group. The star unpins it. */
+  pinned?: boolean;
+  onTogglePinned?: () => void;
 }
 
 export function ProviderCard({
@@ -128,6 +144,10 @@ export function ProviderCard({
   openDetailsFocusKey,
   onOpenDetails,
   onOpenHistory,
+  embedded = false,
+  repairInBody = false,
+  pinned = false,
+  onTogglePinned,
 }: ProviderCardProps) {
   const identitySuffix = instanceId.replace(/[^a-zA-Z0-9_-]/g, "-");
   const headingId = `provider-name-${identitySuffix}`;
@@ -148,6 +168,11 @@ export function ProviderCard({
             : l10n.t("status.noUsageYet"));
   const statusAttention =
     operation === "waiting_for_session" || stale || Boolean(attemptMessage);
+  // An embedded body sits under a row that already implies a fresh read, so
+  // the ordinary success label stays off. An in-progress read, a stale
+  // reading, or a failure still says so, because that line is the only place
+  // the age or the operation appears.
+  const showStatus = !embedded || statusAttention || operation !== undefined;
   const usedUpLabel =
     usedUp === undefined
       ? undefined
@@ -157,7 +182,15 @@ export function ProviderCard({
             when: formatDateTime(usedUp.reopensAt),
           });
 
-const identity = (
+  const statusChip = showStatus ? (
+    <span className="provider-card__status">
+      <StatusChip
+        label={statusLabel}
+        tone={statusAttention ? "attention" : "neutral"}
+      />
+    </span>
+  ) : null;
+  const identity = embedded ? null : (
     <>
       <ProviderMark providerId={providerId} size="sm" />
       <span
@@ -174,29 +207,41 @@ const identity = (
         </span>
       ) : null}
       {plan ? <span className="provider-card__plan">{plan}</span> : null}
-      <span className="provider-card__status">
-        <StatusChip
-          label={statusLabel}
-          tone={statusAttention ? "attention" : "neutral"}
-        />
-      </span>
+      {statusChip}
     </>
   );
 
   return (
     <article
+      id={pinned ? `pinned-card-${identitySuffix}` : undefined}
+      tabIndex={pinned ? -1 : undefined}
       className={usedUp ? "provider-card provider-card--used-up" : "provider-card"}
-      aria-label={
-        instanceLabel === name
-          ? name
-          : l10n.t("card.identityNamed", {
-              provider: name,
-              instance: instanceLabel,
-            })
-      }
+      {...(headingLevel === 3
+        ? {}
+        : {
+            "aria-label":
+              instanceLabel === name
+                ? name
+                : l10n.t("card.identityNamed", {
+                    provider: name,
+                    instance: instanceLabel,
+                  }),
+          })}
     >
       <header className="provider-card__header">
-        {onOpenDetails ? (
+        {embedded ? (
+          onOpenDetails ? (
+            <button
+              className="provider-card__details provider-card__view"
+              type="button"
+              aria-label={l10n.t("card.openDetails", { label: instanceLabel })}
+              data-focus-key={openDetailsFocusKey}
+              onClick={onOpenDetails}
+            >
+              <Icon name="external" />
+            </button>
+          ) : null
+        ) : onOpenDetails ? (
           <button
             className="provider-card__details provider-card__identity"
             type="button"
@@ -212,21 +257,46 @@ const identity = (
             {identity}
           </div>
         )}
+        {embedded ? statusChip : null}
+        {!embedded && onTogglePinned ? (
+          <PinButton
+            pinned={pinned}
+            label={
+              instanceLabel === name ? name : `${name} · ${instanceLabel}`
+            }
+            focusKey={`overview-pin-${instanceId}`}
+            onToggle={onTogglePinned}
+          />
+        ) : null}
         {action ? (
-          <button
-            className="provider-card__refresh"
-            type="button"
-            aria-label={action.accessibleLabel}
-            title={action.title ?? action.accessibleLabel}
-            data-focus-key={action.focusKey}
-            disabled={operation !== undefined}
-            onClick={action.onClick}
-          >
-            <Icon
-              name={action.icon ?? "refresh"}
-              className={operation ? "icon--spin" : ""}
-            />
-          </button>
+          action.repair !== true ? (
+            <button
+              className="provider-card__refresh"
+              type="button"
+              aria-label={action.accessibleLabel}
+              title={action.title ?? action.accessibleLabel}
+              data-focus-key={action.focusKey}
+              disabled={operation !== undefined}
+              onClick={action.onClick}
+            >
+              <Icon
+                name="refresh"
+                className={operation ? "icon--spin" : ""}
+              />
+            </button>
+          ) : repairInBody ? null : (
+            <button
+              className="button button--secondary provider-card__repair"
+              type="button"
+              aria-label={action.accessibleLabel}
+              title={action.title ?? action.accessibleLabel}
+              data-focus-key={action.focusKey}
+              disabled={operation !== undefined}
+              onClick={action.onClick}
+            >
+              <span aria-hidden="true">{action.label}</span>
+            </button>
+          )
         ) : null}
       </header>
 
@@ -261,7 +331,11 @@ const identity = (
                 </p>
               ) : null}
               {group.quotas.map((quota) => (
-                <PoolCue key={quota.id} role={quota.role} ageLabel={quota.ageLabel}>
+                <PoolCue
+                  key={quota.id}
+                  role={quota.role}
+                  ageLabel={quota.ageLabel}
+                >
                   <QuotaBars
                     {...quota}
                     mode={mode}

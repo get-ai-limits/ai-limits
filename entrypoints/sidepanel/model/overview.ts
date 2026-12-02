@@ -1,4 +1,5 @@
 import {
+  headlinePool,
   planExhaustion,
   providerPoolSpecs,
   type PlanExhaustion,
@@ -23,6 +24,11 @@ export interface OverviewPlan {
   hidden: boolean;
   exhausted?: { reopensAt?: number };
   pools: OverviewPool[];
+  /**
+   * The metric `headlinePool` picks for "how much room is left". Absent when
+   * the plan has no headline. The compact row reads this, not the first bar.
+   */
+  headlineMetricId?: string;
 }
 
 /** One usage pool of a plan, with how far its reading trails the snapshot. */
@@ -117,6 +123,7 @@ export function overviewModel(input: OverviewModelInput): OverviewModel {
     .filter((instance) => instance.access === "granted")
     .map((instance) => {
       const exhaustion = planUsedUp(instance, input.now);
+      const headline = headlinePool(instance.snapshot, input.now);
       return {
         instanceId: instance.id,
         providerKind: instance.providerKind,
@@ -131,6 +138,9 @@ export function overviewModel(input: OverviewModelInput): OverviewModel {
             }
           : {}),
         pools: overviewPools(instance.snapshot),
+        ...(headline === undefined
+          ? {}
+          : { headlineMetricId: headline.metric.id }),
       };
     });
 

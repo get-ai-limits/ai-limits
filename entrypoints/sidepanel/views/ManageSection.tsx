@@ -42,6 +42,7 @@ export function ManageSection({
   onReconnectInstance,
   onReplaceApiKey,
   onAddAccount,
+  addAccountUnavailable,
   onDisconnectInstance,
 }: {
   providerKind: ProviderKind;
@@ -53,8 +54,14 @@ export function ManageSection({
   onSetInstanceHidden: (instanceId: ProviderInstanceId, hidden: boolean) => void;
   onReconnectInstance: (instanceId: ProviderInstanceId) => void;
   onReplaceApiKey: (instanceId: ProviderInstanceId) => void;
-  /** Absent when this provider cannot take another account. */
+  /** Absent when this provider cannot take another account right now. */
   onAddAccount?: () => void;
+  /**
+   * Why Add account is absent. The one-account sentence is only for a
+   * provider that holds a single account. A multiple provider that cannot
+   * be created right now says nothing.
+   */
+  addAccountUnavailable?: "single-account" | "cannot-create";
   onDisconnectInstance: (instanceId: ProviderInstanceId) => void;
 }) {
   const sectionRef = useRef<HTMLElement>(null);
@@ -392,6 +399,8 @@ export function ManageSection({
         >
           {l10n.t("connections.addAccount")}
         </button>
+      ) : addAccountUnavailable === "single-account" ? (
+        <p className="provider-manage__single">{l10n.t("connections.oneAccountOnly")}</p>
       ) : null}
     </section>
   );

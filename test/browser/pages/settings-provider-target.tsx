@@ -10,7 +10,7 @@ import { createFixtureState } from "../../../providers/fixtures";
 const NOW = Date.UTC(2026, 10, 26, 16);
 
 createRoot(document.getElementById("root")!).render(
-  <main style={{ width: 400 }}>
+  <main>
     <Cockpit
       state={createFixtureState(NOW)}
       now={NOW}
