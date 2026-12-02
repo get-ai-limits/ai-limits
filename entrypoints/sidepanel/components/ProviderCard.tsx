@@ -15,8 +15,8 @@ import type {
   QuotaMetric,
   UsageHistoryObservation,
 } from "../../../domain/public-protocol";
-import { helpPageUrl } from "../../../i18n/presentation";
 import { Icon, type IconName } from "./Icon";
+import { FullBarHelp, PoolCue } from "./PoolCue";
 import { InteractionBanner } from "./InteractionBanner";
 import { ProviderMark } from "./ProviderMark";
 import { QuotaBars, type QuotaSegmentView } from "./QuotaBars";
@@ -157,19 +157,6 @@ export function ProviderCard({
             when: formatDateTime(usedUp.reopensAt),
           });
 
-  const ROLE_ICONS: Partial<Record<PoolRole, IconName>> = {
-  gate: "lock",
-  lane: "fork",
-  overflow: "wallet",
-};
-
-function roleName(role: PoolRole | undefined): string | undefined {
-  if (role === "gate") return l10n.t("quota.roleGate");
-  if (role === "lane") return l10n.t("quota.roleLane");
-  if (role === "overflow") return l10n.t("quota.roleOverflow");
-  return undefined;
-}
-
 const identity = (
     <>
       <ProviderMark providerId={providerId} size="sm" />
@@ -273,49 +260,23 @@ const identity = (
                   {group.description}
                 </p>
               ) : null}
-              {group.quotas.map((quota) => {
-                const icon = quota.role ? ROLE_ICONS[quota.role] : undefined;
-                const name = roleName(quota.role);
-                const cue = Boolean((icon && name) || quota.ageLabel);
-                return (
-                  <div className="provider-card__pool" key={quota.id}>
-                    {cue ? (
-                      <div className="provider-card__pool-cue">
-                        {icon && name ? (
-                          <span className="provider-card__role" role="img" aria-label={name}>
-                            <Icon name={icon} />
-                          </span>
-                        ) : null}
-                        {quota.ageLabel ? (
-                          <span className="provider-card__pool-age">{quota.ageLabel}</span>
-                        ) : null}
-                      </div>
-                    ) : null}
-                    <QuotaBars
-                      {...quota}
-                      mode={mode}
-                      historyLabel={l10n.t("quota.historyNamed", {
-                        instance: instanceLabel,
-                        label: quota.label,
-                      })}
-                      historyFocusKey={`provider-history-${instanceId}-${quota.id}`}
-                      onOpenHistory={onOpenHistory}
-                    />
-                  </div>
-                );
-              })}
+              {group.quotas.map((quota) => (
+                <PoolCue key={quota.id} role={quota.role} ageLabel={quota.ageLabel}>
+                  <QuotaBars
+                    {...quota}
+                    mode={mode}
+                    historyLabel={l10n.t("quota.historyNamed", {
+                      instance: instanceLabel,
+                      label: quota.label,
+                    })}
+                    historyFocusKey={`provider-history-${instanceId}-${quota.id}`}
+                    onOpenHistory={onOpenHistory}
+                  />
+                </PoolCue>
+              ))}
             </section>
           ))}
-          <p className="provider-card__full-bar">
-            <a
-              href={helpPageUrl(l10n.t("quota.whatFullMeansAnchor"))}
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              <Icon name="info" />
-              {l10n.t("quota.whatFullMeans")}
-            </a>
-          </p>
+          <FullBarHelp />
         </div>
       ) : null}
 

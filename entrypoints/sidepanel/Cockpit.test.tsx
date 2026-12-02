@@ -1341,6 +1341,57 @@ describe("Cockpit", () => {
     expect(claude.queryByText(/ago$/)).not.toBeInTheDocument();
   });
 
+  it("shows the same pool cue and trailing age on the provider page", () => {
+    const hour = 60 * 60 * 1_000;
+    const state = createFixtureState(NOW);
+    const cursor = state.instances.find(
+      (instance) => instance.providerKind === "cursor",
+    )!;
+    cursor.snapshot!.fetchedAt = NOW;
+    cursor.snapshot!.metrics.push({
+      type: "quota",
+      id: "other-models-monthly",
+      label: "Other models",
+      scope: "model",
+      usedRatio: 0.2,
+      observedAt: NOW,
+    });
+    for (const metric of cursor.snapshot!.metrics) {
+      if (metric.id === "monthly") metric.observedAt = NOW - 3 * hour;
+    }
+    const claude = state.instances.find(
+      (instance) => instance.providerKind === "claude",
+    )!;
+    claude.snapshot!.metrics.push({
+      type: "quota",
+      id: "weekly-scoped-opus",
+      label: "Opus",
+      scope: "model",
+      usedRatio: 0.3,
+    });
+    claude.snapshot!.usageGroups![0]!.metricIds.push("weekly-scoped-opus");
+
+    renderCockpit(state);
+    fireEvent.click(screen.getByRole("button", { name: "Open Cursor details" }));
+
+    const page = within(screen.getByRole("region", { name: "Cursor detail" }));
+    expect(page.getAllByRole("img", { name: "One lane" }).length).toBeGreaterThan(0);
+    expect(page.getAllByText("3 h ago")).toHaveLength(1);
+    expect(page.getByRole("link", { name: "What 100% means" })).toHaveAttribute(
+      "href",
+      "https://get-ai-limits.com/connections/#what-100-means",
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "Overview" }));
+    fireEvent.click(screen.getByRole("button", { name: "Open Claude details" }));
+    const claudePage = within(screen.getByRole("region", { name: "Claude detail" }));
+    expect(claudePage.getByRole("img", { name: "Blocks the plan" })).toBeVisible();
+    // A side allowance is shown and counted out, so it carries no icon.
+    expect(claudePage.queryByRole("img", { name: "One lane" })).not.toBeInTheDocument();
+    expect(claudePage.queryByRole("img", { name: "Overflow" })).not.toBeInTheDocument();
+    expect(claudePage.getAllByRole("img", { name: "Blocks the plan" })).toHaveLength(1);
+  });
+
   it("renders a trailing pool's age in minutes under an hour and hours after that", () => {
     const minute = 60_000;
     const hour = 60 * minute;

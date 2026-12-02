@@ -17,6 +17,7 @@ import { PageHeader } from "../components/PageHeader";
 import type { ProviderCardProps } from "../components/ProviderCard";
 import { ProviderMark } from "../components/ProviderMark";
 import { DetailTables } from "../components/DetailTables";
+import { FullBarHelp, PoolCue } from "../components/PoolCue";
 import { QuotaBars } from "../components/QuotaBars";
 import { StatusChip } from "../components/StatusChip";
 import type { ProviderDeepLink } from "../navigation";
@@ -251,25 +252,27 @@ function AccountSection({
                           `provider-history-${provider.instanceId}-${quota.id}`;
 
                         return (
-                          <QuotaBars
-                            key={quota.id}
-                            {...quota}
-                            mode={provider.mode}
-                            historyLabel={l10n.t("quota.historyNamed", {
-                              instance: provider.instanceLabel,
-                              label: quota.label,
-                            })}
-                            historyFocusKey={historyFocusKey}
-                            onOpenHistory={(metricId) =>
-                              onOpenHistory(
-                                provider.instanceId,
-                                metricId,
-                                historyFocusKey,
-                              )
-                            }
-                          />
+                          <PoolCue key={quota.id} role={quota.role} ageLabel={quota.ageLabel}>
+                            <QuotaBars
+                              {...quota}
+                              mode={provider.mode}
+                              historyLabel={l10n.t("quota.historyNamed", {
+                                instance: provider.instanceLabel,
+                                label: quota.label,
+                              })}
+                              historyFocusKey={historyFocusKey}
+                              onOpenHistory={(metricId) =>
+                                onOpenHistory(
+                                  provider.instanceId,
+                                  metricId,
+                                  historyFocusKey,
+                                )
+                              }
+                            />
+                          </PoolCue>
                         );
                       })}
+                      <FullBarHelp />
                     </div>
                   ) : null}
                   {group.values.length ? (

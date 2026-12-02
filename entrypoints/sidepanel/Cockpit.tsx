@@ -299,6 +299,33 @@ function withPoolCue(
   return role === undefined ? view : { ...view, role };
 }
 
+/**
+ * The model's pool age, on every window of a pool that trails the read.
+ * The same labels the Overview and the provider page show.
+ */
+export function withPoolAges<T extends ProviderCardProps>(
+  card: T,
+  pools: readonly { metricIds: readonly string[]; ageMs?: number }[],
+): T {
+  const ageByMetric = new Map<string, string>();
+  for (const pool of pools) {
+    if (pool.ageMs === undefined || pool.ageMs <= 0) continue;
+    const label = poolAgeLabel(pool.ageMs);
+    for (const id of pool.metricIds) ageByMetric.set(id, label);
+  }
+  if (ageByMetric.size === 0) return card;
+  return {
+    ...card,
+    usageGroups: card.usageGroups.map((group) => ({
+      ...group,
+      quotas: group.quotas.map((quota) => {
+        const ageLabel = ageByMetric.get(quota.id);
+        return ageLabel === undefined ? quota : { ...quota, ageLabel };
+      }),
+    })),
+  };
+}
+
 /** A pool's own muted age. Under an hour stays in minutes; a day and over uses days. */
 export function poolAgeLabel(ageMs: number): string {
   const minutes = Math.floor(ageMs / 60_000);
@@ -910,24 +937,31 @@ export function Cockpit({
           : l10n.t("common.overview");
   const providerAccounts =
     view.name === "provider"
-      ? state.instances.flatMap((instance) =>
-          instance.providerKind === view.providerKind &&
-          instance.access === "granted"
-            ? [
-                withSignInSwitch(
-                  providerView(
-                    instance,
-                    mode,
-                    now,
-                    labelsByInstance.get(instance.id)!,
-                    providerAvailability(state, instance.providerKind)
-                      .recoveryGuidance,
-                  ),
+      ? state.instances.flatMap((instance) => {
+          if (
+            instance.providerKind !== view.providerKind ||
+            instance.access !== "granted"
+          ) {
+            return [];
+          }
+          const plan = overview.plans.find((candidate) => candidate.instanceId === instance.id);
+          return [
+            withPoolAges(
+              withSignInSwitch(
+                providerView(
                   instance,
+                  mode,
+                  now,
+                  labelsByInstance.get(instance.id)!,
+                  providerAvailability(state, instance.providerKind)
+                    .recoveryGuidance,
                 ),
-              ]
-            : [],
-        )
+                instance,
+              ),
+              plan?.pools ?? [],
+            ),
+          ];
+        })
       : [];
   const manageAccounts =
     view.name === "provider"
