@@ -202,7 +202,8 @@ describe("Add provider and first run share the picker", () => {
 
     expect(
       screen.getByRole("heading", { name: "Connect your providers" }),
-    ).toBeVisible();
+    ).toHaveFocus();
+    expect(document.querySelector(".open-source-footer")).not.toBeInTheDocument();
     expect(screen.getByRole("searchbox", { name: "Search providers" })).toBeVisible();
     expect(screen.getByRole("region", { name: "Subscriptions" })).toBeVisible();
     expect(screen.getByRole("region", { name: "API keys" })).toBeVisible();

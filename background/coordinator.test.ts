@@ -590,10 +590,13 @@ describe("instance coordinator", () => {
     );
 
     const stored = (await connectionRepository.get(cursor))!;
-    expect(stored.savedSignInEnds).toEqual([recent, NOW + 1, NOW + 2]);
+    // The first failure is the transition out of the last good read. The
+    // identical failure after it observes the same ending and does not count.
+    expect(stored.savedSignInEnds).toEqual([recent, NOW + 1]);
     expect(stored.savedSignInEnds).not.toContain(stale);
+    expect(stored.savedSignInEnds).not.toContain(NOW + 2);
     const view = projectAppViewState(await loadInstanceAppState(), new Set(), NOW + 3);
-    expect(view.instances[0]?.savedSignInEnds).toBe(3);
+    expect(view.instances[0]?.savedSignInEnds).toBe(2);
     expect(JSON.stringify(view)).not.toContain(String(recent));
 
     const { usageRepository } = await import("../storage/repository");

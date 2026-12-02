@@ -96,6 +96,7 @@ describe("compact row", () => {
     expect(main).not.toContainElement(repair);
     expect(disclosure).not.toContainElement(repair);
     expect(repair).toHaveClass("compact-row__repair");
+    expect(repair.querySelector('[data-icon="key"]')).not.toBeNull();
     expect(disclosure).toHaveAttribute("aria-expanded", "false");
   });
 
@@ -273,6 +274,13 @@ describe("compact row", () => {
   test("says there is no usage yet instead of zero percent", () => {
     render(<Row reading={card({ hasSnapshot: false, usageGroups: [] })} headline={undefined} />);
     expect(screen.getByRole("button", { name: /ChatGPT/ })).toHaveTextContent("No usage yet");
+  });
+
+  test("drops the plan label when the plan is used up", () => {
+    render(<Row reading={card({ plan: "Plus", usedUp: { reopensAt: NOW + 3_600_000 } })} />);
+    const row = screen.getByRole("article", { name: /ChatGPT/ });
+    expect(row.querySelector(".compact-row__plan")).toBeNull();
+    expect(row).not.toHaveTextContent("Plus");
   });
 
   test("ellipsizes a long identity while the button keeps the full name", () => {

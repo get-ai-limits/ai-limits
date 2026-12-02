@@ -8,7 +8,7 @@
   --surface: #ffffff;
   --surface-muted: #f5f5f5;
   --text: #171717;
-  --text-muted: #737373;
+  --text-muted: #6b6b6b;
   --border: #e5e5e5;
   --quota: #8064e8;
   --quota-soft: #ede9fe;
@@ -1395,10 +1395,6 @@ section[aria-labelledby="overview-title"] .provider-list {
   background: var(--surface-muted);
 }
 
-.compact-row--used-up .compact-row__identity {
-  opacity: 0.62;
-}
-
 .compact-row__header {
   display: flex;
   flex-wrap: wrap;
@@ -1452,6 +1448,7 @@ section[aria-labelledby="overview-title"] .provider-list {
 
 .compact-row__name {
   min-width: 0;
+  flex: 1 1 auto;
   overflow: hidden;
   color: var(--text);
   font-size: 13px;
@@ -1460,10 +1457,15 @@ section[aria-labelledby="overview-title"] .provider-list {
   white-space: nowrap;
 }
 
+/* The plan gives way before the account name: it shrinks and ellipsizes
+   first, and the name keeps the remaining width. */
 .compact-row__plan {
-  flex: 0 0 auto;
+  min-width: 0;
+  flex: 0 1 auto;
+  overflow: hidden;
   color: var(--text-muted);
   font-size: 10px;
+  text-overflow: ellipsis;
   white-space: nowrap;
 }
 
@@ -1780,14 +1782,24 @@ section[aria-labelledby="overview-title"] .provider-list {
 
 .provider-card__repair,
 .compact-row__repair {
+  display: inline-flex;
   min-width: 44px;
   min-height: 44px;
   flex: 0 0 auto;
+  align-items: center;
+  gap: 4px;
   margin: 6px 6px 6px 0;
   padding: 0 10px;
   border-color: color-mix(in srgb, var(--warm) 55%, var(--border));
   color: var(--warm);
   white-space: nowrap;
+}
+
+.provider-card__repair .icon,
+.compact-row__repair .icon {
+  width: 14px;
+  height: 14px;
+  flex: 0 0 auto;
 }
 
 .compact-row__repair {
@@ -2240,9 +2252,17 @@ section[aria-labelledby="overview-title"] .provider-list {
   box-shadow: 0 1px 2px rgb(23 23 23 / 4%);
 }
 
-.arrange-row--hidden .provider-mark-frame,
-.arrange-row--hidden .arrange-row__label {
-  opacity: 0.5;
+.arrange-row__label {
+  display: flex;
+  min-width: 0;
+  align-items: baseline;
+  gap: 6px;
+}
+
+.arrange-row__hidden {
+  color: var(--text-muted);
+  font-size: 11px;
+  font-weight: 650;
 }
 
 .arrange-row--dragging {

@@ -171,7 +171,8 @@ overview:
   show: Show
   showNamed: "Show {label}"
   allHiddenTitle: Every provider is hidden
-  allHiddenCopy: "They keep refreshing. Show them in Arrange or Manage."
+  allHiddenCopy: "They keep refreshing. Show them here or in Arrange or Manage."
+  hiddenMark: Hidden
   showAll: Show all
   usedUp: Used up
   movedTo: "{label} moved to position {position} of {total}."

@@ -111,6 +111,8 @@ function pinTest() {
 
   const pinned = document.querySelector(".pinned-group")!;
   expect(within(pinned as HTMLElement).getByRole("button", { name: "Unpin Claude" })).toBeVisible();
+  // A fresh pinned card does not repeat the row's ordinary freshness line.
+  expect(within(pinned as HTMLElement).queryByText("Updated just now")).not.toBeInTheDocument();
   expect(overviewCardNames()).toEqual(["ChatGPT"]);
   const placeholder = screen.getByRole("button", { name: "Show pinned Claude" });
   expect(placeholder).toHaveTextContent("Claude · pinned");
@@ -169,7 +171,7 @@ describe("provider arrangement", () => {
     ).toBeVisible();
     expect(
       screen.getByText(
-        "They keep refreshing. Show them in Arrange or Manage.",
+        "They keep refreshing. Show them here or in Arrange or Manage.",
       ),
     ).toBeVisible();
     expect(screen.queryByText("2 hidden")).toBeNull();
@@ -183,13 +185,13 @@ describe("provider arrangement", () => {
 
   it("names Arrange and Manage, not Settings, in both locales", () => {
     expect(l10n.t("overview.allHiddenCopy")).toBe(
-      "They keep refreshing. Show them in Arrange or Manage.",
+      "They keep refreshing. Show them here or in Arrange or Manage.",
     );
     expect(l10n.t("overview.allHiddenCopy")).not.toMatch(/Settings/);
     installI18nLocale("zh_CN");
     try {
       expect(l10n.t("overview.allHiddenCopy")).toBe(
-        "它们会继续刷新。可在排列或管理中重新显示。",
+        "它们会继续刷新。可在这里、排列或管理中重新显示。",
       );
       expect(l10n.t("overview.allHiddenCopy")).not.toMatch(/设置/);
     } finally {
@@ -209,6 +211,9 @@ describe("provider arrangement", () => {
     expect(screen.getByText("1 hidden")).toBeInTheDocument();
     const claude = screen.getByRole("button", { name: /^Expand Claude/ }).closest("article")!;
     expect(claude).toHaveClass("compact-row--used-up");
+    // A used-up row keeps the account and drops the plan label.
+    expect(claude.querySelector(".compact-row__plan")).toBeNull();
+    expect(claude).not.toHaveTextContent("Max");
     expect(within(claude).getByText(/^Resets /)).toBeVisible();
     expect(within(claude).queryByRole("meter")).toBeNull();
     expect(screen.getByRole("button", { name: "Show Kimi" })).toBeInTheDocument();
@@ -313,7 +318,7 @@ describe("provider arrangement", () => {
     expect(
       within(screen.getAllByRole("list")[0]!)
         .getAllByRole("listitem")
-        .map((row) => row.textContent),
+        .map((row) => row.textContent?.replace("Hidden", "").trim()),
     ).toEqual(["ChatGPT", "Claude", "Kimi"]);
     expect(
       screen.getByRole("switch", { name: "Show Claude on Overview" }),
@@ -344,6 +349,13 @@ describe("provider arrangement", () => {
 
     fireEvent.click(screen.getByRole("switch", { name: "Show ChatGPT on Overview" }));
     expect(onSetInstanceHidden).toHaveBeenCalledWith("chatgpt:default", true);
+    // A hidden row stays full contrast and says so, with the switch off.
+    const hiddenRow = screen
+      .getByRole("switch", { name: "Show Claude on Overview" })
+      .closest(".arrange-row")!;
+    expect(hiddenRow).toHaveTextContent("Hidden");
+    expect(hiddenRow.querySelector(".arrange-row__hidden")).toHaveTextContent("Hidden");
+    expect(getComputedStyle(hiddenRow).opacity).not.toBe("0.5");
 
     fireEvent.click(done);
     expect(screen.getByRole("button", { name: "Arrange providers" })).toHaveFocus();

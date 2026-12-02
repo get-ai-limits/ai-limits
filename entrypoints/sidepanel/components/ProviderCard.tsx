@@ -46,6 +46,10 @@ export interface MetricValueView {
   id: string;
   label: string;
   value: string;
+  /** From `poolRoles`. Overflow draws the wallet; `side` draws no icon. */
+  role?: PoolRole;
+  /** Set when this balance or counter was read earlier than the card. */
+  ageLabel?: string;
 }
 
 export interface UsageGroupView {
@@ -168,11 +172,12 @@ export function ProviderCard({
             : l10n.t("status.noUsageYet"));
   const statusAttention =
     operation === "waiting_for_session" || stale || Boolean(attemptMessage);
-  // An embedded body sits under a row that already implies a fresh read, so
-  // the ordinary success label stays off. An in-progress read, a stale
-  // reading, or a failure still says so, because that line is the only place
-  // the age or the operation appears.
-  const showStatus = !embedded || statusAttention || operation !== undefined;
+  // A compact body and a pinned Overview card both sit where a fresh read is
+  // already implied, so the ordinary success label stays off. An in-progress
+  // read, a stale reading, or a failure still says so. A provider page keeps
+  // the label: it is the only place that page says when it was read.
+  const showStatus =
+    (!embedded && !pinned) || statusAttention || operation !== undefined;
   const usedUpLabel =
     usedUp === undefined
       ? undefined
@@ -294,6 +299,7 @@ export function ProviderCard({
               disabled={operation !== undefined}
               onClick={action.onClick}
             >
+              <Icon name="key" />
               <span aria-hidden="true">{action.label}</span>
             </button>
           )
@@ -363,10 +369,16 @@ export function ProviderCard({
             {l10n.t("card.countersAndBalances")}
           </h3>
           {values.map((metric) => (
-            <div className="credit-row" key={metric.id}>
-              <span>{metric.label}</span>
-              <strong>{metric.value}</strong>
-            </div>
+            <PoolCue
+              key={metric.id}
+              role={metric.role}
+              ageLabel={metric.ageLabel}
+            >
+              <div className="credit-row">
+                <span>{metric.label}</span>
+                <strong>{metric.value}</strong>
+              </div>
+            </PoolCue>
           ))}
         </section>
       ) : null}

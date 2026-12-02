@@ -147,7 +147,9 @@ export function CompactRow({
           <span className="compact-row__identity">
             <ProviderMark providerId={card.providerId} size="sm" />
             <span className="compact-row__name">{identity}</span>
-            {card.plan ? <span className="compact-row__plan">{card.plan}</span> : null}
+            {card.plan && !card.usedUp ? (
+              <span className="compact-row__plan">{card.plan}</span>
+            ) : null}
           </span>
           <span className="compact-row__reading">
             {card.usedUp || !headline || ("type" in headline) ? null : (
@@ -193,6 +195,7 @@ export function CompactRow({
             disabled={card.operation !== undefined}
             onClick={card.action.onClick}
           >
+            <Icon name="key" />
             <span aria-hidden="true">{card.action.label}</span>
           </button>
         ) : null}

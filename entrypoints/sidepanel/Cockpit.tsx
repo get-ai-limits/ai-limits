@@ -294,11 +294,23 @@ function balanceView(
   };
 }
 
-function withPoolCue(
-  view: QuotaView,
+function withPoolCue<T extends { role?: PoolRole }>(
+  view: T,
   role: PoolRole | undefined,
-): QuotaView {
+): T {
   return role === undefined ? view : { ...view, role };
+}
+
+/** A balance or counter read earlier than the card, labelled like a pool. */
+function valueAgeLabel(
+  metric: { observedAt?: number },
+  fetchedAt: number,
+): string | undefined {
+  if (metric.observedAt === undefined || metric.observedAt >= fetchedAt) {
+    return undefined;
+  }
+  const ageMs = fetchedAt - metric.observedAt;
+  return ageMs > 0 ? poolAgeLabel(ageMs) : undefined;
 }
 
 /**
@@ -316,14 +328,17 @@ export function withPoolAges<T extends ProviderCardProps>(
     for (const id of pool.metricIds) ageByMetric.set(id, label);
   }
   if (ageByMetric.size === 0) return card;
+  const aged = (metric: { id: string; ageLabel?: string }) => {
+    const ageLabel = ageByMetric.get(metric.id);
+    return ageLabel === undefined ? metric : { ...metric, ageLabel };
+  };
   return {
     ...card,
+    values: card.values.map(aged),
     usageGroups: card.usageGroups.map((group) => ({
       ...group,
-      quotas: group.quotas.map((quota) => {
-        const ageLabel = ageByMetric.get(quota.id);
-        return ageLabel === undefined ? quota : { ...quota, ageLabel };
-      }),
+      quotas: group.quotas.map(aged),
+      values: group.values.map(aged),
     })),
   };
 }
@@ -450,16 +465,34 @@ export function providerView(
           ),
         )
     : [];
+  const valueWithCue = (
+    metric: CounterMetric | BalanceMetric,
+    view: MetricValueView,
+  ): MetricValueView => {
+    const ageLabel = valueAgeLabel(metric, snapshot!.fetchedAt);
+    return withPoolCue(
+      ageLabel === undefined ? view : { ...view, ageLabel },
+      roles[metric.id],
+    );
+  };
   const values = snapshot?.metrics
     ? [
         ...counterMetrics(snapshot).map((metric) =>
-          counterView(provider.providerKind, metric),
+          valueWithCue(
+            metric,
+            counterView(provider.providerKind, metric),
+          ),
         ),
         ...balanceMetrics(snapshot)
           .filter((metric) =>
             shouldDisplayBalance(provider.providerKind, metric.value),
           )
-          .map((metric) => balanceView(provider.providerKind, metric)),
+          .map((metric) =>
+            valueWithCue(
+              metric,
+              balanceView(provider.providerKind, metric),
+            ),
+          ),
       ]
     : [];
   const plan = localizePlanLabel(provider.providerKind, snapshot?.planLabel);

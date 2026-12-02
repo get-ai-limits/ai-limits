@@ -284,7 +284,14 @@ export function ArrangeList({ items, onReorder, onSetHidden }: ArrangeListProps)
                   <Icon name="grip" />
                 </button>
                 <ProviderMark providerId={item.providerKind} size="sm" />
-                <span className="arrange-row__label">{item.label}</span>
+                <span className="arrange-row__label">
+                  {item.label}
+                  {item.hidden ? (
+                    <span className="arrange-row__hidden">
+                      {l10n.t("overview.hiddenMark")}
+                    </span>
+                  ) : null}
+                </span>
                 <label className="settings-toggle__control arrange-row__toggle">
                   <input
                     type="checkbox"

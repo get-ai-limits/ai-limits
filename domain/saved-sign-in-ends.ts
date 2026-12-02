@@ -26,13 +26,19 @@ export function pruneSavedSignInEnds(
 }
 
 /**
- * A refresh of an account that has (or had) a saved copy ends with the browser
- * signed out, or signed in to someone else, and no working copy remains.
- * A failure that still leaves a copy is not an end. The categories already
- * exist; nothing new is added.
+ * A refresh of an account that has a saved copy ends with the browser signed
+ * out, or signed in to someone else, and no working copy remains. One ending
+ * is that transition: the last good read was a success, and this refresh is
+ * the first failure that leaves no copy. A later identical failure observes
+ * the same ending again and does not count. A failure that still leaves a
+ * copy is not an end. A success in between opens the next transition. The
+ * categories already exist; nothing new is added.
  */
 export function savedSignInEnded(
-  instance: Pick<ProviderInstanceRecord, "readSource" | "savedSignInEnds">,
+  instance: Pick<
+    ProviderInstanceRecord,
+    "readSource" | "savedSignInEnds" | "lastAttempt"
+  >,
   outcome: ProviderRefreshOutcome,
   savedCopyRemains: boolean,
 ): boolean {
@@ -41,15 +47,18 @@ export function savedSignInEnded(
   if (outcome.category !== "signed_out" && outcome.category !== "other_account") {
     return false;
   }
-  return (
-    instance.readSource !== undefined ||
-    (instance.savedSignInEnds?.length ?? 0) > 0
-  );
+  // No successful read has ever established a copy, so nothing ended.
+  if (instance.readSource === undefined) return false;
+  // The previous refresh already recorded this lost copy.
+  return instance.lastAttempt?.outcome.kind !== "failure";
 }
 
 /** The account's ends after this refresh, pruned to the window. */
 export function nextSavedSignInEnds(
-  instance: Pick<ProviderInstanceRecord, "readSource" | "savedSignInEnds">,
+  instance: Pick<
+    ProviderInstanceRecord,
+    "readSource" | "savedSignInEnds" | "lastAttempt"
+  >,
   outcome: ProviderRefreshOutcome,
   finishedAt: number,
   savedCopyRemains: boolean,
