@@ -1425,6 +1425,7 @@ describe("Cockpit", () => {
     claude.snapshot!.usageGroups![0]!.metricIds.push("weekly-scoped-opus");
 
     renderCockpit(state);
+    expandOverview("Cursor");
     fireEvent.click(screen.getByRole("button", { name: "Open Cursor details" }));
 
     const page = within(screen.getByRole("region", { name: "Cursor detail" }));
@@ -1436,6 +1437,7 @@ describe("Cockpit", () => {
     );
 
     fireEvent.click(screen.getByRole("button", { name: "Overview" }));
+    expandOverview("Claude");
     fireEvent.click(screen.getByRole("button", { name: "Open Claude details" }));
     const claudePage = within(screen.getByRole("region", { name: "Claude detail" }));
     expect(claudePage.getByRole("img", { name: "Blocks the plan" })).toBeVisible();
@@ -4432,6 +4434,7 @@ describe("Cockpit", () => {
         onConnectProvider={vi.fn()}
       />,
     );
+    expandAll();
 
     expect(screen.getByText("No saved sign-in.")).toBeVisible();
     expect(screen.queryByText("The saved sign-in ended.")).not.toBeInTheDocument();
