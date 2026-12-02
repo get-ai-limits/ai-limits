@@ -686,6 +686,17 @@ async function liveCursor(context) {
   });
 }
 
+/** Refresh lives in the expanded card, not on the compact row. */
+async function expandCard(card) {
+  const disclosure = card.locator("button[aria-expanded]").first();
+  if ((await disclosure.getAttribute("aria-expanded")) !== "true") {
+    await disclosure.click();
+  }
+  await disclosure.getAttribute("aria-expanded").then((value) => {
+    if (value !== "true") throw new Error("the compact row did not expand");
+  });
+}
+
 function assertSavedExcludesBotCookies(groups) {
   if (groups.length === 0) throw new Error("no saved sign-in");
   for (const names of groups) {
@@ -794,6 +805,7 @@ async function runStory(context, panel, errors, standIn, through) {
     }
     const watched = watchSavedSessionRule(context);
     const card = panel.locator("article", { hasText: "Pro" }).first();
+    await expandCard(card);
     await card.getByRole("button", { name: /^Refresh / }).click();
     const hit = await waitForUsage(standIn, mark, "synthetic-cursor-1");
     if (hit.origin || hit.secFetchSite !== "none") {
@@ -829,6 +841,7 @@ async function runStory(context, panel, errors, standIn, through) {
     await page.close().catch(() => undefined);
     const mark = standIn.requests().length;
     const card = panel.locator("article", { hasText: "Pro" }).first();
+    await expandCard(card);
     await card.getByRole("button", { name: /^Refresh / }).click();
     await waitForStatus(standIn, mark, "/api/usage-summary", 401);
     // The ended sentence is on the account whose saved copy was rejected.
