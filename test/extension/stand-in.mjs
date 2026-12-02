@@ -88,6 +88,7 @@ export function publicRequestLog(entries) {
     authCookie: Boolean(entry.authCookie),
     pageCookie: Boolean(entry.pageCookie),
     botCookie: Boolean(entry.botCookie),
+    tagged: Boolean(entry.tagged),
   }));
 }
 
@@ -538,6 +539,7 @@ export async function startStandIn() {
       host,
       method: req.method,
       path: url.pathname,
+      tagged: url.searchParams.has("ai-limits-read"),
       origin: typeof req.headers.origin === "string" ? req.headers.origin : "",
       secFetchSite: req.headers["sec-fetch-site"] ?? "",
       ...cookieFlags(typeof req.headers.cookie === "string" ? req.headers.cookie : ""),

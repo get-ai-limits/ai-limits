@@ -712,17 +712,22 @@ async function shot(page, name) {
 async function runStory(context, panel, errors, standIn, through) {
   const results = [];
   const wanted = new Set(STORY.slice(0, STORY.indexOf(through) + 1));
+  const skipped = watchSkippedRules(context);
+  await assertSavedReadRegexBudget(context);
   let seenErrors = 0;
   const record = async (name, fn) => {
     if (!wanted.has(name)) return;
     try {
       await fn();
+      await skipped.assertClear(panel);
       if (errors.length > seenErrors) throw new Error(`side panel error: ${errors[seenErrors]}`);
       seenErrors = errors.length;
       results.push({ name, pass: true });
       console.log(`✓ ${name}`);
     } catch (error) {
-      const message = error instanceof Error ? error.message : String(error);
+      const skip = await skipped.pending(panel);
+      const base = error instanceof Error ? error.message : String(error);
+      const message = skip && !base.includes(skip) ? `${base} (${skip})` : base;
       const screenshot = await shot(panel, name).catch(() => undefined);
       results.push({ name, pass: false, message, screenshot });
       console.log(`✗ ${name}`);
@@ -778,7 +783,15 @@ async function runStory(context, panel, errors, standIn, through) {
 
   await record("replay", async () => {
     if (stop()) throw new Error("skipped because an earlier scenario failed");
+    const dash = await context.newPage();
+    dash.setDefaultTimeout(20_000);
     const mark = standIn.requests().length;
+    await dash.goto("https://cursor.com/dashboard", { waitUntil: "domcontentloaded" });
+    await dash.getByRole("heading", { name: "Dashboard" }).waitFor({ timeout: 15_000 });
+    const pageLoad = standIn.requests().slice(mark).find((entry) => entry.path === "/dashboard");
+    if (!pageLoad || pageLoad.tagged || pageLoad.accountId !== "synthetic-cursor-2") {
+      throw new Error("the open tab's own dashboard request was rewritten");
+    }
     const watched = watchSavedSessionRule(context);
     const card = panel.locator("article", { hasText: "Pro" }).first();
     await card.getByRole("button", { name: /^Refresh / }).click();
@@ -801,6 +814,8 @@ async function runStory(context, panel, errors, standIn, through) {
     }
     await panel.getByText("25% used", { exact: true }).first().waitFor({ timeout: 20_000 });
     await panel.getByText("70% used", { exact: true }).first().waitFor({ timeout: 20_000 });
+    assertSavedPageRead(standIn, mark);
+    await closeSiteTabs(context);
   });
   storyFailed = results.some((result) => !result.pass);
 
@@ -839,6 +854,104 @@ async function waitForSitePage(context, prefix) {
   throw new Error(`sign-in tab did not open (${prefix})`);
 }
 
+const SKIPPED_RULE = /was skipped|2KB memory limit|more complex regex than allowed|memoryLimitExceeded/;
+
+function watchSkippedRules(context) {
+  const found = [];
+  const take = (text) => {
+    const value = String(text);
+    if (SKIPPED_RULE.test(value)) found.push(value.replace(/\s+/g, " ").trim().slice(0, 300));
+  };
+  const bindPage = (page) => {
+    page.on("console", (message) => take(message.text()));
+    page.on("pageerror", (error) => take(error.message));
+  };
+  for (const page of context.pages()) bindPage(page);
+  context.on("page", bindPage);
+  const bindWorker = (worker) => worker.on("console", (message) => take(message.text()));
+  for (const worker of context.serviceWorkers()) bindWorker(worker);
+  context.on("serviceworker", bindWorker);
+  return {
+    async pending(panel) {
+      if (panel) take(await panel.locator("body").innerText().catch(() => ""));
+      return found[0];
+    },
+    async assertClear(panel) {
+      const message = await this.pending(panel);
+      if (message) throw new Error(`a declarativeNetRequest rule was skipped: ${message}`);
+    },
+  };
+}
+
+/**
+ * Chrome's own check. The combined pattern is the rule this extension used
+ * to install; the four literals are what it installs now. isCaseSensitive
+ * is false because a rule leaves isUrlFilterCaseSensitive unset.
+ */
+async function assertSavedReadRegexBudget(context) {
+  const worker = context.serviceWorkers()[0] ?? (await waitForWorker(context));
+  const result = await worker.evaluate(async () => {
+    const marker = "a".repeat(32);
+    const longMarker = "b".repeat(64);
+    const legacy =
+      "^https://cursor\\.com/api/(auth/me|dashboard/(get-sand-usage-status|get-credit-grants-balance|get-aggregated-usage-events))\\?ai-limits-read=" +
+      marker +
+      "$";
+    const paths = [
+      "auth/me",
+      "dashboard/get-sand-usage-status",
+      "dashboard/get-credit-grants-balance",
+      "dashboard/get-aggregated-usage-events",
+    ];
+    const check = (regex) =>
+      chrome.declarativeNetRequest.isRegexSupported({ regex, isCaseSensitive: false });
+    const oldResult = await check(legacy);
+    const split = [];
+    for (const path of paths) {
+      split.push(
+        await check(
+          `^https://cursor\\.com/api/${path}\\?ai-limits-read=${longMarker}$`,
+        ),
+      );
+    }
+    return {
+      oldSupported: oldResult.isSupported,
+      oldReason: oldResult.reason ?? "",
+      split: split.map((item) => item.isSupported),
+    };
+  });
+  if (result.oldSupported) throw new Error("the combined saved-read regex was accepted");
+  if (result.oldReason !== "memoryLimitExceeded") {
+    throw new Error(`the combined saved-read regex failed as ${result.oldReason || "unsupported"}`);
+  }
+  if (result.split.some((supported) => !supported)) {
+    throw new Error("a per-endpoint saved-read regex was rejected");
+  }
+}
+
+const SAVED_PAGE_READS = [
+  ["GET", "/api/auth/me"],
+  ["POST", "/api/dashboard/get-sand-usage-status"],
+  ["POST", "/api/dashboard/get-credit-grants-balance"],
+  ["POST", "/api/dashboard/get-aggregated-usage-events"],
+];
+
+function assertSavedPageRead(standIn, mark) {
+  const hits = standIn.requests().slice(mark);
+  for (const [method, requestPath] of SAVED_PAGE_READS) {
+    const hit = hits.find(
+      (entry) => entry.method === method && entry.path === requestPath && entry.tagged,
+    );
+    if (!hit) throw new Error(`saved page read missed ${method} ${requestPath}`);
+    if (hit.status !== 200 || hit.accountId !== "synthetic-cursor-1") {
+      throw new Error(`saved page read ${requestPath} was ${hit.status} for ${hit.accountId ?? "nobody"}`);
+    }
+    if (!hit.authCookie || hit.pageCookie) {
+      throw new Error(`saved page read ${requestPath} did not use only the saved sign-in`);
+    }
+  }
+}
+
 function watchSavedSessionRule(context) {
   const worker = context.serviceWorkers()[0];
   return worker.evaluate(async () => {
@@ -852,7 +965,7 @@ function watchSavedSessionRule(context) {
           header.operation === "set" &&
           String(header.value).includes("WorkosCursorSessionToken="),
       );
-      if (setsCookie) {
+      if (setsCookie && (rule.condition?.tabIds ?? []).includes(-1)) {
         return {
           found: true,
           removesSetCookie: (rule.action?.responseHeaders ?? []).some(
@@ -897,6 +1010,8 @@ async function runStillSignedIn(extensionDir, port, standIn) {
   const launched = await launchExtension(extensionDir, port);
   try {
     const { panel, errors } = await openPanel(launched.context, extensionDir);
+    const skipped = watchSkippedRules(launched.context);
+    await assertSavedReadRegexBudget(launched.context);
     await signIn(launched.context);
     await panel.getByRole("button", { name: "Connect Cursor" }).waitFor({ timeout: 20_000 });
     await clickAndAllow(
@@ -920,6 +1035,7 @@ async function runStillSignedIn(extensionDir, port, standIn) {
     if (!live.names.includes("cursor_page")) throw new Error("the open tab's page cookie was cleared");
     if (!live.names.includes("__cf_bm")) throw new Error("the bot-protection cookie was cleared");
     if (errors.length > 0) throw new Error(`side panel error: ${errors[0]}`);
+    await skipped.assertClear(panel);
     return { name: "still-signed-in", pass: true };
   } finally {
     await launched.context.close().catch(() => undefined);
@@ -945,6 +1061,8 @@ async function driveAddAccountGuide(extensionDir, port, provider) {
   const launched = await launchExtension(extensionDir, port);
   try {
     const { panel, errors } = await openPanel(launched.context, extensionDir);
+    const skipped = watchSkippedRules(launched.context);
+    await assertSavedReadRegexBudget(launched.context);
     await signInAt(launched.context, provider.signInUrl);
     await closeSiteTabs(launched.context);
     await panel.bringToFront();
@@ -981,6 +1099,7 @@ async function driveAddAccountGuide(extensionDir, port, provider) {
     await panel.getByText(`${provider.name} two`, { exact: false }).first().waitFor({ timeout: 20_000 });
     await panel.getByText(provider.firstUsage, { exact: true }).first().waitFor({ timeout: 20_000 });
     if (errors.length > 0) throw new Error(`side panel error: ${errors[0]}`);
+    await skipped.assertClear(panel);
     return { name: `add-account-guide:${provider.name}`, pass: true };
   } finally {
     await launched.context.close().catch(() => undefined);

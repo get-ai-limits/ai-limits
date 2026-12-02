@@ -315,8 +315,8 @@ export const cursorPackage = createCursorPackage({
       },
       queryTabs: (details) => browser.tabs.query(details),
       executeScript: (details) => browser.scripting.executeScript(details),
-      inTab: (tabId, regexFilter, operation) =>
-        page.inTab(tabId, regexFilter, operation),
+      inTab: (tabId, regexFilters, operation) =>
+        page.inTab(tabId, regexFilters, operation),
       isConnectionAccount: async (sub) =>
         (await accountKeyFor("cursor", sub)) === accountKey,
       marker: () => crypto.randomUUID().replace(/-/g, ""),
