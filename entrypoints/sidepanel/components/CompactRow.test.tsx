@@ -3,6 +3,7 @@ import React from "react";
 import { useState } from "react";
 import { afterEach, describe, expect, test, vi } from "vitest";
 
+import { formatCompactReset } from "../../../i18n/format";
 import { applyLocaleOverride, l10n, preloadLocaleCatalog, resetLocaleRuntime } from "../../../i18n/index";
 import { chromeMessages, installI18nLocale } from "../../../test/i18n-harness";
 import { CompactRow, useExpandedAccounts, type CompactRowProps } from "./CompactRow";
@@ -104,7 +105,7 @@ describe("compact row", () => {
     expect(disclosure).toHaveAttribute("aria-expanded", "false");
     expect(disclosure).toHaveAttribute("aria-controls", "compact-panel-chatgpt-default");
     expect(disclosure).toHaveTextContent("42% used");
-    expect(disclosure).toHaveTextContent("4:45");
+    expect(disclosure).toHaveTextContent(formatCompactReset(quota().resetAt!, NOW));
     expect(screen.queryByRole("meter")).not.toBeInTheDocument();
 
     disclosure.focus();
@@ -286,7 +287,7 @@ describe("compact row", () => {
     render(<Row headline={quota({ quotaPercent: 100, usedPercent: 100 })} reading={card({ mode: "left" })} />);
     const disclosure = screen.getByRole("button", { name: /ChatGPT Personal/ });
     expect(disclosure).toHaveTextContent("剩余 100%");
-    expect(disclosure).toHaveTextContent("16:45");
+    expect(disclosure).toHaveTextContent(formatCompactReset(quota().resetAt!, NOW));
   });
 
   test("says left when the display mode is left", () => {
