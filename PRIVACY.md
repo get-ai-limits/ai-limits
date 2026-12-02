@@ -398,12 +398,12 @@ requests that Cursor accepts only from a cursor.com page. For a Cursor
 connection the browser is not signed in to, AI Limits reads them from a
 cursor.com tab you already have open (it never opens one for this). A bundled
 function in that tab requests `/api/auth/me` and the three fixed dashboard
-endpoints, adding a one-time marker to each URL. While it runs, a session rule
-limited to that tab and to URLs carrying that marker sets those requests'
-Cookie header to the connection's saved sign-in and drops any cookie Cursor
-sends back. The page's own requests never carry the marker, so they are not
-changed, and the rule is removed when the read ends (at most about nine
-seconds). The values are used only if `/api/auth/me` names that connection's
+endpoints, adding a one-time marker to each URL. While it runs, one session
+rule per tagged request, limited to that tab and to URLs carrying that marker,
+sets those requests' Cookie header to the connection's saved sign-in and drops
+any cookie Cursor sends back. The page's own requests never carry the marker,
+so they are not changed, and each rule is removed when the read ends (at most
+about nine seconds). The values are used only if `/api/auth/me` names that connection's
 account. Only the identity's `sub` (hashed, never stored) and the three
 dashboard answers leave the page. These requests run in the page's own
 context, like the other Cursor page reads, so scripts that cursor.com loads in
