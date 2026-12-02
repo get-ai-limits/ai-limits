@@ -1312,8 +1312,292 @@ section[aria-labelledby="first-run-title"] > div:first-child > p:last-child {
 }
 
 section[aria-labelledby="overview-title"] .provider-list {
+  gap: 10px;
+  padding: 10px 12px 0;
+}
+
+.provider-group__header {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  gap: 6px;
+  margin: 0 0 4px;
+  color: var(--text-muted);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.provider-group__header h3 {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  flex: 1 1 auto;
+  gap: 6px;
+  margin: 0;
+  font-size: inherit;
+  font-weight: inherit;
+}
+
+.provider-group__header h3 span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.provider-group__add {
+  flex: 0 0 auto;
+  min-height: 44px;
+  padding: 0 8px;
+  color: var(--text);
+  font-size: 12px;
+  font-weight: 650;
+  white-space: nowrap;
+}
+
+.provider-group__rows {
+  display: grid;
+  gap: 4px;
+  margin-left: 16px;
+}
+
+.arrange-group {
+  display: grid;
+  gap: 2px;
+}
+
+.arrange-group__accounts {
+  display: grid;
+  gap: 2px;
+  margin: 0 0 0 16px;
+  padding: 0;
+  list-style: none;
+}
+
+.arrange-row--child {
+  margin-left: 0;
+}
+
+.arrange-row__count {
+  margin-left: 6px;
+  color: var(--text-muted);
+  font-size: 11px;
+}
+
+.compact-row {
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+  box-shadow: 0 1px 2px rgb(23 23 23 / 4%);
+}
+
+.compact-row--used-up {
+  background: var(--surface-muted);
+}
+
+.compact-row--used-up .compact-row__identity {
+  opacity: 0.62;
+}
+
+.compact-row__header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: stretch;
+}
+
+/* The disclosure and the star share one line. The repair is a sibling
+   of that line so it is visible without expanding and never squeezes
+   the disclosure below 44px. */
+.compact-row__main {
+  display: flex;
+  align-items: stretch;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.compact-row__disclosure {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  min-width: 44px;
+  flex: 1 1 auto;
+  min-height: 44px;
+  gap: 4px 8px;
+  padding: 4px 8px;
+  border-radius: 12px;
+  text-align: left;
+  container-type: inline-size;
+}
+
+.compact-row__disclosure:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: -3px;
+}
+
+.compact-row__identity {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  flex: 1 1 auto;
+  gap: 6px;
+}
+
+/* The name takes the first line while the row is narrow. Wider than that,
+   the metrics sit beside it only when they fit; flex-wrap drops them otherwise. */
+@container (max-width: 22.5rem) {
+  .compact-row__identity {
+    flex-basis: 100%;
+  }
+}
+
+.compact-row__name {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 650;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.compact-row__plan {
+  flex: 0 0 auto;
+  color: var(--text-muted);
+  font-size: 10px;
+  white-space: nowrap;
+}
+
+.compact-row__reading {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  flex: 1 1 auto;
+  gap: 8px;
+}
+
+.compact-row__bar {
+  display: block;
+  width: 48px;
+  height: 6px;
+  flex: 0 0 auto;
+  border-radius: 99px;
+  background: var(--quota-soft);
+  overflow: hidden;
+}
+
+.compact-row__bar > span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--quota);
+}
+
+.compact-row__value,
+.compact-row__reset,
+.compact-row__stale {
+  flex: 0 0 auto;
+  color: var(--text);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.compact-row__reset {
+  min-width: 9ch;
+  text-align: right;
+}
+
+.compact-row__stale {
+  color: var(--warm);
+}
+
+.pin-button {
+  display: inline-grid;
+  width: 44px;
+  flex: 0 0 44px;
+  min-height: 44px;
+  color: var(--text-muted);
+  place-items: center;
+}
+
+.pin-button--on,
+.pin-button[aria-pressed="true"] {
+  color: var(--quota);
+}
+
+.pin-button:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: -3px;
+}
+
+.pin-button .icon {
+  width: 16px;
+  height: 16px;
+}
+
+.pinned-group {
+  display: grid;
   gap: 6px;
   padding: 10px 12px 0;
+}
+
+.pinned-group .provider-card:focus {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.pinned-placeholder {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  min-height: 44px;
+  gap: 8px;
+  padding: 4px 12px;
+  border: 1px dashed var(--border);
+  border-radius: 12px;
+  color: var(--text-muted);
+  font-size: 12px;
+  text-align: left;
+}
+
+.pinned-placeholder:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: -3px;
+}
+
+.pinned-placeholder__chevron {
+  width: 14px;
+  height: 14px;
+  margin-left: auto;
+}
+
+.compact-row__chevron {
+  width: 14px;
+  height: 14px;
+  flex: 0 0 auto;
+  margin-left: auto;
+  color: var(--text-muted);
+  transition: transform 180ms ease-out;
+}
+
+.compact-row__chevron--open {
+  transform: rotate(90deg);
+}
+
+.compact-row__panel {
+  border-top: 1px solid var(--border);
+}
+
+.compact-row__panel .provider-card {
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .compact-row__chevron {
+    transition: none;
+  }
 }
 
 .provider-card {
@@ -1382,6 +1666,7 @@ section[aria-labelledby="overview-title"] .provider-list {
 .provider-card__header {
   display: flex;
   align-items: center;
+  flex-wrap: nowrap;
   min-height: 44px;
   gap: 2px;
   padding: 0 4px 0 10px;
@@ -1401,6 +1686,12 @@ section[aria-labelledby="overview-title"] .provider-list {
 
 .provider-card__details--static {
   padding-right: 8px;
+}
+
+.provider-card__view {
+  flex: 0 0 auto;
+  min-width: 44px;
+  justify-content: center;
 }
 
 .provider-card__details > .icon {
@@ -1485,6 +1776,70 @@ section[aria-labelledby="overview-title"] .provider-list {
 .provider-card__refresh {
   width: 44px;
   flex: 0 0 44px;
+}
+
+.provider-card__repair,
+.compact-row__repair {
+  min-width: 44px;
+  min-height: 44px;
+  flex: 0 0 auto;
+  margin: 6px 6px 6px 0;
+  padding: 0 10px;
+  border-color: color-mix(in srgb, var(--warm) 55%, var(--border));
+  color: var(--warm);
+  white-space: nowrap;
+}
+
+.compact-row__repair {
+  align-self: stretch;
+  flex: 1 1 100%;
+  margin: 0 8px 8px;
+}
+
+/* A card repair shares the header with the star and a stale chip. Stack the
+   identity the way the narrow card already does, or the account name collapses. */
+.provider-card__header:has(.provider-card__repair) .provider-card__details.provider-card__identity {
+  display: grid;
+  grid-template-areas:
+    "mark name chevron"
+    "mark instance chevron"
+    "mark plan chevron"
+    "mark status chevron";
+  grid-template-columns: 24px minmax(0, 1fr) 14px;
+  align-items: start;
+  gap: 1px 6px;
+  padding-block: 5px;
+}
+
+.provider-card__header:has(.provider-card__repair) .provider-card__identity > .provider-mark-frame {
+  grid-area: mark;
+  align-self: center;
+}
+
+.provider-card__header:has(.provider-card__repair) .provider-card__identity > .provider-card__name {
+  grid-area: name;
+}
+
+.provider-card__header:has(.provider-card__repair) .provider-card__identity > .provider-card__instance {
+  grid-area: instance;
+  flex: initial;
+  min-width: 0;
+}
+
+.provider-card__header:has(.provider-card__repair) .provider-card__identity > .provider-card__plan {
+  grid-area: plan;
+  white-space: normal;
+}
+
+.provider-card__header:has(.provider-card__repair) .provider-card__identity > .provider-card__status {
+  grid-area: status;
+  margin-left: 0;
+  padding-left: 0;
+}
+
+.provider-card__header:has(.provider-card__repair) .provider-card__identity > .icon {
+  grid-area: chevron;
+  align-self: center;
 }
 
 .provider-mark-frame--sm {
@@ -2509,6 +2864,13 @@ section[aria-labelledby="overview-title"] .provider-list {
 
 .provider-manage__add {
   justify-self: start;
+}
+
+.provider-manage__single {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 12px;
+  line-height: 1.4;
 }
 
 .provider-manage__signin {

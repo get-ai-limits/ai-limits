@@ -23,6 +23,8 @@ async function openFromOverview(page) {
 }
 
 async function openManageFromProvider(page) {
+  const expand = page.getByRole("button", { name: `Expand New API ${TARGET}` });
+  if (await expand.count()) await expand.click();
   await page.getByRole("button", { name: `Open ${TARGET} details` }).click();
   await page.evaluate(() => {
     const calls = [];

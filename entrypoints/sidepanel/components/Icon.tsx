@@ -19,7 +19,8 @@ export type IconName =
   | "external"
   | "lock"
   | "fork"
-  | "wallet";
+  | "wallet"
+  | "star";
 
 export interface IconProps {
   name: IconName;
@@ -116,6 +117,13 @@ export function Icon({ name, className = "" }: IconProps) {
           <circle {...common} cx="10" cy="15.5" r="2" />
           <path {...common} d="M6 6.5v2a2 2 0 0 0 2 2h4a2 2 0 0 0 2-2v-2M10 10.5v3" />
         </>
+      ) : name === "star" ? (
+        <path
+          {...(className.includes("icon--filled")
+            ? { fill: "currentColor", stroke: "currentColor", strokeWidth: 1.2 }
+            : common)}
+          d="m10 2.6 2.1 4.3 4.7.7-3.4 3.3.8 4.7L10 13.4 5.8 15.6l.8-4.7L3.2 7.6l4.7-.7z"
+        />
       ) : name === "wallet" ? (
         <>
           <rect {...common} x="3" y="5.5" width="14" height="10" rx="1.5" />

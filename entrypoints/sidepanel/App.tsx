@@ -37,7 +37,7 @@ import { localizeFailure, localizeProviderName } from "../../i18n/presentation";
 import { Cockpit } from "./Cockpit";
 import type { ApiKeySubmission } from "./Cockpit";
 import { instanceLabels } from "./instance-label";
-import { withInstanceHidden, withInstanceOrder } from "./arrangement";
+import { withInstanceHidden, withInstanceOrder, withInstancePinned } from "./arrangement";
 import type { ApiKeyConnectAttemptResult } from "./views/ApiKeyConnectView";
 import type { AddAccountStart } from "./views/AddAccountView";
 
@@ -396,6 +396,20 @@ export function App() {
       (state) => withInstanceOrder(state, instanceIds),
       { type: "REORDER_INSTANCES", instanceIds },
       l10n.t("announcements.arrangeFailed"),
+    );
+
+  const handleSetInstancePinned = (
+    instanceId: ProviderInstanceId,
+    pinned: boolean,
+  ) =>
+    mutateArrangement(
+      (state) => withInstancePinned(state, instanceId, pinned),
+      { type: "SET_INSTANCE_PINNED", instanceId, pinned },
+      l10n.t("announcements.visibilityFailed", {
+        label:
+          presentationLabel(viewStateRef.current, instanceId) ??
+          l10n.t("common.provider"),
+      }),
     );
 
   const handleSetInstanceHidden = (
@@ -1028,6 +1042,9 @@ export function App() {
       onReorderInstances={(instanceIds) => void handleReorderInstances(instanceIds)}
       onSetInstanceHidden={(instanceId, hidden) =>
         void handleSetInstanceHidden(instanceId, hidden)
+      }
+      onSetInstancePinned={(instanceId, pinned) =>
+        void handleSetInstancePinned(instanceId, pinned)
       }
     />
   );

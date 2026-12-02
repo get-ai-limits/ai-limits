@@ -56,6 +56,7 @@ export interface ProviderDetailViewProps {
   onReplaceApiKey: (instanceId: ProviderInstanceId) => void;
   /** Absent when this provider cannot take another account. */
   onAddAccount?: () => void;
+  addAccountUnavailable?: "single-account" | "cannot-create";
   onDisconnectInstance: (instanceId: ProviderInstanceId) => void;
 }
 
@@ -368,6 +369,7 @@ export function ProviderDetailView({
   onReconnectInstance,
   onReplaceApiKey,
   onAddAccount,
+  addAccountUnavailable,
   onDisconnectInstance,
 }: ProviderDetailViewProps) {
   const providerName = localizeProviderName(providerKind);
@@ -490,6 +492,7 @@ export function ProviderDetailView({
           onReconnectInstance={onReconnectInstance}
           onReplaceApiKey={onReplaceApiKey}
           onAddAccount={onAddAccount}
+          addAccountUnavailable={addAccountUnavailable}
           onDisconnectInstance={onDisconnectInstance}
         />
       </div>

@@ -110,6 +110,7 @@ connections:
   waitingForKimi: Waiting for Kimi…
   addAccount: Add account
   addAccountFor: "Add another {provider} account"
+  oneAccountOnly: "AI Limits holds one account for this provider."
   accountsConnected: "{count} connected"
   addAccountSessionHint: "Sign in to the other account on {provider} first. Only the signed-in account refreshes."
   multipleInstances: "You can add more than one instance."
@@ -155,7 +156,8 @@ overview:
   reconnectNamed: "Reconnect {label}"
   arrange: Arrange
   arrangeTitle: Arrange providers
-  arrangeHint: "Drag, or press ↑ ↓ on a handle, to reorder. Hidden providers keep refreshing."
+  arrangeHint: "Drag or use ↑ ↓. Move accounts within their provider."
+  groupNamed: "{provider} · {count}"
   done: Done
   moveNamed: "Move {label}"
   showOnOverviewNamed: "Show {label} on Overview"
@@ -173,6 +175,13 @@ overview:
   showAll: Show all
   usedUp: Used up
   movedTo: "{label} moved to position {position} of {total}."
+  expandNamed: "Expand {label}"
+  collapseNamed: "Collapse {label}"
+  pinNamed: "Pin {label}"
+  unpinNamed: "Unpin {label}"
+  pinnedMark: pinned
+  pinnedPlaceholder: "{label} · pinned"
+  showPinnedNamed: "Show pinned {label}"
 
 providerDetail:
   screenUnavailable: Provider unavailable
@@ -562,6 +571,12 @@ quota:
   percentMode: "{percent}% {mode}"
   percentUsed: "{percent}% used"
   percentLeft: "{percent}% left"
+  compactPercentUsed: "{percent}% used"
+  compactPercentLeft: "{percent}% left"
+  compactOnFirstUse: On first use
+  compactAwaiting: Awaiting read
+  compactEstimate: Estimate
+  compactStale: Stale
   historyFor: "Open history for {label}"
   historyNamed: "Open {instance} history for {label}"
   meterQuota: "{label} quota {mode}"

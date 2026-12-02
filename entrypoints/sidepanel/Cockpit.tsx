@@ -19,6 +19,7 @@ import {
   displayRatio,
   elapsedRatio,
   fallbackPolicy,
+  headlinePool,
   meterPolicy,
   paceStatus,
   providerAvailability,
@@ -121,6 +122,7 @@ export interface CockpitProps {
   onDeleteLocalData?: () => void;
   onReorderInstances?: (instanceIds: ProviderInstanceId[]) => void;
   onSetInstanceHidden?: (instanceId: ProviderInstanceId, hidden: boolean) => void;
+  onSetInstancePinned?: (instanceId: ProviderInstanceId, pinned: boolean) => void;
 }
 
 const STALE_AFTER_MS = 35 * 60 * 1_000;
@@ -557,6 +559,7 @@ export function Cockpit({
   onDeleteLocalData = () => undefined,
   onReorderInstances = () => undefined,
   onSetInstanceHidden = () => undefined,
+  onSetInstancePinned = () => undefined,
 }: CockpitProps) {
   const mode = state.preferences.displayMode;
   // One marker for this mount. The initializer reads it to tell this
@@ -674,7 +677,46 @@ export function Cockpit({
       // can't take focus until its list is open again.
       const collapsed = dynamicTarget?.closest("details");
       if (!staticTarget && collapsed) collapsed.open = true;
-      (staticTarget ?? dynamicTarget)?.focus();
+      // A card action restored from a compact row is inside the disclosure.
+      // Open that row first, or the action is not there to take focus.
+      const disclosures = [
+        ...(cockpitRef.current?.querySelectorAll<HTMLElement>(
+          ".compact-row__disclosure",
+        ) ?? []),
+      ];
+      // `provider-history-{instanceId}-{metricId}`: the instance id is whichever
+      // rendered account the key names, not a slice of the metric id.
+      const disclosure = disclosures.find((button) => {
+        const account = (button.getAttribute("data-focus-key") ?? "").slice(
+          "overview-provider-".length,
+        );
+        return (
+          account !== "" &&
+          (focusKey === `provider-history-${account}` ||
+            focusKey.startsWith(`provider-history-${account}-`) ||
+            focusKey.endsWith(`-${account}`))
+        );
+      });
+      if (disclosure?.getAttribute("aria-expanded") === "false") {
+        disclosure.click();
+      }
+      const restored =
+        staticTarget ??
+        cockpitRef.current?.querySelector<HTMLElement>(
+          `[data-focus-key="${focusKey}"]`,
+        ) ??
+        dynamicTarget;
+      restored?.focus();
+      // The history control is inside the card the disclosure mounts. Focus it
+      // after that commit, or focus stays on the body.
+      if (focusKey.startsWith("provider-history-") && disclosure) {
+        const key = focusKey;
+        window.setTimeout(() => {
+          cockpitRef.current
+            ?.querySelector<HTMLElement>(`[data-focus-key="${key}"]`)
+            ?.focus();
+        }, 0);
+      }
     }
   }, [view]);
 
@@ -756,6 +798,7 @@ export function Cockpit({
     providerKind: ApiKeyProviderKind,
     mode: "connect" | "replace",
     instanceId?: ProviderInstanceId,
+    source: "group" | "list" = "list",
   ) => {
     const focusKey =
       view.name === "provider"
@@ -764,7 +807,9 @@ export function Cockpit({
             : `manage-add-account-${providerKind}`
           : mode === "replace"
             ? `overview-replace-api-key-${instanceId}`
-            : `connect-provider-${providerKind}`;
+            : source === "group"
+              ? `overview-add-account-${providerKind}`
+              : `connect-provider-${providerKind}`;
     pushScreen(
       {
         name: "api-key-connect",
@@ -782,9 +827,15 @@ export function Cockpit({
   const connectProvider = (
     providerKind: ProviderKind,
     instanceId?: ProviderInstanceId,
+    source: "group" | "list" = "list",
   ) => {
     if (providerAvailability(state, providerKind).credentialKind === "api-key") {
-      openApiKeyConnect(providerKind as ApiKeyProviderKind, "connect", instanceId);
+      openApiKeyConnect(
+        providerKind as ApiKeyProviderKind,
+        "connect",
+        instanceId,
+        source,
+      );
       return;
     }
 
@@ -803,7 +854,9 @@ export function Cockpit({
         },
         view.name === "provider"
           ? `manage-add-account-${providerKind}`
-          : `connect-provider-${providerKind}`,
+          : source === "group"
+            ? `overview-add-account-${providerKind}`
+            : `connect-provider-${providerKind}`,
       );
       return;
     }
@@ -893,10 +946,15 @@ export function Cockpit({
       instance.lastAttempt?.outcome.kind === "failure"
         ? instance.lastAttempt.outcome.category
         : undefined;
+    const headline = headlinePool(instance.snapshot, now);
     return {
       instanceId: instance.id,
       providerKind: instance.providerKind,
       card,
+      ...(headline?.kind === "balance"
+        ? { headlineBalance: headline.metric }
+        : {}),
+      pinned: instance.pinned === true,
       needsSignIn: needsSignInSwitch(instance, state.instances, state.providers),
       needsApiKeyReplacement:
         providerAvailability(state, instance.providerKind).credentialKind === "api-key" &&
@@ -1000,10 +1058,16 @@ export function Cockpit({
           ];
         })
       : [];
+  const addAccountUnavailable =
+    view.name === "provider"
+      ? providerAvailability(state, view.providerKind).cardinality === "single"
+        ? ("single-account" as const)
+        : canCreateProviderInstance(state, view.providerKind)
+          ? undefined
+          : ("cannot-create" as const)
+      : undefined;
   const onAddAccount =
-    view.name === "provider" &&
-    providerAvailability(state, view.providerKind).cardinality === "multiple" &&
-    canCreateProviderInstance(state, view.providerKind)
+    view.name === "provider" && addAccountUnavailable === undefined
       ? () => connectProvider(view.providerKind)
       : undefined;
   // A provider page opened at an account that has since gone stays on the
@@ -1283,6 +1347,7 @@ export function Cockpit({
             )
           }
           onAddAccount={onAddAccount}
+          addAccountUnavailable={addAccountUnavailable}
           onDisconnectInstance={disconnectInstance}
         />
       ) : view.name === "history" ? (
@@ -1346,7 +1411,14 @@ export function Cockpit({
             onReorderInstances(mergeSubsetOrder(allInstanceIds, instanceIds))
           }
           onSetProviderHidden={onSetInstanceHidden}
+          onSetProviderPinned={onSetInstancePinned}
           onReconnectInstance={connectProvider}
+          addableProviderKinds={providerKinds.filter(
+            (providerKind) =>
+              providerAvailability(state, providerKind).cardinality === "multiple" &&
+              canCreateProviderInstance(state, providerKind),
+          )}
+          onAddAccount={(providerKind) => connectProvider(providerKind, undefined, "group")}
         />
       )}
       {view.name !== "overview" || isFirstRun ? (

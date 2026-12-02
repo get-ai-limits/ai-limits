@@ -31,6 +31,22 @@ export function formatDateTime(value: number): string {
   }).format(new Date(value));
 }
 
+/**
+ * Compact reset: weekday and time, dropping `:00`. A reset more than six days
+ * out adds the month and day so a distant date is not just a weekday. Minutes
+ * that are not zero always stay.
+ */
+export function formatCompactReset(value: number, now: number): string {
+  const date = new Date(value);
+  const distant = Math.abs(value - now) > 6 * 24 * 60 * 60 * 1000;
+  const onHour = date.getMinutes() === 0;
+  return new Intl.DateTimeFormat(l10n.localeTag(), {
+    ...(distant ? { month: "short", day: "numeric" } : { weekday: "short" }),
+    hour: "numeric",
+    ...(onHour ? {} : { minute: "2-digit" }),
+  }).format(date);
+}
+
 export function formatRelativeTime(
   value: number,
   unit: Intl.RelativeTimeFormatUnit,
