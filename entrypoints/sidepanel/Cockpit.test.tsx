@@ -1447,6 +1447,51 @@ describe("Cockpit", () => {
     expect(claudePage.getAllByRole("img", { name: "Blocks the plan" })).toHaveLength(1);
   });
 
+  it("puts the wallet cue on an overflow balance and ages an older Cursor credit", () => {
+    const hour = 60 * 60 * 1_000;
+    const state = createFixtureState(NOW);
+    const chatGpt = state.instances.find(
+      (instance) => instance.providerKind === "chatgpt",
+    )!;
+    chatGpt.snapshot!.metrics.push({
+      type: "balance",
+      id: "credits",
+      label: "Credits",
+      scope: "product",
+      value: 414,
+      unit: "credits",
+    });
+    chatGpt.snapshot!.usageGroups![0]!.metricIds.push("credits");
+    const cursor = state.instances.find(
+      (instance) => instance.providerKind === "cursor",
+    )!;
+    cursor.snapshot!.fetchedAt = NOW;
+    cursor.snapshot!.metrics.push({
+      type: "balance",
+      id: "extra-usage-credits",
+      label: "Extra credits",
+      scope: "product",
+      value: 10.5,
+      unit: "USD",
+      observedAt: NOW - 3 * hour,
+    });
+    cursor.snapshot!.usageGroups![0]!.metricIds.push("extra-usage-credits");
+
+    renderCockpit(state);
+
+    const chat = within(screen.getByRole("article", { name: "ChatGPT" }));
+    const credits = chat.getByText("Credits").closest(".provider-card__pool")!;
+    expect(credits.querySelector('[data-icon="wallet"]')).not.toBeNull();
+    expect(within(credits as HTMLElement).getByRole("img", { name: "Overflow" })).toBeVisible();
+
+    const cursorCard = within(screen.getByRole("article", { name: "Cursor" }));
+    const extra = cursorCard
+      .getByText("Extra usage credits")
+      .closest(".provider-card__pool")!;
+    expect(within(extra as HTMLElement).getByText("3 h ago")).toBeVisible();
+    expect(within(extra as HTMLElement).getByRole("img", { name: "Overflow" })).toBeVisible();
+  });
+
   it("renders a trailing pool's age in minutes under an hour and hours after that", () => {
     const minute = 60_000;
     const hour = 60 * minute;
@@ -1538,7 +1583,7 @@ describe("Cockpit", () => {
     };
 
     expect(providerView(provider, "used", NOW).values).toEqual([
-      { id: "balance", label: "Balance", value: "$0.00 remaining" },
+      { id: "balance", label: "Balance", value: "$0.00 remaining", role: "side" },
     ]);
   });
 
@@ -2439,7 +2484,9 @@ describe("Cockpit", () => {
       screen.getByRole("button", { name: "Save label for ChatGPT" }),
     );
     await waitFor(() => expect(screen.getByLabelText("Instance label")).toHaveFocus());
-    expect(screen.getByRole("alert")).toHaveTextContent(/rename this connection/i);
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      /rename this connection/i,
+    );
     expect(onRenameInstance).toHaveBeenCalledWith("chatgpt:default", undefined);
 
     fireEvent.click(
@@ -3171,7 +3218,7 @@ describe("Cockpit", () => {
     expect(replace).toHaveTextContent("Replace key");
     expect(replace).toHaveClass("compact-row__repair");
     expect(replace).toHaveAttribute("title", "Replace ElevenLabs API key");
-    expect(replace.querySelector('[data-icon="key"]')).toBeNull();
+    expect(replace.querySelector('[data-icon="key"]')).not.toBeNull();
     expect(replace.querySelector('[data-icon="refresh"]')).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: /^Expand ElevenLabs/ }));
     expect(
