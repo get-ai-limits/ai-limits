@@ -77,6 +77,27 @@ function Page() {
             expanded={false}
             onToggle={() => undefined}
           />
+          <div style={{ width: 400 }}>
+            <CompactRow
+              card={{
+                instanceId: "cursor:short-plan",
+                instanceLabel: "Work",
+                providerId: "cursor",
+                name: "Cursor",
+                plan: "Pro",
+                mode: "used",
+                values: [],
+                usageGroups: [],
+                stale: false,
+                access: "granted",
+                hasSnapshot: true,
+                emptyDescription: "No usage stored.",
+                now: NOW,
+              }}
+              expanded={false}
+              onToggle={() => undefined}
+            />
+          </div>
         </div>
       </div>
     </main>

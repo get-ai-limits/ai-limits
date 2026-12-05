@@ -1447,7 +1447,7 @@ section[aria-labelledby="overview-title"] .provider-list {
 }
 
 .compact-row__name {
-  min-width: min-content;
+  min-width: 0;
   flex: 1 1 auto;
   overflow: hidden;
   color: var(--text);
@@ -1457,11 +1457,12 @@ section[aria-labelledby="overview-title"] .provider-list {
   white-space: nowrap;
 }
 
-/* The plan gives way before the account name. It may shrink to nothing;
-   the name keeps its text until the plan has nothing left to give. */
+/* The plan takes its own width and yields first. A higher shrink factor
+   lets it ellipsize before the name loses text; a content basis keeps a
+   short plan visible at an ordinary panel width. */
 .compact-row__plan {
   min-width: 0;
-  flex: 0 1 0;
+  flex: 0 1000 auto;
   overflow: hidden;
   color: var(--text-muted);
   font-size: 10px;
