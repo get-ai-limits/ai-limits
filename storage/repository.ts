@@ -330,6 +330,7 @@ export const usageRepository = {
               lastAttempt: _lastAttempt,
               loginEmail: _loginEmail,
               savedSignInEnds: _savedSignInEnds,
+              savedSignInEndReported: _savedSignInEndReported,
               ...connection
             } = instance;
             return { ...connection, history: [] };

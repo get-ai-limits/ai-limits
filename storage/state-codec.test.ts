@@ -587,6 +587,44 @@ describe("V5 instance state codec", () => {
     expect(JSON.stringify(state)).not.toContain("ended");
   });
 
+  test("keeps the reported ending only for a saved-sign-in provider", () => {
+    const row = (
+      id: string,
+      providerKind: string,
+      savedSignInEndReported: unknown,
+    ) => ({
+      id,
+      providerKind,
+      savedSignInEndReported,
+      config: { kind: "fixed" },
+      access: "granted",
+      createdAt: 1,
+      history: [],
+    });
+    const state = normalizeInstanceAppState(
+      {
+        version: 5,
+        preferences: { displayMode: "used", autoRefresh: true },
+        instances: [
+          row("cursor:default", "cursor", true),
+          row("chatgpt:default", "chatgpt", false),
+          row("kimi:default", "kimi", true),
+        ],
+      },
+      now,
+    );
+    expect(
+      state.instances.map(({ id, savedSignInEndReported }) => ({
+        id,
+        savedSignInEndReported,
+      })),
+    ).toEqual([
+      { id: "cursor:default", savedSignInEndReported: true },
+      { id: "chatgpt:default", savedSignInEndReported: undefined },
+      { id: "kimi:default", savedSignInEndReported: undefined },
+    ]);
+  });
+
   test("keeps a ChatGPT or Cursor login email only on the account record", () => {
     const email = "user@example.test";
     const row = (

@@ -37,11 +37,11 @@ describe("saved sign-in endings", () => {
     const second = nextSavedSignInEnds(
       instance({
         savedSignInEnds: first,
+        savedSignInEndReported: true,
         lastAttempt: {
           trigger: "scheduled",
           startedAt: 900,
           finishedAt: 1000,
-          savedCopyRemains: false,
           outcome: { kind: "failure", category: "signed_out" },
         },
       }),
@@ -86,7 +86,6 @@ describe("saved sign-in endings", () => {
           trigger: "scheduled",
           startedAt: 2_592_009_000,
           finishedAt: 2_592_009_000,
-          savedCopyRemains: undefined,
           outcome: { kind: "failure", category: "signed_out" },
         },
       }),

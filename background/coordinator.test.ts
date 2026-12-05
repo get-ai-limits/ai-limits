@@ -9,6 +9,7 @@ import {
   connectionRepository,
   loadInstanceAppState,
 } from "../storage/repository";
+import { normalizeInstanceAppState } from "../storage/state-codec";
 import {
   collectProviderOutcome,
   commitProviderOutcome,
@@ -613,18 +614,387 @@ describe("instance coordinator", () => {
     expect(stored.savedSignInEnds).toEqual([recent, NOW + 1]);
     expect(stored.savedSignInEnds).not.toContain(stale);
     expect(stored.savedSignInEnds).not.toContain(NOW + 2);
+    expect(stored.savedSignInEndReported).toBe(true);
     const view = projectAppViewState(await loadInstanceAppState(), new Set(), NOW + 3);
     expect(view.instances[0]?.savedSignInEnds).toBe(2);
     expect(JSON.stringify(view)).not.toContain(String(recent));
+    expect(JSON.stringify(view)).not.toContain("savedSignInEndReported");
 
     const { usageRepository } = await import("../storage/repository");
     await usageRepository.clear(cursor);
     const cleared = (await connectionRepository.get(cursor))!;
     expect(cleared.savedSignInEnds).toBeUndefined();
+    expect(cleared.savedSignInEndReported).toBeUndefined();
     expect(cleared.readSource).toBe("saved");
     expect(
       projectAppViewState(await loadInstanceAppState(), new Set(), NOW + 3)
         .instances[0],
     ).not.toHaveProperty("savedSignInEnds");
+  });
+
+  test("a temporary no-copy error does not consume the first real ending", async () => {
+    const cursor = "cursor:550e8400-e29b-41d4-a716-446655440000" as const;
+    await connectionRepository.create({
+      id: cursor,
+      providerKind: "cursor",
+      config: { kind: "fixed" },
+      access: "granted",
+      createdAt: NOW - 1_000,
+      history: [],
+      readSource: "saved",
+    });
+    const pack = (
+      health: "temporary_error" | "signed_out",
+      savedCopyRemains: false,
+    ): ProviderPackage => ({
+      ...providerPackage(async () => ({
+        ok: false,
+        health: { kind: health },
+        savedCopyRemains,
+      })),
+      kind: "cursor",
+      cardinality: "multiple",
+      credentialKind: "none",
+      configKind: "fixed",
+      normalizeConfig: () => ({ kind: "fixed" }),
+    });
+
+    await refreshProviderInstance(
+      pack("temporary_error", false),
+      (await connectionRepository.get(cursor))!,
+      services(),
+      "scheduled",
+      () => true,
+      undefined,
+      () => NOW + 1,
+    );
+    expect((await connectionRepository.get(cursor))!.savedSignInEnds).toBeUndefined();
+    expect(
+      (await connectionRepository.get(cursor))!.savedSignInEndReported,
+    ).toBeUndefined();
+
+    await refreshProviderInstance(
+      pack("signed_out", false),
+      (await connectionRepository.get(cursor))!,
+      services(),
+      "scheduled",
+      () => true,
+      undefined,
+      () => NOW + 2,
+    );
+    const stored = (await connectionRepository.get(cursor))!;
+    expect(stored.savedSignInEnds).toEqual([NOW + 2]);
+    expect(stored.savedSignInEndReported).toBe(true);
+  });
+
+  test("an unknown-copy error between two losses does not count the ending twice", async () => {
+    const cursor = "cursor:550e8400-e29b-41d4-a716-446655440000" as const;
+    await connectionRepository.create({
+      id: cursor,
+      providerKind: "cursor",
+      config: { kind: "fixed" },
+      access: "granted",
+      createdAt: NOW - 1_000,
+      history: [],
+      readSource: "saved",
+    });
+    const gone: ProviderPackage = {
+      ...providerPackage(async () => ({
+        ok: false,
+        health: { kind: "signed_out" },
+        savedCopyRemains: false,
+      })),
+      kind: "cursor",
+      cardinality: "multiple",
+      credentialKind: "none",
+      configKind: "fixed",
+      normalizeConfig: () => ({ kind: "fixed" }),
+    };
+    const unknown: ProviderPackage = {
+      ...providerPackage(async () => {
+        throw new Error("collector failed");
+      }),
+      kind: "cursor",
+      cardinality: "multiple",
+      credentialKind: "none",
+      configKind: "fixed",
+      normalizeConfig: () => ({ kind: "fixed" }),
+    };
+
+    await refreshProviderInstance(
+      gone,
+      (await connectionRepository.get(cursor))!,
+      services(),
+      "scheduled",
+      () => true,
+      undefined,
+      () => NOW + 1,
+    );
+    expect((await connectionRepository.get(cursor))!.savedSignInEnds).toEqual([
+      NOW + 1,
+    ]);
+
+    await refreshProviderInstance(
+      unknown,
+      (await connectionRepository.get(cursor))!,
+      services(),
+      "scheduled",
+      () => true,
+      undefined,
+      () => NOW + 2,
+    );
+    expect((await connectionRepository.get(cursor))!.savedSignInEnds).toEqual([
+      NOW + 1,
+    ]);
+    expect(
+      (await connectionRepository.get(cursor))!.savedSignInEndReported,
+    ).toBe(true);
+
+    await refreshProviderInstance(
+      gone,
+      (await connectionRepository.get(cursor))!,
+      services(),
+      "scheduled",
+      () => true,
+      undefined,
+      () => NOW + 3,
+    );
+    expect((await connectionRepository.get(cursor))!.savedSignInEnds).toEqual([
+      NOW + 1,
+    ]);
+  });
+
+  test("a signed-out that still has a copy does not hide the later loss", async () => {
+    const cursor = "cursor:550e8400-e29b-41d4-a716-446655440000" as const;
+    await connectionRepository.create({
+      id: cursor,
+      providerKind: "cursor",
+      config: { kind: "fixed" },
+      access: "granted",
+      createdAt: NOW - 1_000,
+      history: [],
+      readSource: "saved",
+    });
+    const cursorPackage = (
+      collect: ProviderPackage["collect"],
+    ): ProviderPackage => ({
+      ...providerPackage(collect),
+      kind: "cursor",
+      cardinality: "multiple",
+      credentialKind: "none",
+      configKind: "fixed",
+      normalizeConfig: () => ({ kind: "fixed" }),
+    });
+
+    await refreshProviderInstance(
+      cursorPackage(async () => ({ ok: false, health: { kind: "signed_out" } })),
+      (await connectionRepository.get(cursor))!,
+      services(),
+      "scheduled",
+      () => true,
+      undefined,
+      () => NOW + 1,
+    );
+    expect((await connectionRepository.get(cursor))!.savedSignInEnds).toBeUndefined();
+
+    await refreshProviderInstance(
+      cursorPackage(async () => ({
+        ok: false,
+        health: { kind: "signed_out" },
+        savedCopyRemains: false,
+      })),
+      (await connectionRepository.get(cursor))!,
+      services(),
+      "scheduled",
+      () => true,
+      undefined,
+      () => NOW + 2,
+    );
+    expect((await connectionRepository.get(cursor))!.savedSignInEnds).toEqual([
+      NOW + 2,
+    ]);
+  });
+
+  test("a success between losses counts a second ending, and the window and cap stay", async () => {
+    const cursor = "cursor:550e8400-e29b-41d4-a716-446655440000" as const;
+    const day = 24 * 60 * 60 * 1_000;
+    const base = collection();
+    if (!base.ok) throw new Error("fixture");
+    const reading: ProviderPackage = {
+      ...providerPackage(async () => ({
+        ...base,
+        readSource: "browser",
+        snapshot: { ...base.snapshot, providerKind: "cursor", source: "web-session" },
+      })),
+      kind: "cursor",
+      cardinality: "multiple",
+      credentialKind: "none",
+      configKind: "fixed",
+      normalizeConfig: () => ({ kind: "fixed" }),
+    };
+    const gone: ProviderPackage = {
+      ...providerPackage(async () => ({
+        ok: false,
+        health: { kind: "signed_out" },
+        savedCopyRemains: false,
+      })),
+      kind: "cursor",
+      cardinality: "multiple",
+      credentialKind: "none",
+      configKind: "fixed",
+      normalizeConfig: () => ({ kind: "fixed" }),
+    };
+    await connectionRepository.create({
+      id: cursor,
+      providerKind: "cursor",
+      config: { kind: "fixed" },
+      access: "granted",
+      createdAt: NOW - 40 * day,
+      history: [],
+      readSource: "saved",
+    });
+
+    await refreshProviderInstance(
+      gone,
+      (await connectionRepository.get(cursor))!,
+      services(),
+      "scheduled",
+      () => true,
+      undefined,
+      () => NOW + 1,
+    );
+    await refreshProviderInstance(
+      gone,
+      (await connectionRepository.get(cursor))!,
+      services(),
+      "scheduled",
+      () => true,
+      undefined,
+      () => NOW + 2,
+    );
+    expect((await connectionRepository.get(cursor))!.savedSignInEnds).toEqual([
+      NOW + 1,
+    ]);
+
+    await refreshProviderInstance(
+      reading,
+      (await connectionRepository.get(cursor))!,
+      services(),
+      "manual_provider",
+      () => true,
+      undefined,
+      () => NOW + 3,
+    );
+    expect(
+      (await connectionRepository.get(cursor))!.savedSignInEndReported,
+    ).toBeUndefined();
+
+    await refreshProviderInstance(
+      gone,
+      (await connectionRepository.get(cursor))!,
+      services(),
+      "scheduled",
+      () => true,
+      undefined,
+      () => NOW + 4,
+    );
+    expect((await connectionRepository.get(cursor))!.savedSignInEnds).toEqual([
+      NOW + 1,
+      NOW + 4,
+    ]);
+
+    const boundary = NOW + 5;
+    const inside = boundary - 30 * day + 1;
+    const outside = boundary - 30 * day;
+    const crowded = Array.from({ length: 520 }, (_, index) => inside + index);
+    const current = (await connectionRepository.get(cursor))!;
+    const normalized = normalizeInstanceAppState(
+      {
+        version: 5,
+        preferences: { displayMode: "used", autoRefresh: true },
+        instances: [
+          {
+            ...current,
+            savedSignInEnds: [outside, ...crowded],
+            savedSignInEndReported: true,
+          },
+        ],
+      },
+      boundary,
+    );
+    const kept = normalized.instances[0];
+    expect(kept?.savedSignInEnds).toEqual(crowded.slice(crowded.length - 512));
+    expect(kept?.savedSignInEnds).not.toContain(outside);
+    expect(kept?.savedSignInEndReported).toBe(true);
+  });
+
+  test("a reloaded ending is not counted again, even after an unknown error", async () => {
+    const cursor = "cursor:550e8400-e29b-41d4-a716-446655440000" as const;
+    await connectionRepository.create({
+      id: cursor,
+      providerKind: "cursor",
+      config: { kind: "fixed" },
+      access: "granted",
+      createdAt: NOW - 1_000,
+      history: [],
+      readSource: "saved",
+    });
+    const gone: ProviderPackage = {
+      ...providerPackage(async () => ({
+        ok: false,
+        health: { kind: "signed_out" },
+        savedCopyRemains: false,
+      })),
+      kind: "cursor",
+      cardinality: "multiple",
+      credentialKind: "none",
+      configKind: "fixed",
+      normalizeConfig: () => ({ kind: "fixed" }),
+    };
+    await refreshProviderInstance(
+      gone,
+      (await connectionRepository.get(cursor))!,
+      services(),
+      "scheduled",
+      () => true,
+      undefined,
+      () => NOW + 1,
+    );
+
+    const restored = (await loadInstanceAppState()).instances.find(
+      (item) => item.id === cursor,
+    );
+    expect(restored?.savedSignInEnds).toEqual([NOW + 1]);
+    expect(restored?.savedSignInEndReported).toBe(true);
+
+    await refreshProviderInstance(
+      {
+        ...gone,
+        collect: async () => {
+          throw new Error("collector failed");
+        },
+      },
+      (await connectionRepository.get(cursor))!,
+      services(),
+      "scheduled",
+      () => true,
+      undefined,
+      () => NOW + 2,
+    );
+    await refreshProviderInstance(
+      gone,
+      (await connectionRepository.get(cursor))!,
+      services(),
+      "scheduled",
+      () => true,
+      undefined,
+      () => NOW + 3,
+    );
+    const stored = (await connectionRepository.get(cursor))!;
+    expect(stored.savedSignInEnds).toEqual([NOW + 1]);
+    expect(stored.savedSignInEndReported).toBe(true);
+    const view = projectAppViewState(await loadInstanceAppState(), new Set(), NOW + 3);
+    expect(view.instances.find((item) => item.id === cursor)?.savedSignInEnds).toBe(1);
+    expect(JSON.stringify(view)).not.toContain("savedSignInEndReported");
   });
 });

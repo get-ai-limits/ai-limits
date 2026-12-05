@@ -26,47 +26,68 @@ export function pruneSavedSignInEnds(
 }
 
 /**
+ * Copy state after a refresh. `true` still present, `false` explicitly gone,
+ * `undefined` unknown (a temporary error, a collector exception, or a
+ * collector that did not say). Unknown is not an ending and does not change
+ * whether one was already reported.
+ */
+export type SavedCopyState = boolean | undefined;
+
+/**
  * A refresh of an account that has a saved copy ends with the browser signed
  * out, or signed in to someone else, and no working copy remains. One ending
  * is that transition into no copy. A later identical failure observes the
  * same ending again and does not count. A failure that still leaves a copy
- * is not an end, and it does not hide the next failure that loses the copy.
- * A success in between opens the next transition. The categories already
- * exist; nothing new is added.
+ * is not an end. A success, or any attempt that still has a copy, opens the
+ * next transition. An attempt that does not know about the copy leaves the
+ * current episode untouched. The categories already exist.
  */
 export function savedSignInEnded(
   instance: Pick<
     ProviderInstanceRecord,
-    "readSource" | "savedSignInEnds" | "lastAttempt"
+    "readSource" | "savedSignInEndReported"
   >,
   outcome: ProviderRefreshOutcome,
-  savedCopyRemains: boolean,
+  savedCopyRemains: SavedCopyState,
 ): boolean {
-  if (savedCopyRemains) return false;
+  // Unknown, or a copy that is still there, is not an ending.
+  if (savedCopyRemains !== false) return false;
   if (outcome.kind !== "failure") return false;
   if (outcome.category !== "signed_out" && outcome.category !== "other_account") {
     return false;
   }
   // No successful read has ever established a copy, so nothing ended.
   if (instance.readSource === undefined) return false;
-  // The previous refresh already recorded this lost copy. A failure that
-  // kept its copy is not that record.
-  const previous = instance.lastAttempt;
-  return !(
-    previous?.outcome.kind === "failure" &&
-    previous.savedCopyRemains === false
-  );
+  // This no-copy episode was already counted.
+  return instance.savedSignInEndReported !== true;
+}
+
+/**
+ * Whether the current no-copy episode has already been counted, after this
+ * refresh. A successful read and a copy that is still present clear it. An
+ * unknown copy state leaves it as it was. It becomes set only when this
+ * refresh itself appends an ending.
+ */
+export function nextSavedSignInEndReported(
+  instance: Pick<ProviderInstanceRecord, "savedSignInEndReported">,
+  outcome: ProviderRefreshOutcome,
+  savedCopyRemains: SavedCopyState,
+  counted: boolean,
+): true | undefined {
+  if (outcome.kind === "success" || savedCopyRemains === true) return undefined;
+  if (counted) return true;
+  return instance.savedSignInEndReported === true ? true : undefined;
 }
 
 /** The account's ends after this refresh, pruned to the window. */
 export function nextSavedSignInEnds(
   instance: Pick<
     ProviderInstanceRecord,
-    "readSource" | "savedSignInEnds" | "lastAttempt"
+    "readSource" | "savedSignInEnds" | "savedSignInEndReported"
   >,
   outcome: ProviderRefreshOutcome,
   finishedAt: number,
-  savedCopyRemains: boolean,
+  savedCopyRemains: SavedCopyState,
 ): number[] | undefined {
   const pruned = pruneSavedSignInEnds(instance.savedSignInEnds, finishedAt);
   if (!savedSignInEnded(instance, outcome, savedCopyRemains)) return pruned;
