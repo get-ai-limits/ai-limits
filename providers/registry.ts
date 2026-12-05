@@ -17,6 +17,7 @@ import { openAiAdapter } from "./openai/adapter";
 import { openRouterAdapter } from "./openrouter/adapter";
 import { kimiPackage } from "./kimi/package";
 import { gumloopPackage } from "./gumloop/package";
+import { openDesignAdapter } from "./opendesign/adapter";
 import { clawRouterAdapter } from "./clawrouter/adapter";
 import { liteLlmAdapter } from "./litellm/adapter";
 import { llmProxyAdapter } from "./llm-proxy/adapter";
@@ -259,4 +260,13 @@ export const providerRegistry = {
     startup: () => installWarpOriginRule(),
   }),
   gumloop: gumloopPackage,
+  opendesign: createBrowserSessionPackage({
+    kind: "opendesign",
+    adapter: openDesignAdapter,
+    cardinality: providerDefinitions.opendesign.cardinality,
+    requiredPermissions: fixedPermissions(
+      providerDefinitions.opendesign.optionalOrigins,
+      providerDefinitions.opendesign.optionalPermissions,
+    ),
+  }),
 } satisfies { [Kind in ProviderKind]: ProviderPackage };

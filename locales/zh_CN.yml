@@ -192,6 +192,9 @@ providerDetail:
   disconnectCancelNamed: "取消断开 {label}"
 
 history:
+  openDesignObserved: 仅显示观测读数，不推算重置或进度。
+  openDesignSummary: "{label}：{count} 个观测读数。"
+  openDesignLatest: 最后观测于 {when}。
   unavailableScreen: 历史不可用
   unavailableTitle: 历史不可用
   unavailableSubtitle: 当前没有可用的额度指标
@@ -513,6 +516,11 @@ quota:
   percentMode: "{percent}% {mode}"
   percentUsed: "{percent}% 已使用"
   percentLeft: "{percent}% 剩余"
+  tinyUsed: 已用量低于 0.01%
+  tinyLeft: 剩余量低于 0.01%
+  creditPair: "{count} / {limit} 点数"
+  openDesignResetUnavailable: 重置时间不可用
+  openDesignWindowEnded: 窗口已结束；请刷新获取当前用量 · 观测于 {when}
   historyFor: "打开 {label} 的历史"
   historyNamed: "打开 {instance} 的 {label} 历史"
   meterQuota: "{label} 额度（{mode}）"
@@ -692,6 +700,7 @@ errors:
   duplicateAccount: 该服务网站当前登录的账号已经连接过了。请先在网站上登录另一个账号，再添加。
   kimiRetrySession: Kimi 仍在启动。请再点一次刷新，或打开/重新加载 Kimi。
   gumloopRetrySession: 无法读取你的 Gumloop 登录状态。请打开 gumloop.com，确认已登录，然后点击刷新。
+  openDesignRetrySession: 请打开 OpenDesign，登录并选择要刷新的工作区，然后点击刷新。
 
 metrics:
   scope:
@@ -706,6 +715,7 @@ metrics:
     credits: 额度
     droidCore: Droid Core
     mcpTools: MCP 工具
+    codingPlan: Coding Plan
   grokPoolUnavailable: 用量池详情不可用
   detail:
     includedUsage: 包含的用量
@@ -855,6 +865,10 @@ metrics:
     addOn: 附加额度
   gumloop:
     monthlyCredits: 每月额度
+  opendesign:
+    coding5h: 5 小时 Coding Plan
+    coding7d: 7 天 Coding Plan
+    topModelCredits: Top Model Credits
   grok:
     weeklyPool: 每周用量池
     monthlyPool: 每月用量池
@@ -1048,6 +1062,28 @@ providers:
     connectNote: "从 gumloop.com 读取 Gumloop 的登录令牌，并通过 Google 登录服务续期。连接或刷新时可能会短暂打开一个 gumloop.com 标签页。"
     capabilities:
       monthlyCredits: 每月额度
+  opendesign:
+    name: OpenDesign
+    connect: 连接 OpenDesign
+    connectNote: 读取当前已登录 OpenDesign 工作区的 Coding Plan 用量。暂不支持旧版账单或切换工作区。
+    capabilities:
+      codingLimits: Coding Plan 限额
+      topModelCredits: 经验证的 Top Model Credits
+    plans:
+      free: 免费版
+      go: Go
+      plus: Plus
+      pro: Pro
+      max: Max
+      teamBasic: 团队基础版
+      teamPlus: 团队 Plus
+      teamPro: 团队 Pro
+      teamMax: 团队 Max
+    states:
+      reported: 当前工作区已报告 Coding Plan 用量。
+      partial: 部分 Coding Plan 窗口无法读取，仅显示已验证的窗口。
+      none: 未报告 Coding Plan 配额。
+      unavailable: Coding Plan 限额不可用。请在 OpenDesign 中选择工作区并刷新。
 
 accessibility:
   refreshProvider: "刷新 {provider}"

@@ -126,6 +126,7 @@ function toPublicState(state: AppViewState): AppViewState {
 }
 
 function twoBlankSameOriginInstances(): AppViewState {
+  const metrics = [{ type: "quota" as const, id: "relay-quota", label: "Relay quota", scope: "feature" as const, usedRatio: 0.2 }];
   return {
     preferences: { displayMode: "used", autoRefresh: true, hideExhausted: false },
     providers: createEmptyFixtureState().providers,
@@ -142,7 +143,7 @@ function twoBlankSameOriginInstances(): AppViewState {
           providerKind: "newapi",
           source: "api-key",
           fetchedAt: NOW,
-          metrics: [],
+          metrics,
         },
       },
       {
@@ -157,7 +158,7 @@ function twoBlankSameOriginInstances(): AppViewState {
           providerKind: "newapi",
           source: "api-key",
           fetchedAt: NOW,
-          metrics: [],
+          metrics,
         },
       },
     ],
@@ -198,7 +199,7 @@ describe("side-panel App", () => {
         accountLabel: "Personal relay",
         source: "api-key",
         fetchedAt: NOW,
-        metrics: [],
+        metrics: [{ type: "quota", id: "relay-quota", label: "Relay quota", scope: "feature", usedRatio: 0.2 }],
       },
     };
     const commands: Record<string, unknown>[] = [];
@@ -338,7 +339,7 @@ describe("side-panel App", () => {
             providerKind: "newapi",
             source: "api-key",
             fetchedAt: NOW,
-            metrics: [],
+            metrics: [{ type: "quota", id: "relay-quota", label: "Relay quota", scope: "feature", usedRatio: 0.2 }],
           },
         },
         {

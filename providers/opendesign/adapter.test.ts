@@ -1,0 +1,210 @@
+import { describe, expect, test, vi } from "vitest";
+
+import { openDesignAdapter } from "./adapter";
+
+const NOW = Date.parse("2030-01-15T06:00:00.000Z");
+const context = {
+  appUserId: "user_1",
+  userId: "auth_1",
+  workspaceId: "workspace_1",
+  workspaceMemberId: "member_1",
+  workspaceType: "personal",
+  role: "owner",
+  memberStatus: "active",
+  lifecycleState: "active",
+  planId: "go",
+};
+const snapshot = {
+  billingMode: "shared",
+  workspaceId: "workspace_1",
+  workspaceMemberId: "member_1",
+  appUserId: "user_1",
+  plan: { tier: "go", status: "active" },
+  designPlanWindows: [
+    {
+      kind: "5h",
+      windowStart: "2030-01-15T05:00:00.000Z",
+      resetsAt: "2030-01-15T10:00:00.000Z",
+      remainingCredits: "9999",
+      limitCredits: "10000",
+    },
+    {
+      kind: "7d",
+      windowStart: "2030-01-14T06:00:00.000Z",
+      resetsAt: "2030-01-21T06:00:00.000Z",
+      remainingCredits: "0",
+      limitCredits: "10000",
+    },
+  ],
+};
+const maxSnapshot = {
+  billingMode: "shared",
+  workspaceId: "workspace_1",
+  workspaceMemberId: "member_1",
+  plan: {
+    tier: "max",
+    interval: "year",
+    status: "active",
+    cancelAtPeriodEnd: true,
+    currentPeriodStart: "2029-12-04T12:00:00.000Z",
+    currentPeriodEnd: "2030-12-04T12:00:00.000Z",
+  },
+  designPlanWindows: [{
+    kind: "7d",
+    windowStart: "2030-01-09T12:00:00.000Z",
+    resetsAt: "2030-01-16T12:00:00.000Z",
+    remainingCredits: "1200000",
+    limitCredits: "1500000",
+  }],
+  walletBreakdown: [{
+    kind: "plan_grant",
+    amountUsd: "123.4500",
+    expiresAt: "2030-01-04T12:00:00.000Z",
+    restriction: null,
+  }],
+};
+
+function json(body: unknown, status = 200): Response {
+  return new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
+}
+
+describe("OpenDesign adapter", () => {
+  test("performs two scoped reads and preserves exact credit ratios", async () => {
+    const fetch = vi.fn<typeof globalThis.fetch>()
+      .mockResolvedValueOnce(json(context))
+      .mockResolvedValueOnce(json(snapshot));
+    const result = await openDesignAdapter.collect({ fetch, now: NOW, signal: new AbortController().signal });
+    expect(result).toMatchObject({
+      ok: true,
+      snapshot: {
+        providerKind: "opendesign",
+        source: "web-session",
+        planLabel: "go",
+        openDesignState: { coding: "reported", workspaceType: "personal" },
+        metrics: [
+          { id: "coding-7d", usedRatio: 1 },
+          { id: "coding-5h", usedRatio: 0.0001, used: 1, limit: 10000 },
+        ],
+      },
+    });
+    expect(result.ok && result.snapshot.metrics.find((metric) => metric.id === "coding-5h")).not.toHaveProperty("cycle");
+    expect(result.ok && result.snapshot.accountKey).toMatch(/^[0-9a-f]{64}$/);
+    expect(fetch).toHaveBeenCalledTimes(2);
+    expect(fetch).toHaveBeenNthCalledWith(1, "https://amr-api.open-design.ai/api/v1/workspaces/current", expect.objectContaining({ redirect: "error", cache: "no-store" }));
+    expect(fetch).toHaveBeenNthCalledWith(2, "https://amr-api.open-design.ai/api/v1/workspaces/workspace_1/billing/snapshot", expect.objectContaining({
+      headers: expect.objectContaining({ "x-expected-app-user-id": "user_1", "x-vela-workspace-id": "workspace_1" }),
+    }));
+  });
+
+  test("accepts an independently tiered unavailable snapshot and never probes legacy", async () => {
+    const fetch = vi.fn<typeof globalThis.fetch>()
+      .mockResolvedValueOnce(json(context))
+      .mockResolvedValueOnce(json({ ...snapshot, designPlanWindows: null }));
+    const result = await openDesignAdapter.collect({ fetch, now: NOW, signal: new AbortController().signal });
+    expect(result).toMatchObject({ ok: true, snapshot: { metrics: [], openDesignState: { coding: "unavailable" } } });
+    expect(fetch).toHaveBeenCalledTimes(2);
+  });
+
+  test("distinguishes an explicit empty plan from unavailable windows", async () => {
+    const fetch = vi.fn<typeof globalThis.fetch>()
+      .mockResolvedValueOnce(json(context))
+      .mockResolvedValueOnce(json({ ...snapshot, designPlanWindows: [] }));
+    const result = await openDesignAdapter.collect({ fetch, now: NOW, signal: new AbortController().signal });
+    expect(result).toMatchObject({ ok: true, snapshot: { metrics: [], openDesignState: { coding: "none" } } });
+    expect(fetch).toHaveBeenCalledTimes(2);
+  });
+
+  test("does not infer a start for an expired reset-only window", async () => {
+    const fetch = vi.fn<typeof globalThis.fetch>()
+      .mockResolvedValueOnce(json(context))
+      .mockResolvedValueOnce(json({ ...snapshot, designPlanWindows: [{
+        kind: "7d",
+        windowStart: null,
+        resetsAt: "2030-01-14T06:00:00.000Z",
+        remainingCredits: "9999",
+        limitCredits: "10000",
+      }] }));
+    const result = await openDesignAdapter.collect({ fetch, now: NOW, signal: new AbortController().signal });
+    expect(result).toMatchObject({ ok: true, snapshot: { metrics: [{
+      id: "coding-7d",
+      cycle: { resetsAt: Date.parse("2030-01-14T06:00:00.000Z") },
+    }] } });
+    expect(result.ok && result.snapshot.metrics[0]?.cycle).not.toHaveProperty("startedAt");
+  });
+
+  test("reads the observed shared Max shape without collecting grants", async () => {
+    const fetch = vi.fn<typeof globalThis.fetch>()
+      .mockResolvedValueOnce(json({ ...context, planId: "max", personalMembershipTier: "max" }))
+      .mockResolvedValueOnce(json(maxSnapshot));
+    const result = await openDesignAdapter.collect({ fetch, now: NOW, signal: new AbortController().signal });
+    expect(result).toMatchObject({ ok: true, snapshot: {
+      planLabel: "max",
+      metrics: [{
+        id: "coding-7d",
+        used: 300000,
+        limit: 1500000,
+        usedRatio: 0.2,
+        cycle: {
+          cadence: "rolling",
+          startedAt: Date.parse("2030-01-09T12:00:00.000Z"),
+          resetsAt: Date.parse("2030-01-16T12:00:00.000Z"),
+          durationMs: 604800000,
+        },
+      }],
+    } });
+    expect(fetch).toHaveBeenCalledTimes(2);
+  });
+
+  test("rejects a changed viewer and does not issue another request", async () => {
+    const fetch = vi.fn<typeof globalThis.fetch>()
+      .mockResolvedValueOnce(json(context))
+      .mockResolvedValueOnce(json({ ...snapshot, workspaceMemberId: "member_2" }));
+    await expect(openDesignAdapter.collect({ fetch, now: NOW, signal: new AbortController().signal }))
+      .resolves.toEqual({ ok: false, health: { kind: "other_account" } });
+    expect(fetch).toHaveBeenCalledTimes(2);
+  });
+
+  test("drops duplicate windows and marks the surviving reading partial", async () => {
+    const fiveHour = snapshot.designPlanWindows[0]!;
+    const fetch = vi.fn<typeof globalThis.fetch>()
+      .mockResolvedValueOnce(json(context))
+      .mockResolvedValueOnce(json({ ...snapshot, designPlanWindows: [fiveHour, fiveHour, snapshot.designPlanWindows[1]] }));
+    const result = await openDesignAdapter.collect({ fetch, now: NOW, signal: new AbortController().signal });
+    expect(result).toMatchObject({ ok: true, snapshot: {
+      metrics: [{ id: "coding-7d" }], openDesignState: { coding: "partial" },
+    } });
+  });
+
+  test.each([401, 404, 429, 503])("maps HTTP %i without fallback", async (status) => {
+    const fetch = vi.fn<typeof globalThis.fetch>().mockResolvedValue(json({ error: "synthetic" }, status));
+    const result = await openDesignAdapter.collect({ fetch, now: NOW, signal: new AbortController().signal });
+    expect(result.ok).toBe(false);
+    expect(fetch).toHaveBeenCalledTimes(1);
+  });
+
+  test("maps a mismatched billing identity header to a temporary error without fallback", async () => {
+    const fetch = vi.fn<typeof globalThis.fetch>()
+      .mockResolvedValueOnce(json(context))
+      .mockResolvedValueOnce(json({ error: "billing_workspace_snapshot_unavailable", retryable: true }, 503));
+    const result = await openDesignAdapter.collect({ fetch, now: NOW, signal: new AbortController().signal });
+    expect(result).toEqual({ ok: false, health: { kind: "temporary_error" } });
+    expect(fetch).toHaveBeenCalledTimes(2);
+  });
+
+  test("rejects legacy and oversized payloads without using their contents", async () => {
+    for (const body of [
+      { ...snapshot, billingMode: "legacy" },
+      context,
+    ]) {
+      const fetch = vi.fn<typeof globalThis.fetch>().mockResolvedValueOnce(json(context));
+      if (body === context) {
+        fetch.mockResolvedValueOnce(new Response("x".repeat(1024 * 1024 + 1), { headers: { "content-type": "application/json" } }));
+      } else {
+        fetch.mockResolvedValueOnce(json(body));
+      }
+      const result = await openDesignAdapter.collect({ fetch, now: NOW, signal: new AbortController().signal });
+      expect(result).toMatchObject({ ok: false, health: { kind: "provider_changed" } });
+      expect(fetch).toHaveBeenCalledTimes(body === context ? 2 : 2);
+    }
+  });
+});

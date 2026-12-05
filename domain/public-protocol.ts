@@ -2,6 +2,8 @@ import {
   DETAIL_TABLE_MAX_TABLES,
   DETAIL_TABLE_ROW_CAP,
   isProviderInstanceId,
+  copyOpenDesignState,
+  hasValidOpenDesignSnapshot,
   type ProviderInstanceConfig,
   type ProviderInstanceId,
 } from "./model";
@@ -659,11 +661,11 @@ function copyDetailTable(table: DetailTable): DetailTable {
 }
 
 function isUsageSnapshot(value: unknown): value is UsageSnapshot {
-  return (
+  if (!(
     hasExactKeys(
       value,
       ["providerKind", "source", "fetchedAt", "metrics"],
-      ["accountLabel", "planLabel", "usageGroups", "detailTables"],
+      ["accountLabel", "planLabel", "usageGroups", "detailTables", "openDesignState"],
     ) &&
     isProviderKind(value.providerKind) &&
     (value.accountLabel === undefined || isSafeText(value.accountLabel)) &&
@@ -681,7 +683,11 @@ function isUsageSnapshot(value: unknown): value is UsageSnapshot {
       (Array.isArray(value.detailTables) &&
         value.detailTables.length <= DETAIL_TABLE_MAX_TABLES &&
         value.detailTables.every(isDetailTable)))
-  );
+  )) return false;
+  if (!Array.isArray(value.metrics) || new Set(value.metrics.map((metric) => metric.id)).size !== value.metrics.length) return false;
+  const snapshot = value as unknown as UsageSnapshot;
+  return hasValidOpenDesignSnapshot(snapshot) &&
+    (snapshot.metrics.length > 0 || snapshot.providerKind === "opendesign");
 }
 
 function copySnapshot(snapshot: UsageSnapshot): UsageSnapshot {
@@ -709,6 +715,9 @@ function copySnapshot(snapshot: UsageSnapshot): UsageSnapshot {
     ...(snapshot.detailTables === undefined
       ? {}
       : { detailTables: snapshot.detailTables.map(copyDetailTable) }),
+    ...(snapshot.openDesignState === undefined
+      ? {}
+      : { openDesignState: copyOpenDesignState(snapshot.openDesignState)! }),
   };
 }
 
@@ -951,6 +960,9 @@ function parseProviderInstanceView(value: unknown): ProviderInstanceView {
     throw new Error("Missing application state");
   }
   const snapshot = value.snapshot as UsageSnapshot | undefined;
+  if (value.providerKind === "opendesign" && snapshot === undefined) {
+    throw new Error("Missing application state");
+  }
   const attempt = value.lastAttempt as ProviderAttempt | undefined;
   return {
     id: value.id,

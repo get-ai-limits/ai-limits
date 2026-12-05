@@ -24,6 +24,51 @@ import {
 } from "../../../domain/public-protocol";
 import { useOutsideDismiss } from "./use-outside-dismiss";
 
+function OpenDesignObservedChart({
+  metric,
+  history,
+  mode,
+  now,
+  rangeHours,
+}: {
+  metric: QuotaMetric;
+  history: UsageHistoryObservation[];
+  mode: DisplayMode;
+  now: number;
+  rangeHours: number;
+}): React.JSX.Element {
+  const rangeStart = now - rangeHours * 60 * 60 * 1000;
+  const points = history.flatMap((observation) => observation.metrics.flatMap((sample) =>
+    sample.type === "quota" && sample.metricId === metric.id &&
+    observation.observedAt >= rangeStart && observation.observedAt <= now
+      ? [{ at: observation.observedAt, used: sample.usedRatio }]
+      : [],
+  )).sort((left, right) => left.at - right.at);
+  const latest = points.at(-1);
+  return (
+    <div className="history-chart">
+      <h3 className="history-chart__title">{metric.label}</h3>
+      <p className="history-chart__status">{l10n.t("history.openDesignObserved")}</p>
+      <div className="history-chart__canvas" role="img" aria-label={l10n.t("history.openDesignSummary", {
+        label: metric.label,
+        count: points.length,
+      })}>
+        <svg className="history-chart__svg" viewBox={`0 0 ${VIEWBOX_WIDTH} ${VIEWBOX_HEIGHT}`} aria-hidden="true">
+          <line className="history-chart__axis" x1={PLOT_LEFT} x2={PLOT_RIGHT} y1={PLOT_BOTTOM} y2={PLOT_BOTTOM} />
+          {points.length > 1 ? <polyline className="history-chart__line" points={points.map((point) =>
+            `${timeX(point.at, rangeStart, now)},${valueY(point.used * 100, mode)}`,
+          ).join(" ")} fill="none" /> : null}
+          {points.map((point) => <circle key={point.at} className="history-chart__dot"
+            cx={timeX(point.at, rangeStart, now)} cy={valueY(point.used * 100, mode)} r="3" />)}
+        </svg>
+      </div>
+      <p className="illustrative-note">{latest
+        ? l10n.t("history.openDesignLatest", { when: formatDateTime(latest.at) })
+        : l10n.t("history.noteNone", { range: l10n.count("history.footnoteHours", rangeHours) })}</p>
+    </div>
+  );
+}
+
 export interface HistoryChartProps {
   providerName: string;
   providerKind?: ProviderKind;
@@ -518,6 +563,12 @@ export function HistoryChart({
   const hours = rangeHours ?? 30 * 24;
   const rangeEnd = now;
   const rangeStart = now - hours * 60 * 60 * 1_000;
+
+  if (providerKind === "opendesign") {
+    return metric
+      ? <OpenDesignObservedChart metric={metric} history={history} mode={mode} now={now} rangeHours={hours} />
+      : null;
+  }
 
   const model = useMemo(() => {
     if (!metric) return undefined;

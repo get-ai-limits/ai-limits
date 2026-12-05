@@ -32,6 +32,7 @@ export interface QuotaView {
   paceKind?: PaceKind;
   paceLabel: string;
   segments?: QuotaSegmentView[];
+  smallShare?: "used" | "left";
 }
 
 export interface MetricValueView {
@@ -83,6 +84,7 @@ export interface ProviderCardProps {
   };
   headingLevel?: 2 | 3;
   usagePageUrl?: string;
+  snapshotNotice?: string;
   openDetailsFocusKey?: string;
   onOpenDetails?: () => void;
   onOpenHistory?: (metricId: string) => void;
@@ -104,6 +106,7 @@ export function ProviderCard({
   attemptMessage,
   hasSnapshot,
   history: _history,
+  snapshotNotice,
   emptyDescription,
   action,
   headingLevel = 2,
@@ -217,6 +220,10 @@ export function ProviderCard({
         <div className="permission-disclosure">
           <p>{emptyDescription}</p>
         </div>
+      ) : null}
+
+      {hasSnapshot && snapshotNotice ? (
+        <p className="illustrative-note">{snapshotNotice}</p>
       ) : null}
 
       {quotaGroups.length ? (

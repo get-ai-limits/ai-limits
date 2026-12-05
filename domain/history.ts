@@ -93,8 +93,12 @@ export function appendUsageObservation(
   history: readonly UsageHistoryObservation[],
   snapshot: UsageSnapshot,
 ): UsageHistoryObservation[] {
+  const observation = observationFromUsage(snapshot);
+  if (snapshot.providerKind === "opendesign" && observation.metrics.length === 0) {
+    return retainUsageHistory(history, snapshot.fetchedAt);
+  }
   return retainUsageHistory(
-    [...history, observationFromUsage(snapshot)],
+    [...history, observation],
     snapshot.fetchedAt,
   );
 }

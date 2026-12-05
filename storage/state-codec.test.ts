@@ -43,6 +43,36 @@ function newApiInstance(
 }
 
 describe("V5 instance state codec", () => {
+  test("round-trips only bound, structurally valid OpenDesign snapshots", () => {
+    const accountKey = "a".repeat(64);
+    const instance: ProviderInstanceRecord = {
+      id: "opendesign:default",
+      providerKind: "opendesign",
+      config: { kind: "fixed" },
+      access: "granted",
+      createdAt: now,
+      history: [],
+      accountKey,
+      snapshot: {
+        providerKind: "opendesign",
+        accountKey,
+        planLabel: "go",
+        source: "web-session",
+        fetchedAt: now,
+        metrics: [],
+        openDesignState: { coding: "none", workspaceType: "personal" },
+      },
+    };
+    const read = (value: unknown): ProviderInstanceRecord | undefined =>
+      normalizeInstanceAppState({ version: 5, preferences: {}, instances: [value] }, now).instances[0];
+    expect(read(instance)).toEqual(instance);
+    expect(read({ ...instance, accountKey: "b".repeat(64) })).toBeUndefined();
+    expect(read({ ...instance, snapshot: { ...instance.snapshot!, accountKey: "b".repeat(64) } })).toBeUndefined();
+    expect(read({ ...instance, snapshot: { ...instance.snapshot!, openDesignState: { coding: "reported" } } })).toBeUndefined();
+    expect(read({ ...instance, snapshot: { ...instance.snapshot!, openDesignState: { coding: "none", extra: true } } })).toBeUndefined();
+    expect(read({ ...instance, snapshot: { ...instance.snapshot!, planLabel: "unknown" } })).toBeUndefined();
+    expect(read({ ...instance, snapshot: { ...instance.snapshot!, source: "oauth" } })).toBeUndefined();
+  });
   test("starts with zero instances instead of materializing the catalog", () => {
     expect(createEmptyInstanceAppState()).toEqual({
       version: 5,

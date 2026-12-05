@@ -23,6 +23,7 @@ export const providerKinds = [
   "zai",
   "warp",
   "gumloop",
+  "opendesign",
 ] as const;
 
 export type ProviderKind = (typeof providerKinds)[number];
@@ -34,7 +35,8 @@ export type BrowserSessionProviderKind =
   | "grok"
   | "mistral"
   | "perplexity"
-  | "gumloop";
+  | "gumloop"
+  | "opendesign";
 export const apiKeyProviderKinds = [
   "elevenlabs",
   "newapi",

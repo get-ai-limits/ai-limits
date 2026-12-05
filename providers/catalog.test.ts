@@ -25,7 +25,7 @@ describe("provider catalog", () => {
       "mistral",
       "perplexity",
     ];
-    const laterBrowserSessionKinds: BrowserSessionProviderKind[] = ["gumloop"];
+    const laterBrowserSessionKinds: BrowserSessionProviderKind[] = ["gumloop", "opendesign"];
     const apiKeyKinds: ApiKeyProviderKind[] = [
       "elevenlabs",
       "newapi",
@@ -196,6 +196,11 @@ describe("provider catalog", () => {
         providerId: "gumloop",
         markPath: "/provider-marks/gumloop.svg",
         usagePageUrl: "https://www.gumloop.com/settings/profile/usage-limits",
+      },
+      {
+        providerId: "opendesign",
+        markPath: "/provider-marks/opendesign.svg",
+        usagePageUrl: "https://open-design.ai/cloud/dashboard",
       },
     ]);
   });

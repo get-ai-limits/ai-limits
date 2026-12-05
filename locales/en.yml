@@ -192,6 +192,9 @@ providerDetail:
   disconnectCancelNamed: "Cancel disconnect {label}"
 
 history:
+  openDesignObserved: Observed readings only. No reset or pace is projected.
+  openDesignSummary: "{label}: {count} observed readings."
+  openDesignLatest: "Last observed {when}."
   unavailableScreen: History unavailable
   unavailableTitle: History unavailable
   unavailableSubtitle: No current quota metric is available
@@ -513,6 +516,11 @@ quota:
   percentMode: "{percent}% {mode}"
   percentUsed: "{percent}% used"
   percentLeft: "{percent}% left"
+  tinyUsed: Less than 0.01% used
+  tinyLeft: Less than 0.01% left
+  creditPair: "{count} / {limit} credits"
+  openDesignResetUnavailable: Reset unavailable
+  openDesignWindowEnded: "Window ended; refresh for current usage · observed {when}"
   historyFor: "Open history for {label}"
   historyNamed: "Open {instance} history for {label}"
   meterQuota: "{label} quota {mode}"
@@ -692,6 +700,7 @@ errors:
   duplicateAccount: The account signed in on this provider's site is already connected. Sign in to a different account there, then add it.
   kimiRetrySession: Kimi was still starting. Try Refresh once more, or open or reload Kimi.
   gumloopRetrySession: Could not read your Gumloop sign-in. Open gumloop.com, make sure you are signed in, then press Refresh.
+  openDesignRetrySession: Open OpenDesign, sign in and select the workspace to refresh, then press Refresh.
 
 metrics:
   scope:
@@ -706,6 +715,7 @@ metrics:
     credits: Credits
     droidCore: Droid Core
     mcpTools: MCP tools
+    codingPlan: Coding Plan
   grokPoolUnavailable: Usage-pool details are unavailable
   detail:
     includedUsage: Included usage
@@ -855,6 +865,10 @@ metrics:
     addOn: Add-on credits
   gumloop:
     monthlyCredits: Monthly credits
+  opendesign:
+    coding5h: 5-hour Coding Plan
+    coding7d: 7-day Coding Plan
+    topModelCredits: Top Model Credits
   grok:
     weeklyPool: Weekly usage pool
     monthlyPool: Monthly usage pool
@@ -1048,6 +1062,28 @@ providers:
     connectNote: "Reads Gumloop's sign-in tokens from gumloop.com and renews them through Google's sign-in service. May briefly open a gumloop.com tab on Connect or Refresh."
     capabilities:
       monthlyCredits: Monthly credits
+  opendesign:
+    name: OpenDesign
+    connect: Connect OpenDesign
+    connectNote: Reads Coding Plan usage from your current signed-in OpenDesign workspace. Legacy billing and workspace switching are not supported yet.
+    capabilities:
+      codingLimits: Coding Plan limits
+      topModelCredits: Top Model Credits when verified
+    plans:
+      free: Free
+      go: Go
+      plus: Plus
+      pro: Pro
+      max: Max
+      teamBasic: Team Basic
+      teamPlus: Team Plus
+      teamPro: Team Pro
+      teamMax: Team Max
+    states:
+      reported: Coding Plan usage reported by your current workspace.
+      partial: Some Coding Plan windows could not be read. Only verified windows are shown.
+      none: No Coding Plan quota reported.
+      unavailable: Coding Plan limits unavailable. Select your workspace on OpenDesign and refresh.
 
 accessibility:
   refreshProvider: "Refresh {provider}"

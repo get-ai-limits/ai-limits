@@ -180,6 +180,13 @@ export const providerCatalog = {
       usagePageUrl: "https://www.gumloop.com/settings/profile/usage-limits",
     },
   },
+  opendesign: {
+    displayName: "OpenDesign",
+    presentation: {
+      markPath: "/provider-marks/opendesign.svg",
+      usagePageUrl: "https://open-design.ai/cloud/dashboard",
+    },
+  },
 } as const;
 
 export type ProviderBalanceCategory =
@@ -212,6 +219,7 @@ export const providerBalanceCategories = {
   zai: "none",
   warp: "pool-primary",
   gumloop: "pool-primary",
+  opendesign: "pool-primary",
 } as const satisfies Record<ProviderKind, ProviderBalanceCategory>;
 
 /**
@@ -321,6 +329,7 @@ export const providerPoolSpecs = {
   zai: { pools: generalPool, overflowMetricIds: [] },
   warp: { pools: onePool, overflowMetricIds: ["add-on"] },
   gumloop: { pools: onePool, overflowMetricIds: [] },
+  opendesign: { pools: onePool, overflowMetricIds: [] },
 } as const satisfies Record<ProviderKind, ProviderPoolSpec | null>;
 
 export const providerNames = Object.fromEntries(
@@ -351,6 +360,17 @@ const knownPlanLabels: Partial<
     lite: "Lite",
     pro: "Pro",
     max: "Max",
+  },
+  opendesign: {
+    free: "Free",
+    go: "Go",
+    plus: "Plus",
+    pro: "Pro",
+    max: "Max",
+    team_basic: "Team Basic",
+    team_plus: "Team Plus",
+    team_pro: "Team Pro",
+    team_max: "Team Max",
   },
 };
 

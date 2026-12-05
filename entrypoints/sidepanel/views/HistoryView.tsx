@@ -12,9 +12,11 @@ import {
   type DisplayMode,
   type ProviderInstanceId,
   type ProviderInstanceView,
+  type BalanceMetric,
+  type QuotaMetric,
 } from "../../../domain/public-protocol";
 import { instanceLabels } from "../instance-label";
-import { historyMetrics } from "../metrics";
+import { historyMetricIds } from "../metrics";
 import { BalanceHistoryChart } from "../components/BalanceHistoryChart";
 import { HistoryChart } from "../components/HistoryChart";
 import { PageHeader } from "../components/PageHeader";
@@ -100,7 +102,9 @@ function defaultRangeHours(
   metricId: string,
   durationMs: number | undefined,
 ): number {
-  const windowMs = meterPolicy(providerKind, metricId)?.windowMs ?? durationMs ?? 0;
+  const windowMs = providerKind === "opendesign"
+    ? durationMs ?? 0
+    : meterPolicy(providerKind, metricId)?.windowMs ?? durationMs ?? 0;
   const dayMs = 24 * 60 * 60 * 1_000;
   const shortWindow = windowMs > 0 && !(windowMs > dayMs);
   return shortWindow ? 7 * 24 : 30 * 24;
@@ -122,25 +126,37 @@ export function HistoryView({
     (instance) =>
       instance.access === "granted" &&
       instance.snapshot !== undefined &&
-      historyMetrics(instance.snapshot, instance.providerKind).length > 0,
+      historyMetricIds(instance.snapshot, instance.providerKind, instance.history).length > 0,
   );
   const labelsByInstance = instanceLabels(instances);
   const instance = eligibleInstances.find(
     (candidate) => candidate.id === instanceId,
   );
-  const metrics = instance?.snapshot
-    ? historyMetrics(instance.snapshot, instance.providerKind)
+  const metrics: (QuotaMetric | BalanceMetric)[] = instance?.snapshot
+    ? historyMetricIds(instance.snapshot, instance.providerKind, instance.history).map((id) =>
+        instance.snapshot!.metrics.find((metric): metric is QuotaMetric | BalanceMetric =>
+          metric.id === id && (metric.type === "quota" || metric.type === "balance")) ??
+        { type: "quota" as const, id, label: id, scope: "product" as const, usedRatio: 0 },
+      )
     : [];
   const selectedMetric =
     metrics.find((metric) => metric.id === metricId) ?? metrics[0];
   const providerKind = instance?.providerKind;
   const openingMetric = metrics.find((item) => item.id === metricId) ?? metrics[0];
+  const retainedSpanHours = instance?.providerKind === "opendesign" && openingMetric
+    ? instance.history.flatMap((observation) =>
+        observation.metrics.some((sample) => sample.type === "quota" && sample.metricId === openingMetric.id)
+          ? [Math.ceil((now - observation.observedAt) / (60 * 60 * 1000))]
+          : [],
+      ).filter((hours) => hours > 0).sort((left, right) => right - left)[0]
+    : undefined;
   // A range the user picks for a provider survives meter changes and a panel
   // reload for that provider. Before any pick, the meter's window decides:
   // a window of a day or less opens on 7 days, a longer one on 30 days.
   const initialRange = (): number =>
     readStoredRange(providerKind) ??
-      defaultRangeHours(providerKind, openingMetric?.id ?? "", openingMetric?.cycle?.durationMs);
+      defaultRangeHours(providerKind, openingMetric?.id ?? "", openingMetric?.cycle?.durationMs ??
+        (retainedSpanHours !== undefined ? retainedSpanHours * 60 * 60 * 1000 : undefined));
   const [range, setRange] = useState(() => ({ providerKind, hours: initialRange() }));
   let rangeHours = range.hours;
   if (range.providerKind !== providerKind) {
@@ -264,7 +280,8 @@ export function HistoryView({
           )}
         </section>
 
-        {currentQuota?.id === selectedMetric.id ? (
+          {currentQuota && currentQuota.id === selectedMetric.id && currentQuota.id === openingMetric?.id &&
+          instance.snapshot?.metrics.some((metric) => metric.id === selectedMetric.id) ? (
           <section
             className="current-cycle-surface"
             aria-label={l10n.t("history.currentCycle")}

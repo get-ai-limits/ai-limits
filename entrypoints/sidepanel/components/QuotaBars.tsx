@@ -26,6 +26,7 @@ export interface QuotaBarsProps {
   paceKind?: PaceKind;
   paceLabel: string;
   segments?: QuotaSegmentView[];
+  smallShare?: "used" | "left";
   onOpenHistory?: (metricId: string) => void;
   historyLabel?: string;
   historyFocusKey?: string;
@@ -57,12 +58,18 @@ export function QuotaBars({
   paceKind,
   paceLabel,
   segments = [],
+  smallShare,
   onOpenHistory,
   historyLabel,
   historyFocusKey,
 }: QuotaBarsProps) {
   const stacked = mode === "used" && segments.length > 0;
   const tone = quotaTone(usedPercent);
+  const shareLabel = smallShare === "used"
+    ? l10n.t("quota.tinyUsed")
+    : smallShare === "left"
+      ? l10n.t("quota.tinyLeft")
+      : undefined;
 
   return (
     <section
@@ -93,13 +100,13 @@ export function QuotaBars({
         <p className="quota-bars__value">
           {valueLabel ? <span>{valueLabel}</span> : null}
           <strong>
-            {mode === "used"
+            {shareLabel ?? (mode === "used"
               ? l10n.t("quota.percentUsed", {
                   percent: formatPercent(quotaPercent),
                 })
               : l10n.t("quota.percentLeft", {
                   percent: formatPercent(quotaPercent),
-                })}
+                }))}
           </strong>
         </p>
       </div>
@@ -114,6 +121,7 @@ export function QuotaBars({
         aria-valuenow={quotaPercent}
         aria-valuemin={0}
         aria-valuemax={100}
+        aria-valuetext={shareLabel}
       >
         {stacked ? (
           segments.map((segment, index) => (

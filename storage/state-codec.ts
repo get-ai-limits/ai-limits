@@ -12,6 +12,8 @@ import {
   type UsageHistoryObservation,
   type UsageMetric,
   type UsageSnapshot,
+  copyOpenDesignState,
+  hasValidOpenDesignSnapshot,
 } from "../domain/model";
 import {
   isConnectionRevision,
@@ -365,7 +367,7 @@ export function normalizeUsageSnapshot(
     !optionalString(value.accountLabel) ||
     !optionalString(value.planLabel) ||
     !Array.isArray(value.metrics) ||
-    value.metrics.length === 0
+    (providerKind !== "opendesign" && value.metrics.length === 0)
   ) {
     return undefined;
   }
@@ -383,7 +385,17 @@ export function normalizeUsageSnapshot(
   if (value.usageGroups !== undefined && usageGroups === undefined) return undefined;
   const detailTables = normalizeDetailTables(value.detailTables);
   if (value.detailTables !== undefined && detailTables === undefined) return undefined;
-  return {
+  const openDesignState = copyOpenDesignState(
+    isRecord(value.openDesignState) &&
+    Object.keys(value.openDesignState).every((key) => key === "coding" || key === "workspaceType") &&
+    ["reported", "partial", "none", "unavailable"].includes(value.openDesignState.coding as string) &&
+    (value.openDesignState.workspaceType === undefined ||
+      value.openDesignState.workspaceType === "personal" ||
+      value.openDesignState.workspaceType === "team")
+      ? value.openDesignState as unknown as UsageSnapshot["openDesignState"]
+      : undefined,
+  );
+  const snapshot: UsageSnapshot = {
     providerKind,
     ...(value.accountLabel !== undefined && !looksLikeEmail(value.accountLabel)
       ? { accountLabel: value.accountLabel }
@@ -397,7 +409,9 @@ export function normalizeUsageSnapshot(
     ...(detailTables !== undefined && detailTables.length > 0
       ? { detailTables }
       : {}),
+    ...(openDesignState === undefined ? {} : { openDesignState }),
   };
+  return hasValidOpenDesignSnapshot(snapshot, true) ? snapshot : undefined;
 }
 
 function normalizeHistorySample(value: unknown): MetricHistorySample | undefined {
@@ -585,6 +599,10 @@ function normalizeInstance(
   const config = providerRegistry[value.providerKind].normalizeConfig(value.config);
   if (!config) return undefined;
   const snapshot = normalizeUsageSnapshot(value.snapshot, value.providerKind);
+  if (value.snapshot !== undefined && value.providerKind === "opendesign" &&
+    (!snapshot || !isAccountKey(value.accountKey) || value.accountKey !== snapshot.accountKey)) {
+    return undefined;
+  }
   const lastAttempt = normalizeAttempt(value.lastAttempt);
   const userLabel =
     typeof value.userLabel === "string" &&

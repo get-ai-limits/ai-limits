@@ -200,4 +200,11 @@ export const providerDefinitions = {
     optionalOrigins: ["https://www.gumloop.com/*", "https://api.gumloop.com/*"],
     optionalPermissions: ["scripting"],
   },
+  opendesign: {
+    cardinality: "single",
+    credentialKind: "none",
+    configKind: "fixed",
+    optionalOrigins: ["https://amr-api.open-design.ai/*"],
+    optionalPermissions: [],
+  },
 } as const satisfies { [Kind in ProviderKind]: ProviderDefinition };

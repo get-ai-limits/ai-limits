@@ -197,6 +197,10 @@ export function ProviderDetailView({
           <InteractionBanner>{interactionMessage}</InteractionBanner>
         ) : null}
 
+        {provider.hasSnapshot && provider.snapshotNotice ? (
+          <p className="illustrative-note">{provider.snapshotNotice}</p>
+        ) : null}
+
         {provider.hasSnapshot
           ? provider.usageGroups.map((group) => {
               const headingId = `provider-detail-${provider.instanceId.replace(/[^a-zA-Z0-9_-]/g, "-")}-${group.id}`;

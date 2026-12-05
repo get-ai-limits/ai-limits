@@ -11,6 +11,7 @@ import {
 } from "../storage/repository";
 import {
   collectProviderOutcome,
+  applyCollectedOutcome,
   commitProviderOutcome,
   refreshProviderInstance,
 } from "./coordinator";
@@ -80,6 +81,25 @@ beforeEach(async () => {
 });
 
 describe("instance coordinator", () => {
+  test("uses finish time for OpenDesign freshness and retained history", async () => {
+    const selected: ProviderInstanceRecord = {
+      ...instance(FIRST), providerKind: "opendesign", config: { kind: "fixed" },
+      accountKey: "a".repeat(64),
+      snapshot: {
+        providerKind: "opendesign", accountKey: "a".repeat(64), source: "web-session",
+        fetchedAt: NOW - 1, planLabel: "go", metrics: [], openDesignState: { coding: "none" },
+      },
+    };
+    const collect = vi.fn(async (): Promise<CollectionResult> => ({ ok: true, snapshot: {
+      providerKind: "opendesign", accountKey: "a".repeat(64), source: "web-session", fetchedAt: 1,
+      planLabel: "go", metrics: [], openDesignState: { coding: "none" },
+    } }));
+    const result = await collectProviderOutcome({ ...providerPackage(collect), kind: "opendesign" }, selected, services(), "manual_provider", undefined, () => NOW + 10);
+    expect(result).toMatchObject({ outcome: { snapshot: { fetchedAt: NOW + 10 } } });
+    expect(result.outcome.kind === "success" && result.outcome.snapshot.fetchedAt).toBe(NOW + 10);
+    const commit = applyCollectedOutcome(selected, result.outcome, "manual_provider", NOW, NOW + 10);
+    expect(commit.history).toEqual([]);
+  });
   test("delegates through the package with the selected instance and credential", async () => {
     const selected = instance(FIRST);
     const collect = vi.fn(async () => collection());

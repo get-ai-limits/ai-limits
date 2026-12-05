@@ -143,6 +143,11 @@ const KNOWN_METRIC_KEYS: Partial<
   gumloop: {
     "monthly-credits": "metrics.gumloop.monthlyCredits",
   },
+  opendesign: {
+    "coding-5h": "metrics.opendesign.coding5h",
+    "coding-7d": "metrics.opendesign.coding7d",
+    "top-model-credits": "metrics.opendesign.topModelCredits",
+  },
 };
 
 const KNOWN_GROUP_KEYS: Record<string, string> = {
@@ -152,6 +157,7 @@ const KNOWN_GROUP_KEYS: Record<string, string> = {
   credits: "metrics.groups.credits",
   "droid-core": "metrics.groups.droidCore",
   "mcp-tools": "metrics.groups.mcpTools",
+  "coding-plan": "metrics.groups.codingPlan",
 };
 
 const KNOWN_SEGMENT_KEYS: Partial<
@@ -191,6 +197,17 @@ const PLAN_KEYS: Partial<Record<ProviderKind, Record<string, string>>> = {
     lite: "providers.zai.plans.lite",
     pro: "providers.zai.plans.pro",
     max: "providers.zai.plans.max",
+  },
+  opendesign: {
+    free: "providers.opendesign.plans.free",
+    go: "providers.opendesign.plans.go",
+    plus: "providers.opendesign.plans.plus",
+    pro: "providers.opendesign.plans.pro",
+    max: "providers.opendesign.plans.max",
+    team_basic: "providers.opendesign.plans.teamBasic",
+    team_plus: "providers.opendesign.plans.teamPlus",
+    team_pro: "providers.opendesign.plans.teamPro",
+    team_max: "providers.opendesign.plans.teamMax",
   },
 };
 
@@ -236,6 +253,7 @@ const CAPABILITY_IDS: Record<ProviderKind, readonly string[]> = {
   zai: ["rateLimits", "mcpTools"],
   warp: ["includedCredits", "addOnCredits"],
   gumloop: ["monthlyCredits"],
+  opendesign: ["codingLimits", "topModelCredits"],
 };
 
 const DURATION_METRIC = /^(\d+(?:\.\d+)?)-(day|hour)$/;
@@ -326,6 +344,7 @@ export const CONNECTION_HELP_ANCHORS: Record<ProviderKind, string> = {
   zai: "glm",
   warp: "warp",
   gumloop: "gumloop",
+  opendesign: "opendesign",
 };
 
 /** Help page section, in the panel's language. */
@@ -371,6 +390,7 @@ export function localizeFailure(category: FailureCategory): string {
 export function localizeRecoveryGuidance(providerKind: ProviderKind): string {
   if (providerKind === "kimi") return l10n.t("errors.kimiRetrySession");
   if (providerKind === "gumloop") return l10n.t("errors.gumloopRetrySession");
+  if (providerKind === "opendesign") return l10n.t("errors.openDesignRetrySession");
   return localizeFailure("temporary_error");
 }
 

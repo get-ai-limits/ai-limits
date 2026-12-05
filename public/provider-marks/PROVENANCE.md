@@ -295,3 +295,11 @@ All proprietary provider and GitHub marks above are excluded from this
 repository's MIT license. They remain subject to their owners' trademark,
 copyright, and brand-use terms. AI Limits is an independent project and is not
 affiliated with or endorsed by these providers.
+
+## `opendesign.svg`
+
+- Source: original AI Limits neutral hexagonal design glyph, authored for this repository.
+- Retrieved: not applicable.
+- Modified: not applicable.
+- Ownership: AI Limits contributors.
+- Conditions: available under this repository's MIT license; not an official OpenDesign logo and does not imply affiliation or endorsement.

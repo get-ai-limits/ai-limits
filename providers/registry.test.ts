@@ -28,6 +28,7 @@ import { moonshotAdapter } from "./moonshot/adapter";
 import { newApiAdapter } from "./newapi/adapter";
 import { perplexityAdapter } from "./perplexity/adapter";
 import { sub2apiAdapter } from "./sub2api/adapter";
+import { openDesignAdapter } from "./opendesign/adapter";
 import { providerKinds, providerRegistry } from "./registry";
 import type {
   ProviderCollector,
@@ -146,6 +147,7 @@ describe("provider registry", () => {
       "zai",
       "warp",
       "gumloop",
+      "opendesign",
     ]);
     expect(Object.keys(providerRegistry)).toEqual(providerKinds);
 
@@ -414,6 +416,15 @@ describe("provider registry", () => {
           permissions: ["scripting"],
         },
       },
+      {
+        kind: "opendesign",
+        cardinality: "single",
+        credentialKind: "none",
+        configKind: "fixed",
+        accepted: fixed,
+        rejected: undefined,
+        permissions: { origins: ["https://amr-api.open-design.ai/*"] },
+      },
     ]);
 
     expect(providerRegistry.newapi.normalizeConfig({
@@ -616,6 +627,13 @@ describe("provider registry", () => {
         optionalOrigins: ["https://www.gumloop.com/*", "https://api.gumloop.com/*"],
         optionalPermissions: ["scripting"],
       },
+      opendesign: {
+        cardinality: "single",
+        credentialKind: "none",
+        configKind: "fixed",
+        optionalOrigins: ["https://amr-api.open-design.ai/*"],
+        optionalPermissions: [],
+      },
     });
   });
 
@@ -643,6 +661,7 @@ describe("provider registry", () => {
       factory: factoryAdapter,
       zai: zaiAdapter,
       warp: warpAdapter,
+      opendesign: openDesignAdapter,
     };
     const adapterSpies = Object.fromEntries(
       Object.entries(adapters).map(([kind, adapter]) => [

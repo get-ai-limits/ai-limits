@@ -231,6 +231,21 @@ function twoNewApiInstances(): AppViewState {
 }
 
 describe("Cockpit", () => {
+  it("renders OpenDesign empty and partial successes without fabricating a meter", () => {
+    const state = createEmptyFixtureState();
+    const instance: ProviderInstanceView = {
+      id: "opendesign:default", providerKind: "opendesign", access: "granted", createdAt: NOW, history: [],
+      snapshot: {
+        providerKind: "opendesign" as const, source: "web-session" as const, fetchedAt: NOW,
+        planLabel: "go", metrics: [], openDesignState: { coding: "none" as const },
+      },
+    };
+    renderCockpit({ ...state, instances: [instance] });
+    expect(screen.getByText("No Coding Plan quota reported.")).toBeVisible();
+    expect(screen.queryByText(/0% used/)).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Open OpenDesign details" }));
+    expect(screen.getByText("No Coding Plan quota reported.")).toBeVisible();
+  });
   it("renders and operates same-origin New API instances by instance identity", () => {
     const onRefreshInstance = vi.fn();
     const state = twoNewApiInstances();
@@ -1120,7 +1135,7 @@ describe("Cockpit", () => {
     ).toBeVisible();
     expect(screen.getByText("Nothing is read until you connect a provider.")).toBeVisible();
     expect(screen.queryByText(/no auto-discovery or demo usage/)).not.toBeInTheDocument();
-    expect(screen.getByText("Supported providers · 24")).toBeVisible();
+    expect(screen.getByText("Supported providers · 25")).toBeVisible();
     expect(screen.queryByRole("button", { name: "Refresh usage" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Settings" })).not.toBeInTheDocument();
   });
@@ -1780,8 +1795,8 @@ describe("Cockpit", () => {
     expect(screen.getByRole("button", { name: "Connect Claude" })).toBeVisible();
     expect(screen.getByRole("button", { name: "Connect Kimi" })).toBeVisible();
     expect(screen.getByRole("button", { name: "Connect Cursor" })).toBeVisible();
-    expect(screen.getAllByText(/^(Browser session|API key) · /)).toHaveLength(23);
-    expect(screen.getAllByRole("link", { name: /^How .+ connects$/ })).toHaveLength(24);
+    expect(screen.getAllByText(/^(Browser session|API key) · /)).toHaveLength(24);
+    expect(screen.getAllByRole("link", { name: /^How .+ connects$/ })).toHaveLength(25);
     expect(screen.queryByText(/Connect asks for permission for that provider only/)).not.toBeInTheDocument();
   });
 
@@ -1790,7 +1805,7 @@ describe("Cockpit", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Add provider" }));
 
-    expect(screen.getByText("Available · 21")).toBeVisible();
+    expect(screen.getByText("Available · 22")).toBeVisible();
     expect(screen.getByRole("button", { name: "Connect New API" })).toBeVisible();
     expect(
       screen.getByRole("button", { name: "Add another ElevenLabs account" }),

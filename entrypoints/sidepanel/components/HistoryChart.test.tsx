@@ -67,6 +67,15 @@ function weeklyHistory(): UsageHistoryObservation[] {
 }
 
 describe("HistoryChart", () => {
+  it("renders only retained OpenDesign observations and no forecast", () => {
+    render(<HistoryChart providerName="OpenDesign" providerKind="opendesign" mode="used" now={NOW} rangeHours={24}
+      metrics={[{ type: "quota", id: "coding-5h", label: "5-hour Coding Plan", scope: "product", usedRatio: 0.2 }]}
+      history={[{ observedAt: NOW - HOUR, metrics: [{ type: "quota", metricId: "coding-5h", usedRatio: 0.2 }] }]} />);
+    expect(screen.getByText("Observed readings only. No reset or pace is projected.")).toBeVisible();
+    expect(screen.queryByText(/On pace/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Estimate/)).not.toBeInTheDocument();
+    expect(document.querySelectorAll("circle.history-chart__dot")).toHaveLength(1);
+  });
   it("draws a line and area for a wide window, solid where values match", () => {
     vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(460);
     const history = weeklyHistory().map((sample) => ({

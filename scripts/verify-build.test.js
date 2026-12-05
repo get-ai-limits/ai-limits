@@ -38,8 +38,24 @@ function validManifest() {
 describe("built Chrome artifact contract", () => {
   it("accepts the static and dynamic optional provider origins and the store description", () => {
     expect(EXPECTED_DESCRIPTION.length).toBeLessThanOrEqual(132);
-    expect(EXPECTED_OPTIONAL_ORIGINS).toHaveLength(24);
+    expect(EXPECTED_OPTIONAL_ORIGINS).toHaveLength(25);
+    expect(EXPECTED_OPTIONAL_ORIGINS).toContain("https://amr-api.open-design.ai/*");
     expect(validateBuildManifest(validManifest(), "0.7.0")).toEqual([]);
+  });
+
+  it.each([
+    { replacements: [] },
+    { replacements: ["https://open-design.ai/*"] },
+    { replacements: ["https://amr-api.open-design.ai/*", "https://open-design.ai/*"] },
+  ])("rejects an unapproved OpenDesign host set %#", ({ replacements }) => {
+    const manifest = validManifest();
+    manifest.optional_host_permissions = manifest.optional_host_permissions.filter(
+      (origin) => origin !== "https://amr-api.open-design.ai/*",
+    );
+    manifest.optional_host_permissions.push(...replacements);
+    expect(validateBuildManifest(manifest, "0.7.0")).toContain(
+      "Expected the exact static and dynamic optional provider origins.",
+    );
   });
 
   it("rejects missing API access, broad ElevenLabs webpage access, and tabs", () => {

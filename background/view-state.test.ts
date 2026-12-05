@@ -1,10 +1,27 @@
 import { describe, expect, test } from "vitest";
 
 import type { InstanceAppState } from "../domain/model";
-import { parseRefreshReport } from "../domain/public-protocol";
+import { parseAppViewState, parseRefreshReport } from "../domain/public-protocol";
 import { projectAppViewState, projectRefreshReport } from "./view-state";
 
 describe("public app view state", () => {
+  test("projects and defensively copies OpenDesign DTOs without the account key", () => {
+    const snapshot = {
+      providerKind: "opendesign" as const, accountKey: "a".repeat(64), source: "web-session" as const,
+      fetchedAt: 2, planLabel: "go", metrics: [], openDesignState: { coding: "none" as const, workspaceType: "personal" as const },
+    };
+    const view = projectAppViewState({ version: 5, preferences: { displayMode: "used", autoRefresh: true, hideExhausted: false }, instances: [{ id: "opendesign:default", providerKind: "opendesign", config: { kind: "fixed" }, access: "granted", createdAt: 1, history: [], accountKey: "a".repeat(64), snapshot }] });
+    expect(() => parseAppViewState(view)).not.toThrow();
+    expect(view.instances[0]?.snapshot).not.toHaveProperty("accountKey");
+    expect(view.instances[0]?.snapshot?.openDesignState).not.toBe(snapshot.openDesignState);
+    view.instances[0]!.snapshot!.openDesignState!.coding = "reported";
+    expect(snapshot.openDesignState.coding).toBe("none");
+    const report = { trigger: "manual_provider" as const, startedAt: 1, finishedAt: 2, results: [{ instanceId: "opendesign:default" as const, outcome: { kind: "success" as const, snapshot } }] };
+    const projected = projectRefreshReport(report);
+    expect(() => parseRefreshReport(projected)).not.toThrow();
+    expect(projected.results[0]?.outcome).toMatchObject({ snapshot: { openDesignState: { coding: "none" } } });
+    expect(projected.results[0]?.outcome).not.toHaveProperty("snapshot.accountKey");
+  });
   test("allowlists the normalized dynamic collection URL and origin without durable config", () => {
     const durable = {
       version: 5,
@@ -164,7 +181,7 @@ describe("public app view state", () => {
               accountKey: "a".repeat(64),
               source: "web-session" as const,
               fetchedAt: 2,
-              metrics: [],
+              metrics: [{ type: "quota" as const, id: "monthly", label: "Monthly", scope: "general" as const, usedRatio: 0.2 }],
             },
           },
         },

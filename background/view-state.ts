@@ -97,6 +97,9 @@ function projectSnapshot(snapshot: UsageSnapshot): UsageSnapshot {
             metricIds: [...group.metricIds],
           })),
         }),
+    ...(snapshot.openDesignState === undefined
+      ? {}
+      : { openDesignState: { ...snapshot.openDesignState } }),
   };
 }
 
@@ -177,8 +180,7 @@ export function projectRefreshReport(report: RefreshReport): RefreshReport {
     ...report,
     results: report.results.map(({ instanceId, outcome }) => {
       if (outcome.kind !== "success") return { instanceId, outcome };
-      const { accountKey: _accountKey, ...snapshot } = outcome.snapshot;
-      return { instanceId, outcome: { ...outcome, snapshot } };
+      return { instanceId, outcome: { ...outcome, snapshot: projectSnapshot(outcome.snapshot) } };
     }),
   };
 }

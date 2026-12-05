@@ -22,6 +22,13 @@ const quota = {
 afterEach(cleanup);
 
 describe("QuotaBars", () => {
+  it.each(["used", "left"] as const)("renders a complete accessible tiny %s share", (mode) => {
+    render(<QuotaBars {...quota} mode={mode} smallShare={mode} quotaPercent={mode === "used" ? 0.001 : 99.999} />);
+    const text = mode === "used" ? "Less than 0.01% used" : "Less than 0.01% left";
+    expect(screen.getByText(text)).toBeVisible();
+    expect(screen.getByRole("meter", { name: `Monthly total quota ${mode}` })).toHaveAttribute("aria-valuetext", text);
+    expect(screen.queryByText(/%%/)).not.toBeInTheDocument();
+  });
   it("renders exact zero, sub-1%, and sub-2% meter widths without a fabricated minimum", () => {
     const { rerender } = render(
       <QuotaBars

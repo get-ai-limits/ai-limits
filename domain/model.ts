@@ -178,6 +178,137 @@ export interface UsageSnapshot {
   metrics: UsageMetric[];
   usageGroups?: UsageGroup[];
   detailTables?: DetailTable[];
+  openDesignState?: OpenDesignState;
+}
+
+export interface OpenDesignState {
+  coding: "reported" | "partial" | "none" | "unavailable";
+  workspaceType?: "personal" | "team";
+}
+
+const OPEN_DESIGN_PERSONAL_TIERS = new Set(["free", "go", "plus", "pro", "max"]);
+const OPEN_DESIGN_TEAM_TIERS = new Set([
+  "team_basic",
+  "team_plus",
+  "team_pro",
+  "team_max",
+]);
+
+export function copyOpenDesignState(
+  state: OpenDesignState | undefined,
+): OpenDesignState | undefined {
+  return state
+    ? {
+        coding: state.coding,
+        ...(state.workspaceType === undefined
+          ? {}
+          : { workspaceType: state.workspaceType }),
+      }
+    : undefined;
+}
+
+export function hasValidOpenDesignSnapshot(
+  snapshot: UsageSnapshot,
+  requireAccountKey = false,
+): boolean {
+  if (snapshot.providerKind !== "opendesign") {
+    return snapshot.openDesignState === undefined && snapshot.metrics.length > 0;
+  }
+  if (
+    snapshot.source !== "web-session" ||
+    snapshot.accountLabel !== undefined ||
+    snapshot.detailTables !== undefined ||
+    (requireAccountKey && !/^[0-9a-f]{64}$/.test(snapshot.accountKey ?? ""))
+  ) {
+    return false;
+  }
+  const state = snapshot.openDesignState;
+  if (
+    !state ||
+    !["reported", "partial", "none", "unavailable"].includes(state.coding) ||
+    (state.workspaceType !== undefined &&
+      state.workspaceType !== "personal" &&
+      state.workspaceType !== "team") ||
+    !Object.keys(state).every((key) => key === "coding" || key === "workspaceType")
+  ) {
+    return false;
+  }
+  const tiers = state.workspaceType === "team"
+    ? OPEN_DESIGN_TEAM_TIERS
+    : OPEN_DESIGN_PERSONAL_TIERS;
+  if (snapshot.planLabel !== undefined && !tiers.has(snapshot.planLabel)) return false;
+  const quotas = snapshot.metrics.filter((metric) => metric.type === "quota");
+  const grants = snapshot.metrics.filter((metric) => metric.type === "balance");
+  if (quotas.length + grants.length !== snapshot.metrics.length) return false;
+  for (const metric of quotas) {
+    const cycle = metric.cycle;
+    if (
+      (metric.id !== "coding-5h" && metric.id !== "coding-7d") ||
+      metric.scope !== "product" ||
+      metric.unit !== "credits" ||
+      metric.observedAt !== undefined ||
+      (cycle !== undefined &&
+        ((cycle.cadence !== undefined && cycle.cadence !== "rolling") ||
+        (cycle.durationMs !== undefined &&
+          cycle.durationMs !== (metric.id === "coding-5h" ? 18_000_000 : 604_800_000)) ||
+        (cycle.startedAt !== undefined && cycle.resetsAt === undefined) ||
+        (cycle.startedAt === undefined && cycle.resetsAt === undefined &&
+          (metric.id !== "coding-5h" || cycle.cadence !== "rolling" ||
+            cycle.durationMs !== 18_000_000 || metric.usedRatio !== 0)) ||
+        (cycle.startedAt !== undefined && cycle.resetsAt !== undefined &&
+          (cycle.startedAt >= cycle.resetsAt ||
+            cycle.resetsAt - cycle.startedAt !==
+              (metric.id === "coding-5h" ? 18_000_000 : 604_800_000))))) ||
+      !Number.isFinite(metric.usedRatio) ||
+      metric.usedRatio < 0 ||
+      metric.usedRatio > 1 ||
+      (metric.used === undefined) !== (metric.limit === undefined) ||
+      (metric.used !== undefined &&
+        (!Number.isSafeInteger(metric.used) ||
+          !Number.isSafeInteger(metric.limit) ||
+          metric.used < 0 ||
+          metric.used > metric.limit!))
+    ) {
+      return false;
+    }
+  }
+  if (new Set(quotas.map((metric) => metric.id)).size !== quotas.length) return false;
+  for (const metric of grants) {
+    if (
+      metric.id !== "top-model-credits" ||
+      metric.scope !== "product" ||
+      metric.unit !== "USD" ||
+      metric.observedAt !== undefined ||
+      !Number.isFinite(metric.value) ||
+      metric.value < 0 ||
+      metric.cycle?.cadence !== "calendar" ||
+      metric.cycle.startedAt === undefined ||
+      metric.cycle.resetsAt === undefined ||
+      !(metric.cycle.startedAt <= snapshot.fetchedAt &&
+        snapshot.fetchedAt < metric.cycle.resetsAt)
+    ) {
+      return false;
+    }
+  }
+  if (grants.length > 1) return false;
+  if (
+    snapshot.usageGroups !== undefined &&
+    (snapshot.usageGroups.length !== 1 ||
+      snapshot.usageGroups[0]!.id !== "coding-plan" ||
+      snapshot.usageGroups[0]!.label !== "Coding Plan" ||
+      snapshot.usageGroups[0]!.metricIds.length !== snapshot.metrics.length ||
+      new Set(snapshot.usageGroups[0]!.metricIds).size !== snapshot.metrics.length ||
+      snapshot.usageGroups[0]!.metricIds.some(
+        (id) => !snapshot.metrics.some((metric) => metric.id === id),
+      ))
+  ) {
+    return false;
+  }
+  if (state.coding === "reported" || state.coding === "partial") {
+    return quotas.length > 0;
+  }
+  return quotas.length === 0 &&
+    (state.coding === "none" || snapshot.planLabel !== undefined || grants.length > 0);
 }
 
 export type MetricHistorySample =

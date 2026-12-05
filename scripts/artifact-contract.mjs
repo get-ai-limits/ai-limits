@@ -37,6 +37,7 @@ export const EXPECTED_OPTIONAL_ORIGINS = [
   "https://admin.mistral.ai/*",
   "https://console.mistral.ai/*",
   "https://www.perplexity.ai/*",
+  "https://amr-api.open-design.ai/*",
 ];
 
 const joinedLiteral = (...parts) => parts.join("");

@@ -493,6 +493,14 @@ describe("published 0.2.3 storage migration", () => {
           createdAt: now,
           history: [],
         },
+        ...(origin === "https://*/" ? [{
+          id: "opendesign:default",
+          providerKind: "opendesign",
+          config: { kind: "fixed" },
+          access: "granted",
+          createdAt: now,
+          history: [],
+        }] : []),
       ]);
     },
   );
@@ -527,6 +535,14 @@ describe("published 0.2.3 storage migration", () => {
           baseUrl: "https://relay.example",
         },
         connectionRevision: "relay-revision",
+        access: "granted",
+        createdAt: now,
+        history: [],
+      },
+      {
+        id: "opendesign:default",
+        providerKind: "opendesign",
+        config: { kind: "fixed" },
         access: "granted",
         createdAt: now,
         history: [],

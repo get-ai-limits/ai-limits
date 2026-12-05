@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 
-import { parseAppViewState } from "./public-protocol";
+import { parseAppViewState, parseRefreshReport } from "./public-protocol";
 
 const providers = [
   { providerKind: "chatgpt", cardinality: "single", credentialKind: "none", configKind: "fixed" },
@@ -27,9 +27,55 @@ const providers = [
   { providerKind: "zai", cardinality: "single", credentialKind: "api-key", configKind: "fixed" },
   { providerKind: "warp", cardinality: "single", credentialKind: "api-key", configKind: "fixed" },
   { providerKind: "gumloop", cardinality: "single", credentialKind: "none", configKind: "fixed" },
+  { providerKind: "opendesign", cardinality: "single", credentialKind: "none", configKind: "fixed" },
 ] as const;
 
 describe("public side-panel protocol", () => {
+  const openDesignSnapshot = {
+    providerKind: "opendesign",
+    source: "web-session",
+    fetchedAt: 10,
+    planLabel: "go",
+    metrics: [],
+    openDesignState: { coding: "none", workspaceType: "personal" },
+  } as const;
+  const openDesignState = (snapshot: unknown): unknown => ({
+    preferences: { displayMode: "used", autoRefresh: true, hideExhausted: false },
+    providers,
+    instances: [{ id: "opendesign:default", providerKind: "opendesign", access: "granted", createdAt: 1, history: [], snapshot }],
+  });
+  test("copies OpenDesign DTOs at both public entry points", () => {
+    const state = parseAppViewState(openDesignState(openDesignSnapshot));
+    expect(state.instances[0]?.snapshot?.openDesignState).not.toBe(openDesignSnapshot.openDesignState);
+    state.instances[0]!.snapshot!.openDesignState!.coding = "reported";
+    expect(openDesignSnapshot.openDesignState.coding).toBe("none");
+    const report = { trigger: "manual_provider", startedAt: 1, finishedAt: 10, results: [{ instanceId: "opendesign:default", outcome: { kind: "success", snapshot: openDesignSnapshot } }] };
+    const parsedReport = parseRefreshReport(report);
+    expect(parsedReport.results[0]?.outcome).toMatchObject({ snapshot: { openDesignState: { coding: "none" } } });
+    expect(JSON.stringify(state)).not.toContain("accountKey");
+  });
+  test.each([
+    { ...openDesignSnapshot, openDesignState: undefined },
+    { ...openDesignSnapshot, openDesignState: { coding: "reported" } },
+    { ...openDesignSnapshot, openDesignState: { coding: "none", extra: true } },
+    { ...openDesignSnapshot, source: "oauth" },
+    { ...openDesignSnapshot, planLabel: "unknown" },
+  ])("rejects invalid OpenDesign public snapshots", (snapshot) => {
+    expect(() => parseAppViewState(openDesignState(snapshot))).toThrow();
+  });
+  test.each(providers.filter((provider) => provider.providerKind !== "opendesign"))(
+    "rejects empty and OpenDesign-state snapshots for $providerKind",
+    (provider) => {
+      for (const snapshot of [
+        { providerKind: provider.providerKind, source: "web-session", fetchedAt: 1, metrics: [] },
+        { providerKind: provider.providerKind, source: "web-session", fetchedAt: 1, metrics: [], openDesignState: { coding: "none" } },
+      ]) {
+        const state = { preferences: { displayMode: "used", autoRefresh: true, hideExhausted: false }, providers, instances: [{ id: `${provider.providerKind}:default`, providerKind: provider.providerKind, access: "granted", createdAt: 1, history: [], snapshot }] };
+        expect(() => parseAppViewState(state)).toThrow();
+        expect(() => parseRefreshReport({ trigger: "manual_provider", startedAt: 1, finishedAt: 2, results: [{ instanceId: `${provider.providerKind}:default`, outcome: { kind: "success", snapshot } }] })).toThrow();
+      }
+    },
+  );
   test("reconstructs every accepted public state object instead of retaining source references", () => {
     const source = {
       preferences: { displayMode: "used", autoRefresh: true, hideExhausted: false },

@@ -82,6 +82,13 @@ describe("plan exhaustion", () => {
     ).toEqual({ exhausted: true });
   });
 
+  it("keeps OpenDesign grants out of the Coding Plan exhaustion pool", () => {
+    expect(planExhaustion(snapshot("opendesign", [
+      quota("coding-7d", 1, { cycle: undefined }),
+      { type: "balance", id: "top-model-credits", label: "Top Model Credits", scope: "product", value: 20, unit: "USD" },
+    ]), NOW)).toEqual({ exhausted: true });
+  });
+
   it("counts a window as open again once its reset time passes", () => {
     expect(
       planExhaustion(

@@ -23,7 +23,7 @@ const state: AppViewState = {
         accountLabel: "Relay account",
         source: "api-key",
         fetchedAt: 1,
-        metrics: [],
+        metrics: [{ type: "quota", id: "relay-quota", label: "Relay quota", scope: "feature", usedRatio: 0.2 }],
       },
     },
   ],

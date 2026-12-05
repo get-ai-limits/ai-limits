@@ -68,7 +68,7 @@ import {
 import { NewApiConnectView } from "./views/NewApiConnectView";
 import { AddAccountView, type AddAccountStart } from "./views/AddAccountView";
 import { usageGroupViews } from "./usage-groups";
-import { balanceMetrics, counterMetrics, historyMetrics, quotaMetrics } from "./metrics";
+import { balanceMetrics, counterMetrics, historyMetricIds, historyMetrics, quotaMetrics } from "./metrics";
 import { instanceLabels } from "./instance-label";
 import { needsSignInSwitch } from "./sign-in-switch";
 import { mergeSubsetOrder, moveInstanceId } from "./arrangement";
@@ -185,6 +185,45 @@ function quotaView(
   now: number,
   _fetchedAt?: number,
 ): QuotaView {
+  if (providerKind === "opendesign") {
+    const selectedRatio = mode === "used" ? metric.usedRatio : 1 - metric.usedRatio;
+    const closed = metric.cycle?.resetsAt !== undefined && now >= metric.cycle.resetsAt;
+    const active = metric.cycle?.startedAt !== undefined && metric.cycle.resetsAt !== undefined &&
+      metric.cycle.startedAt <= now && now < metric.cycle.resetsAt;
+    const elapsed = active ? elapsedRatio(metric.cycle!, now) : undefined;
+    const pace = elapsed === undefined ? undefined : paceStatus(metric.usedRatio, elapsed);
+    const shownCount = closed || metric.used === undefined || metric.limit === undefined
+      ? undefined
+      : mode === "used" ? metric.used : Math.max(0, metric.limit - metric.used);
+    const notStarted = metric.usedRatio === 0 && metric.cycle?.cadence === "rolling" &&
+      metric.cycle.durationMs !== undefined && metric.cycle.startedAt === undefined &&
+      metric.cycle.resetsAt === undefined;
+    return {
+      id: metric.id,
+      label: localizeMetricLabel(providerKind, metric),
+      quotaPercent: percent(displayRatio(metric.usedRatio, mode)),
+      usedPercent: percent(metric.usedRatio),
+      ...(shownCount === undefined || metric.limit === undefined ? {} : {
+        valueLabel: l10n.t("quota.creditPair", {
+          count: formatNumber(shownCount),
+          limit: formatNumber(metric.limit),
+        }),
+      }),
+      ...(elapsed === undefined ? {} : { timePercent: percent(displayRatio(elapsed, mode)) }),
+      ...(closed ? {
+        timeLabel: l10n.t("quota.openDesignWindowEnded", { when: formatDateTime(_fetchedAt ?? now) }),
+      } : notStarted ? { timeLabel: l10n.t("quota.startsAtFirstUse") } : {}),
+      ...(!closed && metric.cycle?.resetsAt !== undefined ? {
+        resetAt: metric.cycle.resetsAt,
+        resetLabel: formatReset(metric.cycle.resetsAt),
+      } : !closed && !notStarted && metric.cycle?.resetsAt === undefined ? {
+        resetLabel: l10n.t("quota.openDesignResetUnavailable"),
+      } : {}),
+      paceKind: pace?.kind,
+      paceLabel: closed || notStarted ? l10n.t("pace.unavailable") : formatPace(pace, false),
+      ...(selectedRatio > 0 && selectedRatio < 0.0001 ? { smallShare: mode } : {}),
+    };
+  }
   const knownPolicy = meterPolicy(providerKind, metric.id)?.policy;
   const policy = knownPolicy
     ?? (metric.cycle
@@ -391,6 +430,9 @@ export function providerView(
         .filter((metric) => !hiddenQuotaIds?.has(metric.id))
         .map((metric) => quotaView(provider.providerKind, metric, mode, now, snapshot.fetchedAt))
     : [];
+  const currentHistoryMetrics = snapshot
+    ? historyMetricIds(snapshot, provider.providerKind, provider.history)
+    : [];
   const values = snapshot?.metrics
     ? [
         ...counterMetrics(snapshot).map((metric) =>
@@ -398,7 +440,9 @@ export function providerView(
         ),
         ...balanceMetrics(snapshot)
           .filter((metric) =>
-            shouldDisplayBalance(provider.providerKind, metric.value),
+            shouldDisplayBalance(provider.providerKind, metric.value) &&
+            (provider.providerKind !== "opendesign" ||
+              (metric.cycle?.resetsAt !== undefined && now < metric.cycle.resetsAt)),
           )
           .map((metric) => balanceView(provider.providerKind, metric)),
       ]
@@ -415,7 +459,7 @@ export function providerView(
     values,
     ...(snapshot === undefined
       ? {}
-      : { historyMetricId: historyMetrics(snapshot, provider.providerKind)[0]?.id }),
+      : { historyMetricId: currentHistoryMetrics[0] }),
     usageGroups:
       snapshot === undefined
         ? []
@@ -441,6 +485,9 @@ export function providerView(
     detailTables: snapshot?.detailTables,
     now,
     usagePageUrl: providerPresentation(provider.providerKind).usagePageUrl,
+    ...(snapshot?.openDesignState === undefined ? {} : {
+      snapshotNotice: l10n.t(`providers.opendesign.states.${snapshot.openDesignState.coding}`),
+    }),
   };
 }
 
@@ -805,12 +852,6 @@ export function Cockpit({
     : undefined;
   const activeHistoryInstanceId =
     view.name === "history" ? view.instanceId : undefined;
-  const activeHistoryMetricId = activeHistoryInstanceId
-    ? historySelection[activeHistoryInstanceId] ??
-      (view.name === "history" && view.instanceId === activeHistoryInstanceId
-        ? view.metricId
-        : undefined)
-    : undefined;
   const activeHistoryRecord = activeHistoryInstanceId
     ? state.instances.find(
         (instance) =>
@@ -818,6 +859,15 @@ export function Cockpit({
           instance.access === "granted" &&
           instance.snapshot,
       )
+    : undefined;
+  const activeHistoryMetricId = activeHistoryInstanceId
+    ? historySelection[activeHistoryInstanceId] ??
+      (view.name === "history" && view.instanceId === activeHistoryInstanceId
+        ? view.metricId
+        : undefined) ??
+      (activeHistoryRecord?.snapshot
+        ? historyMetricIds(activeHistoryRecord.snapshot, activeHistoryRecord.providerKind, activeHistoryRecord.history)[0]
+        : undefined)
     : undefined;
   const activeHistoryView = activeHistoryRecord
     ? providerView(
@@ -839,21 +889,21 @@ export function Cockpit({
   ) => {
     const record = state.instances.find((instance) => instance.id === instanceId);
     const providerMetrics = record?.snapshot
-      ? historyMetrics(record.snapshot, record.providerKind)
+      ? historyMetricIds(record.snapshot, record.providerKind, record.history)
       : [];
     const explicitMetricId = providerMetrics.some(
-      (metric) => metric.id === requestedMetricId,
+      (id) => id === requestedMetricId,
     )
       ? requestedMetricId
       : undefined;
     const savedMetricId = historySelection[instanceId];
     const validSavedMetricId = providerMetrics.some(
-      (metric) => metric.id === savedMetricId,
+      (id) => id === savedMetricId,
     )
       ? savedMetricId
       : undefined;
     const metricId =
-      explicitMetricId ?? validSavedMetricId ?? providerMetrics[0]?.id;
+      explicitMetricId ?? validSavedMetricId ?? providerMetrics[0];
     setHistorySelection((current) => ({
       ...current,
       ...(metricId ? { [instanceId]: metricId } : {}),
@@ -1035,7 +1085,7 @@ export function Cockpit({
               focusKey ?? `provider-history-${instanceId}`,
               metricId ??
                 (detailRecord?.snapshot
-                  ? historyMetrics(detailRecord.snapshot, detailRecord.providerKind)[0]?.id
+                  ? historyMetricIds(detailRecord.snapshot, detailRecord.providerKind, detailRecord.history)[0]
                   : undefined),
             )
           }

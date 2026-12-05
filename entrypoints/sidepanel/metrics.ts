@@ -4,6 +4,7 @@ import {
   type CounterMetric,
   type ProviderKind,
   type QuotaMetric,
+  type UsageHistoryObservation,
   type UsageSnapshot,
 } from "../../domain/public-protocol";
 
@@ -38,5 +39,18 @@ export function historyMetrics(
     providerBalanceCategories[providerKind] === "balance-primary"
       ? balanceMetrics(snapshot)
       : [];
-  return [...quotaMetrics(snapshot), ...balances];
+  const quotas = quotaMetrics(snapshot);
+  return [...quotas, ...balances];
+}
+
+export function historyMetricIds(
+  snapshot: UsageSnapshot,
+  providerKind: ProviderKind,
+  history: readonly UsageHistoryObservation[],
+): string[] {
+  const ids = historyMetrics(snapshot, providerKind).map((metric) => metric.id);
+  if (providerKind !== "opendesign") return ids;
+  return [...new Set([...ids, ...history.flatMap((observation) =>
+    observation.metrics.flatMap((sample) => sample.type === "quota" ? [sample.metricId] : []),
+  )])];
 }

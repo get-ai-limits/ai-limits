@@ -18,6 +18,16 @@ const DAY = 24 * HOUR;
 const NOW = Date.UTC(2026, 7, 10, 12);
 
 describe("quota history", () => {
+  test("does not append empty OpenDesign success observations", () => {
+    const previous: UsageHistoryObservation[] = [{ observedAt: NOW - HOUR, metrics: [{ type: "quota", metricId: "coding-7d", usedRatio: 0.2 }] }];
+    const empty: UsageSnapshot = {
+      providerKind: "opendesign", source: "web-session", fetchedAt: NOW,
+      planLabel: "go", metrics: [], openDesignState: { coding: "none" },
+    };
+    expect(appendUsageObservation(previous, empty)).toEqual(previous);
+    const partial: UsageSnapshot = { ...empty, metrics: [{ type: "quota", id: "coding-7d", label: "7-day Coding Plan", scope: "product", unit: "credits", usedRatio: 0.3 }], openDesignState: { coding: "partial" } };
+    expect(appendUsageObservation(previous, partial)).toHaveLength(2);
+  });
   test("records an immutable scalar cycle snapshot", () => {
     const cycle = {
       cadence: "rolling" as const,
