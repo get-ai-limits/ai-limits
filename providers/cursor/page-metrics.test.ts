@@ -71,6 +71,25 @@ function previous(): UsageSnapshot {
 }
 
 describe("Cursor page-metric carry-forward", () => {
+  test("keeps a login email beside the snapshot and out of the metrics", () => {
+    const email = "user@example.test";
+    const collected = baseResult();
+    if (!collected.ok) throw new Error("fixture");
+    const result = applyCursorPageMetrics(
+      { ...collected, loginEmail: email },
+      undefined,
+      {
+        kind: "read",
+        grok: { ok: false },
+        credits: { ok: true, value: {} },
+        aggregated: { ok: false },
+      },
+      NOW,
+    );
+    expect(result.ok && result.loginEmail).toBe(email);
+    expect(JSON.stringify(result.ok ? result.snapshot : result)).not.toContain(email);
+  });
+
   test("treats an observed empty credit-grants body as no grants, not a failure", () => {
     // Shape observed live: POST get-credit-grants-balance → HTTP 200, body {}.
     // Values: none. This is a valid "no credit grants" answer.
@@ -127,7 +146,7 @@ describe("Cursor page-metric carry-forward", () => {
       snapshot: {
         fetchedAt: NOW,
         metrics: expect.arrayContaining([
-          monthly,
+          expect.objectContaining({ ...monthly, observedAt: NOW }),
           expect.objectContaining({
             id: "grok-bot-weekly",
             usedRatio: 0.92,
@@ -341,6 +360,21 @@ describe("Cursor page-metric carry-forward", () => {
     if (result.ok) {
       expect(result.snapshot.usageGroups?.[0]?.description).toBeUndefined();
     }
+  });
+
+  test("stamps the base usage and a fresh Grok Bot at this collection time", () => {
+    const result = applyCursorPageMetrics(baseResult(), undefined, { kind: "skipped" }, NOW);
+    expect(result).toMatchObject({
+      snapshot: {
+        fetchedAt: NOW,
+        metrics: [
+          expect.objectContaining({
+            id: "cursor-models-monthly",
+            observedAt: NOW,
+          }),
+        ],
+      },
+    });
   });
 
   test("stamps a fresh Grok Bot with this collection time", () => {

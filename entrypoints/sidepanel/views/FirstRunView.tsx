@@ -1,22 +1,19 @@
 import React from "react";
 
+import { useEffect, useRef } from "react";
+
 import { l10n } from "../../../i18n/index";
 import type {
   ProviderInstanceId,
   ProviderKind,
-  ProviderOperation,
 } from "../../../domain/public-protocol";
-import { OpenSourceFooter } from "../components/OpenSourceFooter";
-import { ProviderConnectRow } from "../components/ProviderConnectRow";
+import {
+  ProviderPicker,
+  type ProviderPickerEntry,
+} from "../components/ProviderPicker";
 
 export interface FirstRunViewProps {
-  providers: Array<{
-    providerKind: ProviderKind;
-    credentialKind: "none" | "api-key";
-    isReconnect?: boolean;
-    reconnectInstanceId?: ProviderInstanceId;
-    operation?: ProviderOperation;
-  }>;
+  providers: ProviderPickerEntry[];
   onConnectProvider: (
     providerKind: ProviderKind,
     instanceId?: ProviderInstanceId,
@@ -27,11 +24,15 @@ export function FirstRunView({
   providers,
   onConnectProvider,
 }: FirstRunViewProps) {
+  const titleRef = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    titleRef.current?.focus();
+  }, []);
   return (
     <section className="first-run" aria-labelledby="first-run-title">
       <header className="first-run__header">
         <h1><span aria-hidden="true" />{l10n.t("firstRun.brand")}</h1>
-        <h2 id="first-run-title">{l10n.t("firstRun.title")}</h2>
+        <h2 id="first-run-title" tabIndex={-1} ref={titleRef}>{l10n.t("firstRun.title")}</h2>
         <p>{l10n.t("firstRun.introduction")}</p>
         <ul>
           <li>{l10n.t("firstRun.bulletOptIn")}</li>
@@ -39,34 +40,13 @@ export function FirstRunView({
         </ul>
       </header>
       <div className="screen-body screen-body--connections">
-        <h2 className="section-label">
-          {l10n.t("firstRun.supportedProviders", { count: providers.length })}
-        </h2>
-        <div className="provider-list">
-          {providers.map(
-            ({
-              providerKind,
-              credentialKind,
-              isReconnect,
-              reconnectInstanceId,
-              operation,
-            }) => (
-              <ProviderConnectRow
-                key={providerKind}
-                providerKind={providerKind}
-                credentialKind={credentialKind}
-                isReconnect={isReconnect}
-                operation={operation}
-                onConnect={(kind) =>
-                  reconnectInstanceId
-                    ? onConnectProvider(kind, reconnectInstanceId)
-                    : onConnectProvider(kind)
-                }
-              />
-            ),
-          )}
-        </div>
-        <OpenSourceFooter showIssues={false} />
+        <ProviderPicker
+          providers={providers}
+          heading={l10n.t("firstRun.supportedProviders", {
+            count: providers.length,
+          })}
+          onConnectProvider={onConnectProvider}
+        />
       </div>
     </section>
   );

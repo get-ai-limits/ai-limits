@@ -22,7 +22,7 @@ describe("public app view state", () => {
       providerKind: "opendesign" as const, accountKey: "a".repeat(64), source: "web-session" as const,
       fetchedAt: 2, planLabel: "free", metrics: [], openDesignState: { coding: "none" as const, workspaceType: "personal" as const },
     };
-    const view = projectAppViewState({ version: 5, preferences: { displayMode: "used", autoRefresh: true, hideExhausted: false }, instances: [{ id: "opendesign:default", providerKind: "opendesign", config: { kind: "fixed" }, access: "granted", createdAt: 1, history: [], accountKey: "a".repeat(64), snapshot }] });
+    const view = projectAppViewState({ version: 5, preferences: { displayMode: "used", autoRefresh: true }, instances: [{ id: "opendesign:default", providerKind: "opendesign", config: { kind: "fixed" }, access: "granted", createdAt: 1, history: [], accountKey: "a".repeat(64), snapshot }] });
     expect(() => parseAppViewState(view)).not.toThrow();
     expect(view.instances[0]?.snapshot).not.toHaveProperty("accountKey");
     expect(view.instances[0]?.snapshot?.openDesignState).not.toBe(snapshot.openDesignState);
@@ -106,7 +106,7 @@ describe("public app view state", () => {
   test("copies only normalized metric, history, and attempt view data", () => {
     const state: InstanceAppState = {
       version: 5,
-      preferences: { displayMode: "used", autoRefresh: true, hideExhausted: false },
+      preferences: { displayMode: "used", autoRefresh: true },
       instances: [
         {
           id: "kimi:default",
@@ -162,7 +162,7 @@ describe("public app view state", () => {
   test("projects a hidden instance", () => {
     const view = projectAppViewState({
       version: 5,
-      preferences: { displayMode: "used", autoRefresh: true, hideExhausted: false },
+      preferences: { displayMode: "used", autoRefresh: true },
       instances: [
         {
           id: "kimi:default",
@@ -176,6 +176,64 @@ describe("public app view state", () => {
       ],
     });
     expect(view.instances[0]).toMatchObject({ id: "kimi:default", hidden: true });
+    expect(view.instances[0]).not.toHaveProperty("pinned");
+  });
+
+  test("projects a pinned instance", () => {
+    const view = projectAppViewState({
+      version: 5,
+      preferences: { displayMode: "used", autoRefresh: true },
+      instances: [
+        {
+          id: "kimi:default",
+          providerKind: "kimi",
+          pinned: true,
+          config: { kind: "fixed" },
+          access: "granted",
+          createdAt: 1,
+          history: [],
+        },
+      ],
+    });
+    expect(view.instances[0]).toMatchObject({ id: "kimi:default", pinned: true });
+    expect(view.instances[0]).not.toHaveProperty("hidden");
+  });
+
+  test("projects a read source and a saved sign-in only where one exists", () => {
+    const state = {
+      version: 5 as const,
+      preferences: { displayMode: "used" as const, autoRefresh: true },
+      instances: [
+        {
+          id: "cursor:default" as const,
+          providerKind: "cursor" as const,
+          readSource: "saved" as const,
+          config: { kind: "fixed" as const },
+          access: "granted" as const,
+          createdAt: 1,
+          history: [],
+        },
+        {
+          id: "kimi:default" as const,
+          providerKind: "kimi" as const,
+          readSource: "browser" as const,
+          config: { kind: "fixed" as const },
+          access: "granted" as const,
+          createdAt: 1,
+          history: [],
+        },
+      ],
+    };
+    const view = projectAppViewState(state, new Set(["cursor:default"]));
+    expect(view.instances[0]).toMatchObject({
+      readSource: "saved",
+      savedSignIn: true,
+    });
+    expect(view.instances[1]).not.toHaveProperty("readSource");
+    expect(view.instances[1]).not.toHaveProperty("savedSignIn");
+    const cookie = "synthetic-session-cookie";
+    expect(JSON.stringify(view)).not.toContain(cookie);
+    expect(JSON.stringify(view)).not.toContain("accountKey");
   });
 
   test("a refresh report reaches the panel without the account key, so it parses", () => {

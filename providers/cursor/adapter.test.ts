@@ -109,8 +109,9 @@ describe("Cursor adapter", () => {
       .mockResolvedValueOnce(
         response({
           sub: "user_01EXAMPLESUB",
-          email: "someone@example.com",
+          email: "user@example.test",
           name: "Someone Example",
+          picture: "https://cdn.example.test/avatar",
         }),
       );
 
@@ -118,6 +119,7 @@ describe("Cursor adapter", () => {
 
     expect(result).toEqual({
       ok: true,
+      loginEmail: "user@example.test",
       snapshot: {
         providerKind: "cursor",
         accountKey: expect.stringMatching(/^[0-9a-f]{64}$/),
@@ -170,10 +172,16 @@ describe("Cursor adapter", () => {
     expect(fetch).toHaveBeenNthCalledWith(1, "https://cursor.com/api/usage-summary", init);
     expect(fetch).toHaveBeenNthCalledWith(2, "https://cursor.com/api/auth/me", init);
     expect(fetch).toHaveBeenCalledTimes(2);
+    expect(result.ok && result.loginEmail).toBe("user@example.test");
+    const snapshot = JSON.stringify(result.ok ? result.snapshot : result);
+    expect(snapshot).not.toContain("user_01EXAMPLESUB");
+    expect(snapshot).not.toContain("user@example.test");
+    expect(snapshot).not.toContain("Someone Example");
+    expect(snapshot).not.toContain("cdn.example.test");
     const serialized = JSON.stringify(result);
     expect(serialized).not.toContain("user_01EXAMPLESUB");
-    expect(serialized).not.toContain("someone@example.com");
     expect(serialized).not.toContain("Someone Example");
+    expect(serialized).not.toContain("cdn.example.test");
     expect(JSON.stringify(result)).not.toContain("autoPercentUsed");
     expect(JSON.stringify(result)).not.toContain("remaining");
   });
@@ -308,10 +316,11 @@ describe("Cursor adapter", () => {
           onDemand: { enabled: true, used: 450, limit: 2_000, remaining: 1_550 },
         },
       }))
-      .mockResolvedValueOnce(response({ email: "team@example.com" }));
+      .mockResolvedValueOnce(response({ email: "team@example.test", name: "Team Name" }));
 
     await expect(cursorAdapter.collect(context(fetch))).resolves.toMatchObject({
       ok: true,
+      loginEmail: "team@example.test",
       snapshot: {
         metrics: [
           expect.objectContaining({ type: "quota", usedRatio: 0.25 }),

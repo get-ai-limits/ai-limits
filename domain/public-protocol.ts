@@ -1,3 +1,4 @@
+import { normalizeLoginEmail } from "./login-email";
 import {
   DETAIL_TABLE_MAX_TABLES,
   DETAIL_TABLE_ROW_CAP,
@@ -153,12 +154,20 @@ export {
   providerCatalog,
   providerNames,
   providerPlanLabel,
+  providerPoolSpecs,
   providerPresentation,
   shouldDisplayBalance,
   type ProviderBalanceCategory,
   type ProviderPresentation,
 } from "./provider-presentation";
-export { planExhaustion, type PlanExhaustion } from "./usage-pools";
+export {
+  headlinePool,
+  planExhaustion,
+  poolRoles,
+  type HeadlinePool,
+  type PlanExhaustion,
+  type PoolRole,
+} from "./usage-pools";
 
 export interface ProviderAvailabilityView {
   providerKind: ProviderKind;
@@ -193,6 +202,21 @@ export interface ProviderInstanceView {
   providerKind: ProviderKind;
   userLabel?: string;
   hidden?: true;
+  pinned?: true;
+  /** Last successful read path. Present only for providers with saved sign-ins. */
+  readSource?: "browser" | "saved";
+  /** A saved sign-in copy exists for this connection. Absent otherwise. */
+  savedSignIn?: true;
+  /**
+   * How many times this account's saved sign-in ended in the last 30 days.
+   * A count only. Present when it is at least one.
+   */
+  savedSignInEnds?: number;
+  /**
+   * Login email kept as the default account name. Display text only.
+   * Present for ChatGPT and Cursor when a sign-in response included one.
+   */
+  loginEmail?: string;
   baseUrl?: string;
   origin?: string;
   access: "required" | "granted";
@@ -206,7 +230,6 @@ export interface AppViewState {
   preferences: {
     displayMode: DisplayMode;
     autoRefresh: boolean;
-    hideExhausted: boolean;
   };
   providers: ProviderAvailabilityView[];
   instances: ProviderInstanceView[];
@@ -282,11 +305,15 @@ export type RuntimeCommand =
       instanceId: ProviderInstanceId;
       hidden: boolean;
     }
+  | {
+      type: "SET_INSTANCE_PINNED";
+      instanceId: ProviderInstanceId;
+      pinned: boolean;
+    }
   | { type: "REORDER_INSTANCES"; instanceIds: ProviderInstanceId[] }
   | { type: "GET_STATE" }
   | { type: "SET_DISPLAY_MODE"; mode: DisplayMode }
   | { type: "SET_AUTO_REFRESH"; enabled: boolean }
-  | { type: "SET_HIDE_EXHAUSTED"; enabled: boolean }
   | { type: "DELETE_LOCAL_DATA" };
 
 export interface RuntimeCommandFailure {
@@ -844,7 +871,10 @@ function isAttemptOutcome(value: unknown): boolean {
 
 function isProviderAttempt(value: unknown): value is ProviderAttempt {
   return (
-    hasExactKeys(value, ["trigger", "startedAt", "finishedAt", "outcome"]) &&
+    hasExactKeys(
+      value,
+      ["trigger", "startedAt", "finishedAt", "outcome"],
+    ) &&
     refreshTriggers.has(value.trigger as RefreshTrigger) &&
     isFiniteNumber(value.startedAt) &&
     isFiniteNumber(value.finishedAt) &&
@@ -941,7 +971,7 @@ function parseProviderInstanceView(value: unknown): ProviderInstanceView {
     !hasExactKeys(
       value,
       ["id", "providerKind", "access", "createdAt", "history"],
-      ["userLabel", "hidden", "baseUrl", "origin", "snapshot", "lastAttempt"],
+      ["userLabel", "hidden", "pinned", "readSource", "savedSignIn", "savedSignInEnds", "loginEmail", "baseUrl", "origin", "snapshot", "lastAttempt"],
     ) ||
     !isProviderInstanceId(value.id) ||
     !isProviderKind(value.providerKind) ||
@@ -959,6 +989,17 @@ function parseProviderInstanceView(value: unknown): ProviderInstanceView {
     (Object.hasOwn(value, "userLabel") &&
       (!isSafeText(value.userLabel, 128) || value.userLabel.trim() !== value.userLabel)) ||
     (Object.hasOwn(value, "hidden") && value.hidden !== true) ||
+    (Object.hasOwn(value, "pinned") && value.pinned !== true) ||
+    (Object.hasOwn(value, "readSource") &&
+      value.readSource !== "browser" &&
+      value.readSource !== "saved") ||
+    (Object.hasOwn(value, "savedSignIn") && value.savedSignIn !== true) ||
+    (Object.hasOwn(value, "savedSignInEnds") &&
+      (!Number.isSafeInteger(value.savedSignInEnds) ||
+        (value.savedSignInEnds as number) < 1 ||
+        (value.savedSignInEnds as number) > 512)) ||
+    (Object.hasOwn(value, "loginEmail") &&
+      normalizeLoginEmail(value.loginEmail) !== value.loginEmail) ||
     (Object.hasOwn(value, "baseUrl") && !isSafePublicBaseUrl(value.baseUrl)) ||
     (Object.hasOwn(value, "origin") && !isNormalizedOrigin(value.origin)) ||
     (Object.hasOwn(value, "snapshot") && !isUsageSnapshot(value.snapshot)) ||
@@ -973,6 +1014,17 @@ function parseProviderInstanceView(value: unknown): ProviderInstanceView {
     providerKind: value.providerKind,
     ...(value.userLabel === undefined ? {} : { userLabel: value.userLabel as string }),
     ...(value.hidden === true ? { hidden: true as const } : {}),
+    ...(value.pinned === true ? { pinned: true as const } : {}),
+    ...(value.readSource === "browser" || value.readSource === "saved"
+      ? { readSource: value.readSource }
+      : {}),
+    ...(value.savedSignIn === true ? { savedSignIn: true as const } : {}),
+    ...(typeof value.savedSignInEnds === "number"
+      ? { savedSignInEnds: value.savedSignInEnds }
+      : {}),
+    ...(value.loginEmail === undefined
+      ? {}
+      : { loginEmail: value.loginEmail as string }),
     ...(value.baseUrl === undefined ? {} : { baseUrl: value.baseUrl as string }),
     ...(value.origin === undefined ? {} : { origin: value.origin as string }),
     access: value.access,
@@ -1019,15 +1071,10 @@ function parseProviderAvailability(value: unknown): ProviderAvailabilityView {
 export function parseAppViewState(value: unknown): AppViewState {
   if (
     !hasExactKeys(value, ["preferences", "providers", "instances"]) ||
-    !hasExactKeys(value.preferences, [
-      "displayMode",
-      "autoRefresh",
-      "hideExhausted",
-    ]) ||
+    !hasExactKeys(value.preferences, ["displayMode", "autoRefresh"]) ||
     (value.preferences.displayMode !== "used" &&
       value.preferences.displayMode !== "left") ||
     typeof value.preferences.autoRefresh !== "boolean" ||
-    typeof value.preferences.hideExhausted !== "boolean" ||
     !Array.isArray(value.providers) ||
     !Array.isArray(value.instances)
   ) {
@@ -1037,7 +1084,6 @@ export function parseAppViewState(value: unknown): AppViewState {
     preferences: {
       displayMode: value.preferences.displayMode,
       autoRefresh: value.preferences.autoRefresh,
-      hideExhausted: value.preferences.hideExhausted,
     },
     providers: value.providers.map(parseProviderAvailability),
     instances: value.instances.map(parseProviderInstanceView),

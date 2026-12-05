@@ -37,6 +37,17 @@ let messageListener:
     ) => boolean)
   | undefined;
 
+/** Compact rows hide the full card until the disclosure opens. */
+async function expandOverview(label: string | RegExp) {
+  const pattern = typeof label === "string"
+    ? new RegExp(`^Expand ${label.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}`)
+    : label;
+  const disclosure = await screen.findByRole("button", { name: pattern });
+  if (disclosure.getAttribute("aria-expanded") === "false") {
+    fireEvent.click(disclosure);
+  }
+}
+
 afterEach(() => {
   cleanup();
   if (messageListener) {
@@ -128,7 +139,7 @@ function toPublicState(state: AppViewState): AppViewState {
 function twoBlankSameOriginInstances(): AppViewState {
   const metrics = [{ type: "quota" as const, id: "relay-quota", label: "Relay quota", scope: "feature" as const, usedRatio: 0.2 }];
   return {
-    preferences: { displayMode: "used", autoRefresh: true, hideExhausted: false },
+    preferences: { displayMode: "used", autoRefresh: true },
     providers: createEmptyFixtureState().providers,
     instances: [
       {
@@ -323,7 +334,7 @@ describe("side-panel App", () => {
     const personalId = "newapi:11111111-1111-4111-8111-111111111111";
     const workId = "newapi:22222222-2222-4222-8222-222222222222";
     const state: AppViewState = {
-      preferences: { displayMode: "used", autoRefresh: true, hideExhausted: false },
+      preferences: { displayMode: "used", autoRefresh: true },
       providers: createEmptyFixtureState().providers,
       instances: [
         {
@@ -415,8 +426,8 @@ describe("side-panel App", () => {
     });
 
     render(<App />);
-    await screen.findByText("Personal relay");
-    fireEvent.click(screen.getByRole("button", { name: "Settings" }));
+    await expandOverview("New API Work relay");
+    fireEvent.click(screen.getByRole("button", { name: "Open Work relay details" }));
     fireEvent.click(screen.getByRole("button", { name: "Rename Work relay" }));
     fireEvent.change(screen.getByLabelText("Instance label"), {
       target: { value: "   " },
@@ -431,7 +442,7 @@ describe("side-panel App", () => {
         instanceId: workId,
       }),
     );
-    expect(await screen.findByText("Relay account")).toBeVisible();
+    expect(await screen.findAllByText("Relay account")).not.toHaveLength(0);
 
     fireEvent.click(
       screen.getByRole("button", { name: "Replace Relay account API key" }),
@@ -522,6 +533,7 @@ describe("side-panel App", () => {
     );
 
     render(<App />);
+    await expandOverview("ChatGPT");
     fireEvent.click(await screen.findByRole("button", { name: "Refresh ChatGPT" }));
 
     expect(await screen.findByRole("status")).toHaveTextContent(
@@ -804,6 +816,7 @@ describe("side-panel App", () => {
 
     render(<App />);
     const card = await screen.findByRole("article", { name: "ElevenLabs" });
+    await expandOverview("ElevenLabs");
     fireEvent.click(
       within(card).getByRole("button", { name: "Replace ElevenLabs API key" }),
     );
@@ -820,13 +833,10 @@ describe("side-panel App", () => {
     ).toBeVisible();
     fireEvent.click(screen.getByRole("button", { name: "Overview" }));
     // Monthly credits reset on the 1st, which is already past this fixture's
-    // clock, so the shared closed-window reading replaces the stored 25%.
-    expect(screen.getByRole("article", { name: "ElevenLabs" })).toHaveTextContent(
-      "0% used",
-    );
-    expect(screen.getByRole("article", { name: "ElevenLabs" })).toHaveTextContent(
-      "waiting for a new reading",
-    );
+    // clock. The compact row keeps the value and says the reading is waiting.
+    const eleven = screen.getByRole("button", { name: /^(Expand|Collapse) ElevenLabs/ });
+    expect(eleven).toHaveTextContent("0% used");
+    expect(eleven).toHaveTextContent("Stale");
     expect(commands).toContainEqual({
       type: "CONNECT_API_KEY_PROVIDER",
       providerKind: "elevenlabs",
@@ -931,18 +941,19 @@ describe("side-panel App", () => {
 
     // The panel clock is the real date, after this fixture's August reset,
     // so the shared closed-window reading is 0% and waiting.
-    expect(await screen.findByRole("article", { name: "ChatGPT" })).toHaveTextContent("0% used");
-    expect(screen.getByRole("article", { name: "ChatGPT" })).toHaveTextContent("waiting for a new reading");
+    const chatGpt = await screen.findByRole("button", { name: /^Expand ChatGPT/ });
+    expect(chatGpt).toHaveTextContent("0% used");
+    expect(chatGpt).toHaveTextContent("Awaiting read");
+    await expandOverview("ChatGPT");
     fireEvent.click(screen.getByRole("button", { name: "Refresh usage" }));
 
     const pendingButton = screen.getByRole("button", { name: "Refreshing usage" });
     expect(pendingButton).toBeDisabled();
     expect(pendingButton).toHaveAttribute("aria-busy", "true");
-    expect(screen.getByRole("article", { name: "ChatGPT" })).toHaveTextContent("0% used");
+    const chatGptCard = screen.getAllByRole("article", { name: "ChatGPT" })[0]!;
+    expect(within(chatGptCard).getByRole("button", { name: /^Collapse ChatGPT/ })).toHaveTextContent("0% used");
     expect(
-      within(screen.getByRole("article", { name: "ChatGPT" })).getByText(
-        "Fetching usage…",
-      ),
+      within(chatGptCard).getAllByText("Fetching usage…")[0],
     ).toBeVisible();
 
     act(() =>
@@ -1160,6 +1171,7 @@ describe("side-panel App", () => {
 
     render(<App />);
     const kimi = await screen.findByRole("article", { name: "Kimi" });
+    await expandOverview("Kimi");
     fireEvent.click(screen.getByRole("button", { name: "Refresh usage" }));
 
     expect(within(kimi).getByText("Fetching usage…")).toBeVisible();
@@ -1225,6 +1237,7 @@ describe("side-panel App", () => {
     });
 
     render(<App />);
+    await expandOverview("Kimi");
     fireEvent.click(await screen.findByRole("button", { name: "Refresh Kimi" }));
     const firstStatus = await screen.findByRole("status");
     expect(firstStatus).toHaveTextContent(
@@ -1282,6 +1295,7 @@ describe("side-panel App", () => {
     );
 
     render(<App />);
+    await expandOverview("Kimi");
     fireEvent.click(await screen.findByRole("button", { name: "Refresh Kimi" }));
 
     expect(await screen.findByRole("status")).toHaveTextContent(
@@ -1305,6 +1319,7 @@ describe("side-panel App", () => {
     );
 
     render(<App />);
+    await expandOverview("New API relay.example · 11111111");
     fireEvent.click(
       await screen.findByRole("button", {
         name: "Refresh relay.example · 11111111",
@@ -1314,7 +1329,12 @@ describe("side-panel App", () => {
       "Couldn’t confirm the relay.example · 11111111 refresh result. Check the latest usage before retrying.",
     );
 
-    fireEvent.click(screen.getByRole("button", { name: "Settings" }));
+    await expandOverview("New API relay.example · 22222222");
+    fireEvent.click(
+      screen.getByRole("button", {
+        name: "Open relay.example · 22222222 details",
+      }),
+    );
     fireEvent.click(
       screen.getByRole("button", {
         name: "Disconnect relay.example · 22222222",
@@ -1378,8 +1398,12 @@ describe("side-panel App", () => {
     );
 
     render(<App />);
-    await screen.findByText("relay.example · 11111111");
-    fireEvent.click(screen.getByRole("button", { name: "Settings" }));
+    await expandOverview("New API relay.example · 22222222");
+    fireEvent.click(
+      screen.getByRole("button", {
+        name: "Open relay.example · 22222222 details",
+      }),
+    );
     fireEvent.click(
       screen.getByRole("button", {
         name: "Rename relay.example · 22222222",
@@ -1623,7 +1647,8 @@ describe("side-panel App", () => {
 
     render(<App />);
     await screen.findByText("ChatGPT");
-    fireEvent.click(screen.getByRole("button", { name: "Settings" }));
+    await expandOverview("ChatGPT");
+    fireEvent.click(screen.getByRole("button", { name: "Open ChatGPT details" }));
     fireEvent.click(screen.getByRole("button", { name: "Disconnect ChatGPT" }));
     fireEvent.click(
       screen.getByRole("button", { name: "Confirm disconnect ChatGPT" }),
@@ -1655,7 +1680,8 @@ describe("side-panel App", () => {
 
     render(<App />);
     await screen.findByText("ChatGPT");
-    fireEvent.click(screen.getByRole("button", { name: "Settings" }));
+    await expandOverview("ChatGPT");
+    fireEvent.click(screen.getByRole("button", { name: "Open ChatGPT details" }));
     fireEvent.click(screen.getByRole("button", { name: "Disconnect ChatGPT" }));
     fireEvent.click(
       screen.getByRole("button", { name: "Confirm disconnect ChatGPT" }),
@@ -1688,20 +1714,22 @@ describe("side-panel App", () => {
 
     render(<App />);
     await screen.findByText("ChatGPT");
-    fireEvent.click(screen.getByRole("button", { name: "Settings" }));
-    fireEvent.click(screen.getByRole("switch", { name: "Automatic refresh" }));
+    await expandOverview("ChatGPT");
+    fireEvent.click(screen.getByRole("button", { name: "Open ChatGPT details" }));
     fireEvent.click(screen.getByRole("button", { name: "Disconnect ChatGPT" }));
     fireEvent.click(
       screen.getByRole("button", { name: "Confirm disconnect ChatGPT" }),
     );
+    fireEvent.click(screen.getByRole("button", { name: "Settings" }));
+    fireEvent.click(screen.getByRole("switch", { name: "Automatic refresh" }));
     fireEvent.click(screen.getByRole("button", { name: "Delete all local data" }));
     fireEvent.click(screen.getByRole("button", { name: "Confirm delete all local data" }));
 
     await waitFor(() =>
       expect(commands).toEqual([
         { type: "GET_STATE" },
-        { type: "SET_AUTO_REFRESH", enabled: false },
         { type: "DISCONNECT_INSTANCE", instanceId: "chatgpt:default" },
+        { type: "SET_AUTO_REFRESH", enabled: false },
         { type: "DELETE_LOCAL_DATA" },
       ]),
     );
@@ -1820,40 +1848,6 @@ describe("side-panel App", () => {
     await act(async () => finishHide?.(saved));
     fireEvent.click(screen.getByRole("button", { name: "Done" }));
     expect(screen.getByText("1 hidden")).toBeInTheDocument();
-  });
-
-  test("saves hiding used-up plans and restores the switch when saving fails", async () => {
-    const state = createFixtureState(NOW);
-    const commands: Record<string, unknown>[] = [];
-    let failSave: ((reason: unknown) => void) | undefined;
-    vi.spyOn(browser.runtime, "sendMessage").mockImplementation(
-      async (message: unknown) => {
-        const command = message as Record<string, unknown>;
-        commands.push(command);
-        if (command.type === "SET_HIDE_EXHAUSTED") {
-          return new Promise((_resolve, reject) => {
-            failSave = reject;
-          }) as never;
-        }
-        return toPublicState(state) as never;
-      },
-    );
-
-    render(<App />);
-    await screen.findByText("ChatGPT");
-    fireEvent.click(screen.getByRole("button", { name: "Settings" }));
-    fireEvent.click(screen.getByRole("switch", { name: "Hide used-up plans" }));
-
-    expect(screen.getByRole("switch", { name: "Hide used-up plans" })).toBeChecked();
-    expect(commands).toContainEqual({ type: "SET_HIDE_EXHAUSTED", enabled: true });
-
-    await act(async () => failSave?.(new Error("worker unavailable")));
-    expect(
-      screen.getByRole("switch", { name: "Hide used-up plans" }),
-    ).not.toBeChecked();
-    expect(
-      await screen.findByText("Couldn’t update Hide used-up plans. Try again."),
-    ).toBeInTheDocument();
   });
 
   test("keeps an unsaved hide when another setting's response predates it", async () => {

@@ -196,6 +196,14 @@ export function isRuntimeCommand(value: unknown): value is RuntimeCommand {
     );
   }
 
+  if (value.type === "SET_INSTANCE_PINNED") {
+    return (
+      hasExactKeys(value, ["type", "instanceId", "pinned"]) &&
+      isProviderInstanceId(value.instanceId) &&
+      typeof value.pinned === "boolean"
+    );
+  }
+
   if (value.type === "REORDER_INSTANCES") {
     return (
       hasExactKeys(value, ["type", "instanceIds"]) &&
@@ -212,7 +220,7 @@ export function isRuntimeCommand(value: unknown): value is RuntimeCommand {
       (value.mode === "used" || value.mode === "left")
     );
   }
-  if (value.type === "SET_AUTO_REFRESH" || value.type === "SET_HIDE_EXHAUSTED") {
+  if (value.type === "SET_AUTO_REFRESH") {
     return (
       hasExactKeys(value, ["type", "enabled"]) &&
       typeof value.enabled === "boolean"
@@ -241,11 +249,11 @@ export interface RuntimeCommandHandlers {
   renameInstance(instanceId: ProviderInstanceId, userLabel?: string): unknown;
   disconnectInstance(instanceId: ProviderInstanceId): unknown;
   setInstanceHidden(instanceId: ProviderInstanceId, hidden: boolean): unknown;
+  setInstancePinned(instanceId: ProviderInstanceId, pinned: boolean): unknown;
   reorderInstances(instanceIds: ProviderInstanceId[]): unknown;
   getState(): unknown;
   setDisplayMode(mode: DisplayMode): unknown;
   setAutoRefresh(enabled: boolean): unknown;
-  setHideExhausted(enabled: boolean): unknown;
   deleteLocalData(): unknown;
 }
 
@@ -301,6 +309,8 @@ export function createRuntimeCommandHandler(handlers: RuntimeCommandHandlers) {
         return handlers.disconnectInstance(value.instanceId);
       case "SET_INSTANCE_HIDDEN":
         return handlers.setInstanceHidden(value.instanceId, value.hidden);
+      case "SET_INSTANCE_PINNED":
+        return handlers.setInstancePinned(value.instanceId, value.pinned);
       case "REORDER_INSTANCES":
         return handlers.reorderInstances(value.instanceIds);
       case "GET_STATE":
@@ -309,8 +319,6 @@ export function createRuntimeCommandHandler(handlers: RuntimeCommandHandlers) {
         return handlers.setDisplayMode(value.mode);
       case "SET_AUTO_REFRESH":
         return handlers.setAutoRefresh(value.enabled);
-      case "SET_HIDE_EXHAUSTED":
-        return handlers.setHideExhausted(value.enabled);
       case "DELETE_LOCAL_DATA":
         return handlers.deleteLocalData();
     }

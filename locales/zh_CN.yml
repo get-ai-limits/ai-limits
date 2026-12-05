@@ -88,6 +88,18 @@ addProvider:
   title: 添加服务
   available: "可添加 · {count}"
   allConnected: 所有支持的服务均已连接。
+  searchLabel: 搜索服务
+  searchPlaceholder: 按名称搜索
+  subscriptions: 订阅
+  apiKeys: API 密钥
+  matchCount:
+    zero: "{count} 个匹配"
+    one: "{count} 个匹配"
+    two: "{count} 个匹配"
+    few: "{count} 个匹配"
+    many: "{count} 个匹配"
+    other: "{count} 个匹配"
+  noMatches: "没有服务匹配“{query}”。"
 
 connections:
   canShow: "{method} · {capabilities}"
@@ -98,6 +110,7 @@ connections:
   waitingForKimi: 正在等待 Kimi…
   addAccount: 添加账号
   addAccountFor: "再添加一个 {provider} 账号"
+  oneAccountOnly: "AI Limits 对这个服务只保存一个账号。"
   accountsConnected: "已连接 {count} 个"
   addAccountSessionHint: "请先在 {provider} 上登录另一个账号。只有当前登录的账号会刷新。"
   multipleInstances: "可以添加多个实例。"
@@ -108,27 +121,28 @@ connections:
 addAccount:
   title: "再添加一个 {provider} 账号"
   back: 返回
-  step1Title: 允许 AI Limits 保存登录
-  step1Copy: "浏览器会请求允许 AI Limits 使用 {provider} cookie。AI Limits 会在此设备上保存每个 {provider} 账号的登录 cookie（其 HttpOnly cookie，防机器人 cookie 除外），只发送给 {provider}，并在你断开该账号时删除。"
-  start: 允许并继续
+  step1Title: 允许，仅第一次
+  step1Copy: "让 AI Limits 在此设备上保存每个 {provider} 登录。"
+  start: 允许
   starting: 正在保存当前登录…
-  declined: "没有做任何更改。添加账号需要此权限。"
-  step2Title: 保存当前账号并让此浏览器退出登录
-  step2Copy: "保存此账号，然后让此浏览器退出 {provider}。"
-  step2Done: "已保存。此浏览器已退出 {provider}。"
-  notSaved: "无法保存当前的 {provider} 登录，因此没有做任何更改。请重试，或先重新登录 {provider}。"
-  step3Title: 登录另一个账号
-  step3Copy: "在 {provider} 标签页中登录新账号。如果使用“通过 Google 继续”，请选择该账号对应的 Google 账号。登录后会自动继续。"
-  step3Waiting: 正在等待你登录…
-  tabFailed: 登录页面没有打开。请在这里打开。
+  declined: "没有做任何更改。这需要该权限。"
+  step2Title: "登录另一个{provider}账号"
+  step2Copy: "当前账号已保存。请用新账号登录。"
+  savedLine: "已保存 {label}。"
+  notSaved: "无法保存当前的 {provider} 登录。"
+  step2Waiting: 正在等待你登录…
+  tabFailed: 登录页面没有打开。
   openSignIn: "打开 {provider} 登录页面"
-  sameAccount: "这个账号已经添加过。请用另一个 {provider} 账号登录；使用 Google 时，请选择“使用其他账号”。"
-  stillSignedIn: "某个 {provider} 标签页仍登录着已保存的账号。请刷新该标签页后重试。不要在那里点击退出登录。"
+  sameAccount: "这个 {provider} 账号已经添加过。"
+  stillSignedIn: "某个 {provider} 标签页仍处于登录状态。"
   noLogout: "不要在 {provider} 上点击退出登录：那样也会让另一个账号保存的登录失效。"
-  step4Title: 完成
-  step4Copy: 现在每个账号都会各自刷新。
-  added: "已添加 {label}。"
-  finish: 返回总览
+  step3Title: 为新账号命名
+  step3Copy: 已列出此服务的每个账号。
+  savedMark: 已保存
+  unsavedMark: 未保存
+  nameLabel: 名称
+  nameFailed: "无法保存这个名称。请重试。"
+  finish: 完成
   tryAgain: 重试
   cancel: 取消
   failed: "出错了。没有做任何更改，请重试。"
@@ -142,7 +156,8 @@ overview:
   reconnectNamed: "重新连接 {label}"
   arrange: 排列
   arrangeTitle: 排列服务
-  arrangeHint: "拖动，或在拖动手柄上按 ↑ ↓，即可调整顺序。隐藏的服务会继续刷新。"
+  arrangeHint: "拖动或按 ↑ ↓ 排列。账号仅可在同一服务内移动。"
+  groupNamed: "{provider} · {count}"
   done: 完成
   moveNamed: "移动 {label}"
   showOnOverviewNamed: "在总览中显示 {label}"
@@ -156,15 +171,18 @@ overview:
   show: 显示
   showNamed: "显示 {label}"
   allHiddenTitle: 所有服务都已隐藏
-  allHiddenCopy: "它们会继续刷新。可在这里或设置中重新显示。"
+  allHiddenCopy: "它们会继续刷新。可在这里、排列或管理中重新显示。"
+  hiddenMark: 已隐藏
   showAll: 全部显示
-  allExhaustedTitle: 所有套餐的额度暂时都已用完
-  allExhaustedCopy: "额度重置后会重新显示。如需立即查看，请在设置中关闭“隐藏已用完的套餐”。"
   usedUp: 已用完
-  usedUpUntil: "已用完 · {reset}"
-  view: 查看
-  viewNamed: "查看 {label}"
   movedTo: "{label} 已移到第 {position} 位，共 {total} 位。"
+  expandNamed: "展开 {label}"
+  collapseNamed: "收起 {label}"
+  pinNamed: "置顶 {label}"
+  unpinNamed: "取消置顶 {label}"
+  pinnedMark: 已置顶
+  pinnedPlaceholder: "{label} · 已置顶"
+  showPinnedNamed: "显示已置顶的 {label}"
 
 providerDetail:
   screenUnavailable: 服务不可用
@@ -173,10 +191,12 @@ providerDetail:
   unavailableNote: "请从添加服务重新连接。"
   returnToOverview: 返回总览
   screenNamed: "{label} 详情"
+  accountsHeading: 账户
+  manageTitle: 管理
   subtitle: "{provider}"
   subtitleWithPlan: "{provider} · {plan}"
   refreshNamed: "刷新 {label}"
-  settingsNamed: "{label} 的设置"
+  manageNamed: "管理 {label}"
   showingLastKnown: 正在显示上次已知数值
   usageGroup: 用量组
   openHistory: 打开历史
@@ -184,6 +204,19 @@ providerDetail:
   openUsage: 用量页面
   openUsageNamed: "打开 {label} 的用量页面"
   connectionTitle: "连接"
+  readSourceBrowser: 此浏览器中
+  readSourceSaved: 已保存的登录
+  signInAgain: 重新登录此账号
+  signInAgainNamed: "重新登录 {label}"
+  signInAgainReplaced: 浏览器已登录另一个账号。
+  signInAgainEnded: 保存的登录已失效。
+  savedSignInEndedCount:
+    zero: "保存的登录在 30 天内失效 {count} 次"
+    one: "保存的登录在 30 天内失效 {count} 次"
+    two: "保存的登录在 30 天内失效 {count} 次"
+    few: "保存的登录在 30 天内失效 {count} 次"
+    many: "保存的登录在 30 天内失效 {count} 次"
+    other: "保存的登录在 30 天内失效 {count} 次"
   disconnectNamed: "断开 {label}"
   disconnectConfirmGroup: 确认断开连接
   disconnectConfirmWarning: "将删除此连接保存的凭据、设置、用量和历史。此操作无法撤销。"
@@ -440,14 +473,17 @@ settings:
   automaticRefresh: 自动刷新
   automaticOn: 开 · 大约每 15 分钟
   automaticOff: "关闭"
-  hideExhausted: 隐藏已用完的套餐
-  hideExhaustedDescription: "在额度重置前隐藏该套餐。"
   language: 语言
   languageFollowChrome: 跟随浏览器
   connectedProviders: 已连接的服务
-  instanceSettings: "{label} 设置"
-  identityNamed: "{provider} · {label}"
-  freshnessMethod: "{freshness} · {method}"
+  openProvider: "打开 {provider}"
+  accountCount:
+    zero: "{count} 个账号"
+    one: "{count} 个账号"
+    two: "{count} 个账号"
+    few: "{count} 个账号"
+    many: "{count} 个账号"
+    other: "{count} 个账号"
   noProviders: 尚未连接服务。
   renameGroup: "重命名 {label}"
   instanceLabel: 实例标签
@@ -461,11 +497,6 @@ settings:
   disconnectNamed: "断开 {label}"
   showOnOverview: 在总览中显示
   showOnOverviewNamed: "在总览中显示：{label}"
-  moveUp: 上移
-  moveDown: 下移
-  moveUpNamed: "上移 {label}"
-  moveDownNamed: "下移 {label}"
-  orderExplanation: "隐藏的服务会继续刷新。"
   deleteTitle: 删除全部本地数据
   deleteExplanation: "删除所有连接、历史和设置。没有云端副本。"
   confirmGroup: 确认删除本地数据
@@ -489,6 +520,7 @@ status:
   staleFallback: 上次已知数值
   attention: "需注意 · {freshness}"
   needsAttention: 需要处理
+  connected: 已连接
   notConnected: 未连接
   noUsageYet: 尚无用量
 
@@ -497,6 +529,28 @@ freshness:
   updatedJustNow: 刚刚更新
   updatedAge: "更新于 {age}"
   noSuccessfulRead: 尚未成功读取
+  poolAge: "{age}前"
+  poolMinutesAgo:
+    zero: "{count} 分钟"
+    one: "{count} 分钟"
+    two: "{count} 分钟"
+    few: "{count} 分钟"
+    many: "{count} 分钟"
+    other: "{count} 分钟"
+  hoursAgo:
+    zero: "{count} 小时"
+    one: "{count} 小时"
+    two: "{count} 小时"
+    few: "{count} 小时"
+    many: "{count} 小时"
+    other: "{count} 小时"
+  daysAgo:
+    zero: "{count} 天"
+    one: "{count} 天"
+    two: "{count} 天"
+    few: "{count} 天"
+    many: "{count} 天"
+    other: "{count} 天"
   minutesAgo:
     zero: "{count} 分钟前"
     one: "{count} 分钟前"
@@ -514,6 +568,11 @@ pace:
   behind: "落后 {points} 点"
 
 quota:
+  whatFullMeans: "100% 代表什么"
+  whatFullMeansAnchor: "100-代表什么"
+  roleGate: 会用尽套餐
+  roleLane: 一个通道
+  roleOverflow: 超额用量
   percentMode: "{percent}% {mode}"
   percentUsed: "{percent}% 已使用"
   percentLeft: "{percent}% 剩余"
@@ -522,6 +581,12 @@ quota:
   creditPair: "{count} / {limit} 点数"
   openDesignResetUnavailable: 重置时间不可用
   openDesignWindowEnded: 窗口已结束；请刷新获取当前用量 · 观测于 {when}
+  compactPercentUsed: "已用 {percent}%"
+  compactPercentLeft: "剩余 {percent}%"
+  compactOnFirstUse: 首用开始
+  compactAwaiting: 待读取
+  compactEstimate: 估计值
+  compactStale: 已过期
   historyFor: "打开 {label} 的历史"
   historyNamed: "打开 {instance} 的 {label} 历史"
   meterQuota: "{label} 额度（{mode}）"
@@ -599,7 +664,6 @@ announcements:
   renameFailed: "无法重命名 {label}。"
   arrangeFailed: 无法保存服务顺序。请重试。
   visibilityFailed: "无法更新 {label}。请重试。"
-  hideExhaustedFailed: 无法更新“隐藏已用完的套餐”。请重试。
   localDataDeleted: 已删除本地用量数据并断开所有服务。
   localDataPartial: 已删除本地用量数据。部分服务的访问权限未能移除。
   localDataFailed: 无法删除本地数据。
@@ -691,13 +755,14 @@ dynamicApi:
 
 errors:
   signedOut: 请登录该服务后再试。
-  savedSignInEnded: "此浏览器未登录这个账号，而且它保存的登录不存在或已失效（在网站上退出登录会使其失效）。请选择重新连接，重新登录这个账号。"
+  savedSignInEnded: 保存的登录已失效。
+  savedSignInMissing: 没有保存的登录。
   credentialInvalid: API 密钥无效。请输入有效密钥后再试。
   credentialScopeRequired: 此 API 密钥无法读取用量。请更新其权限后再试。
   challengeBlocked: 请打开该服务并完成安全验证后再试。
   providerChanged: AI Limits 无法读取此服务的用量响应。
   temporaryError: AI Limits 无法刷新此服务。请稍后再试。
-  otherAccount: 该服务网站当前登录的是另一个账号。请在网站上切换回这个账号，或者在有多个账号时选择重新连接，让此卡片重新登录。
+  otherAccount: 浏览器已登录另一个账号。
   duplicateAccount: 该服务网站当前登录的账号已经连接过了。请先在网站上登录另一个账号，再添加。
   kimiRetrySession: Kimi 仍在启动。请再点一次刷新，或打开/重新加载 Kimi。
   gumloopRetrySession: 无法读取你的 Gumloop 登录状态。请打开 gumloop.com，确认已登录，然后点击刷新。

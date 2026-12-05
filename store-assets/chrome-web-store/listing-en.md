@@ -85,21 +85,27 @@ AI Limits is an independent project by TiantianFlow. It is not affiliated with, 
 
 ### Required permissions
 
-- `storage`: saves display, language, refresh, and hide-used-up-plans preferences, provider order and
+- `storage`: saves display, language, and refresh preferences, provider order and
   Overview visibility, provider access state,
   normalized quota/counter/balance snapshots, up to 30 days of typed
   per-instance History, sanitized refresh status, and for ChatGPT, Cursor, and
   OpenDesign an opaque SHA-256 account key (from the user ID, with the
   workspace ID for ChatGPT, or from the app user ID and workspace ID for
-  OpenDesign) in
+  OpenDesign), plus, for ChatGPT and Cursor, that login's email kept only as
+  the account's default name in the panel, and the timestamps of each time
+  that account's saved sign-in ended in the last 30 days (the panel shows only
+  the count; they are cleared with the account or with Delete all local data
+  and never sent), in
   `chrome.storage.local`. It also holds temporary Kimi, Cursor, Grok, and Gumloop
   tab-cleanup lease metadata in `chrome.storage.session`, plus the Kimi refresh
   tokens (current and the one read from the page) and latest Kimi access token,
   and the Gumloop refresh token, latest ID token, user ID, and Firebase web API
   key, which the browser clears when it exits. Otherwise,
-  browser-session cookies and access credentials are not stored, except the
-  Cursor and ChatGPT sign-ins saved when the user adds a second account (see
-  `cookies` below). After validation, each user-created provider API
+  browser-session cookies and access credentials are not stored, except
+  Cursor and ChatGPT sign-ins saved once the optional `cookies` permission
+  is granted (requested only when adding a second account; see `cookies`).
+  After that grant, each such account is saved when it is added or first
+  read, including when it is the only connection. After validation, each user-created provider API
   key is persisted in a separate `chrome.storage.local` credential record whose
   Chrome storage access level is restricted to trusted extension contexts. It
   is not OS-keychain encrypted and may be inspectable from an
@@ -113,8 +119,8 @@ AI Limits is an independent project by TiantianFlow. It is not affiliated with, 
   because Warp's server refuses requests that carry an extension origin. The
   single session rule matches only that URL, only requests from this
   extension's service worker, and acts only after the user grants the optional
-  `https://app.warp.dev/*` host permission. When the user has added a second
-  Cursor or ChatGPT account (see `cookies` below), a second kind of session
+  `https://app.warp.dev/*` host permission. When a Cursor or ChatGPT
+  connection has a saved sign-in (see `cookies` below), a second kind of session
   rule sets the Cookie header of the extension's own background request to
   that site to the saved sign-in of the connection being read, and drops any
   cookie the site sends back. The request is sent without the browser's own
@@ -122,8 +128,9 @@ AI Limits is an independent project by TiantianFlow. It is not affiliated with, 
   `cursor.com` or `chatgpt.com` requests from this extension's service worker
   outside any tab, and never touches the browser's own sign-in. For a saved
   Cursor account's Grok Bot, extra-credit and usage-detail values, one rule
-  instead matches only requests in one open cursor.com tab whose URL carries
-  a one-time marker that the extension's bundled read adds (see `scripting`),
+  per tagged request instead matches only requests in one open cursor.com tab
+  whose URL carries a one-time marker that the extension's bundled read adds
+  (see `scripting`),
   sets their Cookie header to that account's saved sign-in, drops any cookie
   returned, and is removed when the read ends. The page's own requests never
   match. No other request is changed.
@@ -144,8 +151,9 @@ These origins are requested one provider at a time after the user clicks
   permission. If Kimi stops accepting that request, refresh falls back to the
   page and tab paths described under `scripting` below.
 - `https://cursor.com/*`: reads the signed-in user's base Cursor usage, and
-  reads `/api/auth/me` only to hash the signed-in user ID so several Cursor
-  accounts stay separate; the email, name, and picture in that reply are
+  reads `/api/auth/me` to hash the signed-in user ID so several Cursor
+  accounts stay separate, and keeps that reply's email on this device as the
+  account's default name. The name and picture in that reply are
   discarded. It can
   also run bundled read-only code in one already-open exact-origin page to
   request Grok Bot, credit-grant, and aggregated included-usage JSON. Only
@@ -214,8 +222,11 @@ These origins are requested one provider at a time after the user clicks
   after that, it watches only for that site's sign-in cookie, so it can read
   the new connection once the sign-in lands. Whenever a connection is read
   with the browser's own sign-in and has no saved copy yet (such as that new
-  connection), its sign-in is saved the same way, without signing the browser
-  out, while the provider has more than one connection. Saved sign-ins are kept in a
+  connection, or the provider's only connection), its sign-in is saved the
+  same way, without signing the browser out, once that permission is granted,
+  whatever the number of connections. Without the permission, no sign-in is
+  saved. Dropping back to one connection keeps that account's saved copy.
+  Saved sign-ins are kept in a
   `chrome.storage.local` record restricted to trusted extension contexts. They
   are sent only to the site they came from, as described under
   `declarativeNetRequestWithHostAccess`. They are deleted with their connection, on Delete all
@@ -296,10 +307,11 @@ refresh may read the sign-in entry from an already-open gumloop.com tab.
   Kimi rejects the refresh token, a Kimi page shows a sign-out, or the user removes Kimi
   access or deletes all local data.
   The refresh token is sent only to Kimi's sign-in service at `auth.kimi.com`.
-  When the user adds a second Cursor or ChatGPT account, each such
-  connection's sign-in cookies are saved in a trusted-context
-  `chrome.storage.local` record (see `cookies` above). It is sent only to that
-  same site and deleted with its connection.
+  Once the optional `cookies` permission is granted (requested only when the
+  user adds a second Cursor or ChatGPT account), each such connection's
+  sign-in cookies are saved, including when it is the only connection, in a
+  trusted-context `chrome.storage.local` record (see `cookies` above). It is
+  sent only to that same site and deleted with its connection.
   Gumloop is handled the same way: its refresh token, latest ID token, user ID,
   and Firebase web API key are held in memory-backed `chrome.storage.session`
   until the browser exits, the token service rejects the refresh token, a
@@ -328,11 +340,11 @@ refresh may read the sign-in entry from an already-open gumloop.com tab.
   request-local and not persisted. The Gumloop user ID is held with its session
   in memory-backed `chrome.storage.session` until the browser exits and is not
   written to persistent storage. A Claude organization name may be normalized and stored as the
-  visible plan label. Email-shaped account labels are discarded, and current
+  visible plan label. Email-shaped account labels from other providers are discarded, and current
   adapters do not query the Claude email endpoint. To keep several ChatGPT or
   Cursor accounts apart, the extension stores only a SHA-256 hash of each
   login's stable user ID (for ChatGPT, with the workspace ID); it reads Cursor's user ID from `/api/auth/me` and
-  discards the email, name, and picture in that reply without storing them.
+  keeps that reply's email, and the ChatGPT session email, on this device as the account's default name. The name and picture in those replies are discarded and not stored. The email is not sent anywhere and is deleted with the account or with Delete all local data. For a ChatGPT or Cursor account the same record stores the timestamps of each time its saved sign-in ended in the last 30 days; the panel shows only the count. Those timestamps are not sent anywhere and are cleared with the account or with Delete all local data.
 - **Financial and payment information:** Yes, limited to provider-reported
   usage-credit balances, extra-usage amounts or limits, and on-demand spend
   values/limits included in a usage response. These normalized counters and

@@ -24,6 +24,8 @@ beforeEach(async () => {
   preloadLocaleCatalog("en", chromeMessages("en"));
   preloadLocaleCatalog("zh_CN", chromeMessages("zh_CN"));
   installI18nLocale("en");
+  // The side panel persists its screen here. Node tests have no storage.
+  if (typeof sessionStorage !== "undefined") sessionStorage.clear();
   await browser.storage.local.remove(LOCALE_OVERRIDE_STORAGE_KEY);
   vi.spyOn(browser.runtime, "getManifest").mockReturnValue({} as never);
 });

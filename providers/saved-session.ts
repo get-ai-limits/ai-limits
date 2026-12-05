@@ -32,7 +32,12 @@ export interface SavedSessionSpec {
   readonly cookieDomain: string;
   /** Where a new account signs in. */
   readonly signInUrl: string;
-  /** DNR session rule id; unique per provider (Warp uses 1). */
+  /**
+   * DNR session rule id for the service-worker read. A tagged tab read also
+   * uses the next ids at `SAVED_SESSION_RULE_STRIDE`, up to
+   * `SAVED_SESSION_TAB_RULE_COUNT` rules. Cursor is 2, ChatGPT is 3, and
+   * Warp is 1; those spans do not meet.
+   */
   readonly ruleId: number;
   /** The cookies that carry the sign-in. */
   isAuthCookie(name: string): boolean;
@@ -258,18 +263,40 @@ function savedSessionRule(
 }
 
 /**
+ * How many tab rules one saved read may install, and the gap between their
+ * ids. One id is the service-worker rule. The rest are one literal regex
+ * each, because Chrome compiles `regexFilter` with RE2 at a 2KB memory
+ * limit and an alternation of several long paths exceeds it.
+ */
+export const SAVED_SESSION_TAB_RULE_COUNT = 4;
+export const SAVED_SESSION_RULE_STRIDE = 10;
+
+/** Ids a saved-session spec may install, including ones left from an earlier read. */
+export function savedSessionRuleIds(
+  ruleId: number,
+  count = SAVED_SESSION_TAB_RULE_COUNT,
+): number[] {
+  return Array.from(
+    { length: count },
+    (_, index) => ruleId + index * SAVED_SESSION_RULE_STRIDE,
+  );
+}
+
+/**
  * The same rule for requests a page of the site makes in one tab, limited to
  * URLs matching `regexFilter`. Callers tag their own requests with a one-time
- * marker in the URL, so the page's own requests are never matched.
+ * marker in the URL, so the page's own requests are never matched. One read
+ * installs one rule per filter, each with its own id.
  */
 function savedSessionTabRule(
   spec: SavedSessionSpec,
   tabId: number,
   regexFilter: string,
   header: string,
+  id: number,
 ): Browser.declarativeNetRequest.Rule {
   return {
-    id: spec.ruleId,
+    id,
     priority: 1,
     action: {
       type: "modifyHeaders",
@@ -288,17 +315,23 @@ function savedSessionTabRule(
 /** Lets a saved read send a few tagged requests from a tab of the site. */
 export interface SavedPageAccess {
   /**
-   * Runs `operation` while requests from `tabId` whose URL matches
-   * `regexFilter` carry this connection's saved sign-in.
+   * Runs `operation` while requests from `tabId` whose URL matches one of
+   * `regexFilters` carry this connection's saved sign-in.
    */
-  inTab<T>(tabId: number, regexFilter: string, operation: () => Promise<T>): Promise<T>;
+  inTab<T>(
+    tabId: number,
+    regexFilters: readonly string[],
+    operation: () => Promise<T>,
+  ): Promise<T>;
 }
 
 export async function removeSavedSessionRule(
   spec: SavedSessionSpec,
   rules: SessionRulesApi,
 ): Promise<void> {
-  await rules.updateSessionRules({ removeRuleIds: [spec.ruleId] });
+  await rules.updateSessionRules({
+    removeRuleIds: savedSessionRuleIds(spec.ruleId),
+  });
 }
 
 /**
@@ -316,7 +349,7 @@ function savedSessionFetch(
     const run = async () => {
       const rule = savedSessionRule(spec, environment.extensionHost(), header);
       await environment.rules.updateSessionRules({
-        removeRuleIds: [spec.ruleId],
+        removeRuleIds: savedSessionRuleIds(spec.ruleId),
         addRules: [rule],
       });
       try {
@@ -413,10 +446,25 @@ export async function collectWithSavedSession({
           : [];
         const header = cookieHeader(savedSession.cookies, device);
         const page: SavedPageAccess = {
-          async inTab(tabId, regexFilter, operation) {
+          async inTab(tabId, regexFilters, operation) {
+            const filters = [...regexFilters];
+            if (filters.length === 0 || filters.length > SAVED_SESSION_TAB_RULE_COUNT) {
+              throw new Error(
+                `saved read installs 1 to ${SAVED_SESSION_TAB_RULE_COUNT} rules`,
+              );
+            }
+            const ids = savedSessionRuleIds(spec.ruleId, filters.length);
             await environment.rules.updateSessionRules({
-              removeRuleIds: [spec.ruleId],
-              addRules: [savedSessionTabRule(spec, tabId, regexFilter, header)],
+              removeRuleIds: savedSessionRuleIds(spec.ruleId),
+              addRules: filters.map((regexFilter, index) =>
+                savedSessionTabRule(
+                  spec,
+                  tabId,
+                  regexFilter,
+                  header,
+                  ids[index] ?? spec.ruleId,
+                ),
+              ),
             });
             try {
               return await operation();
@@ -431,14 +479,19 @@ export async function collectWithSavedSession({
         );
         // A signed-out answer is kept, not deleted: it may be a brief or
         // replay-specific failure, and the browser is no longer signed in to
-        // this account to recover it. Disconnect or expiry removes it.
-        return result;
+        // this account to recover it. Disconnect or expiry removes it. The
+        // copy is still here, so this is not a saved sign-in ending.
+        return result.ok ? { ...result, readSource: "saved" } : result;
       }
     }
+    // No usable copy remains: it was missing, or its session cookie had
+    // expired and was just removed. A live read that still fails has nothing
+    // left to fall back on.
+    const copyWasRemoved = instance.accountKey !== undefined && !savedSession;
     const result = await live();
     // An existing saved copy is kept fresh here. A first copy is saved by
-    // saveLiveSession, which only runs while the provider has another
-    // connection.
+    // saveLiveSession once the cookies permission is granted, including
+    // when this connection is the only one.
     if (
       result.ok &&
       savedSession &&
@@ -447,7 +500,8 @@ export async function collectWithSavedSession({
     ) {
       await refreshSavedCopy(spec, instance, services, environment);
     }
-    return result;
+    if (result.ok) return { ...result, readSource: "browser" };
+    return copyWasRemoved ? { ...result, savedCopyRemains: false } : result;
   });
 }
 
@@ -502,10 +556,10 @@ function savableSignIn(
 
 /**
  * Saves the browser's sign-in for a connection that has none saved yet, while
- * the browser is signed in to that connection's account. Called only for a
- * provider with more than one connection, so every account added keeps
- * refreshing once the browser moves on, however it moves on. The browser's
- * sign-in is left as it is.
+ * the browser is signed in to that connection's account. Called once the
+ * cookies permission is granted, including for a provider's only connection,
+ * so every account keeps refreshing once the browser moves on. The browser's
+ * sign-in is left as it is. This does not ask for the permission.
  */
 export async function saveLiveSession(
   spec: SavedSessionSpec,

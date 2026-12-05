@@ -113,6 +113,22 @@ function stampObservedAt(metric: UsageMetric, observedAt: number): UsageMetric {
   return metric.observedAt === undefined ? { ...metric, observedAt } : metric;
 }
 
+/**
+ * The base usage request and the open-tab reads finish at different times.
+ * Each metric keeps the time of the request that produced it, so a pool that
+ * trails the card's read can show its own age.
+ */
+function stampPageMetrics(
+  metrics: readonly UsageMetric[],
+  now: number,
+): UsageMetric[] {
+  return metrics.map((metric) =>
+    metric.id === GROK_BOT_METRIC_ID || metric.id === EXTRA_CREDITS_METRIC_ID
+      ? metric
+      : stampObservedAt(metric, now),
+  );
+}
+
 function previousPageMetric(
   previous: UsageSnapshot | undefined,
   id: string,
@@ -264,10 +280,13 @@ export function applyCursorPageMetrics(
   const carried = grokCarried || creditsCarried;
 
   const metrics = [
-    ...result.snapshot.metrics.filter(
-      (metric) =>
-        metric.id !== GROK_BOT_METRIC_ID &&
-        metric.id !== EXTRA_CREDITS_METRIC_ID,
+    ...stampPageMetrics(
+      result.snapshot.metrics.filter(
+        (metric) =>
+          metric.id !== GROK_BOT_METRIC_ID &&
+          metric.id !== EXTRA_CREDITS_METRIC_ID,
+      ),
+      now,
     ),
     ...(grok === undefined ? [] : [grok]),
     ...(credits === undefined ? [] : [credits]),
@@ -294,6 +313,7 @@ export function applyCursorPageMetrics(
   };
   return {
     ok: true,
+    ...(result.loginEmail === undefined ? {} : { loginEmail: result.loginEmail }),
     snapshot: {
       ...snapshot,
       detailTables: applyDetailTables(snapshot, previous, probe, now),

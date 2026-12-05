@@ -12,9 +12,20 @@ Connect asks for permission for that provider only, then attempts an authenticat
 
 Checks connected providers about every 15 minutes. Scheduled refresh stays non-interactive and never takes over the browser. Manual Refresh in the header updates every provider right away.
 
-### Hide used-up plans
+### Used-up plans
 
-Moves a plan off the Overview while every one of its usage pools is at its limit and no extra credits or spend are left. A pool is blocked when any of its windows is at 100%. The plan comes back when a limit resets. Hidden plans stay connected and keep refreshing, and a plan whose last refresh failed is never hidden.
+A plan stays on the Overview, dimmed, while every one of its usage pools is at its limit and no extra credits or spend are left. A pool is blocked when any of its windows is at 100%. Its bars are replaced by when the plan resets, and the plan looks normal again when a limit resets. A plan whose last refresh failed is not dimmed, so its error stays visible. Hiding a plan is only something you do yourself in Arrange.
+
+### What 100% means
+
+A full bar does not mean the same thing on every pool. The icon beside a pool says which:
+
+- A lock means the bar blocks the plan. Claude's session and weekly windows share one pool, so either one at 100% uses the plan up.
+- A fork means the bar is one lane. Cursor's model allowances and its Grok Bot window are separate, so one lane at 100% blocks only that lane. The plan is used up only when every lane is.
+- A wallet means the bar is overflow. ChatGPT's extra credits, Grok's extra usage, and Cursor's extra credits keep the plan usable after its included pools are full.
+- A pool with no icon is a side allowance, and it is not counted. Grok's rate limits are reported alongside the plan but do not decide whether it is used up.
+
+The card's freshness is the newest read. A pool read earlier shows its own age, such as "12 min ago" or "3 h ago", beside that pool.
 
 ### Language
 
@@ -26,13 +37,25 @@ Disconnecting deletes that connection's saved credentials, configuration, usage,
 
 ### Adding another account (Cursor, ChatGPT)
 
-A browser holds one sign-in per site, so AI Limits keeps one for each Cursor or ChatGPT account. When you add an account, your browser asks for permission to use that service's cookies. AI Limits saves each account's sign-in cookies (its HttpOnly cookies, except bot protection) on this device, for the card they belong to: the account signed in now, and each other account when it is read while this browser is signed in to it. It sends them only to that service and deletes them when you disconnect that card. Don't use Log out on the service's site: it would end the saved sign-in of your other account too.
+A browser holds one sign-in per site, so AI Limits keeps one for each Cursor or ChatGPT account. The browser asks for permission to use that service's cookies only when you add a second account, not for the first. Once that permission is granted, AI Limits saves each account's sign-in cookies (its HttpOnly cookies, except bot protection) on this device when the account is added or first read, including when it is the only connection. Without the permission, no sign-in is saved. A saved copy stays when you drop back to one account. It is sent only to that service and deleted when you disconnect that card. Don't use Log out on the service's site: it would end the saved sign-in too.
+
+Each account on its provider page says where the last good read came from: "In this browser" when it used the browser's own sign-in, or "Saved sign-in" when it used the copy kept on this device. An account with no recorded source shows neither. The tag stays off the Overview.
+
+When the browser is signed in to a different account, or the saved sign-in is missing or has ended, Manage offers **Sign in to this account again** with that reason in one line. The same action as the old Reconnect: it keeps the card and its history, and signs this account in again. It is a labelled button, not the Refresh icon. Log out on the site ends the saved copy, so the next read needs that sign-in again.
+
+When adding an account stops:
+
+- Permission declined: nothing changed. Allow the permission and try again.
+- Current sign-in not saved: nothing changed. Try again, or sign in to the service again first.
+- Sign-in page did not open: use Open sign-in in the guide.
+- Same account: sign in with a different account. With Google, choose Use another account.
+- A tab is still signed in: reload that tab, then try again. Don't use Log out there.
 
 ## Services
 
 ### ChatGPT
 
-Reads usage from your signed-in browser session, stores normalized usage locally, and refreshes about every 15 minutes.
+Reads usage from your signed-in browser session, stores normalized usage locally, and refreshes about every 15 minutes. The panel names the account with the login email from that session, unless you set your own name. The email stays on this device as display text and is deleted when you disconnect the account or delete all local data.
 
 ### Claude
 
@@ -46,7 +69,7 @@ Connect and manual Refresh may briefly open one inactive Kimi tab when recovery 
 
 ### Cursor
 
-Reads base usage from your signed-in Cursor session and refreshes it about every 15 minutes. To request Grok Bot and extra-credit JSON, AI Limits may run bundled read-only code in one already-open cursor.com page, including during scheduled refresh. Only Connect or manual Refresh may briefly open one inactive spending tab when none is open. It does not inspect page content, browser storage, or cookie values directly; the browser attaches signed-in Cursor cookies to those fixed same-origin requests. For a card the browser isn't signed in to, those requests carry that card's saved sign-in instead, through an already-open cursor.com tab only.
+Reads base usage from your signed-in Cursor session and refreshes it about every 15 minutes. The panel names the account with the login email from that sign-in, unless you set your own name. The email stays on this device as display text and is deleted when you disconnect the account or delete all local data. To request Grok Bot and extra-credit JSON, AI Limits may run bundled read-only code in one already-open cursor.com page, including during scheduled refresh. Only Connect or manual Refresh may briefly open one inactive spending tab when none is open. It does not inspect page content, browser storage, or cookie values directly; the browser attaches signed-in Cursor cookies to those fixed same-origin requests. For a card the browser isn't signed in to, those requests carry that card's saved sign-in instead, through an already-open cursor.com tab only.
 
 Connect and manual Refresh prefer an already-open Cursor tab. Scheduled refresh never opens one.
 

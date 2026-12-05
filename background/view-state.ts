@@ -1,3 +1,4 @@
+import { pruneSavedSignInEnds } from "../domain/saved-sign-in-ends";
 import type {
   InstanceAppState,
 } from "../domain/model";
@@ -185,12 +186,17 @@ export function projectRefreshReport(report: RefreshReport): RefreshReport {
   };
 }
 
-export function projectAppViewState(state: InstanceAppState): AppViewState {
+export function projectAppViewState(
+  state: InstanceAppState,
+  /** Connections that currently have a saved sign-in copy. */
+  savedSignInIds: ReadonlySet<string> = new Set(),
+  /** When the 30-day end window is measured. Defaults to this projection. */
+  now: number = Date.now(),
+): AppViewState {
   return {
     preferences: {
       displayMode: state.preferences.displayMode,
       autoRefresh: state.preferences.autoRefresh,
-      hideExhausted: state.preferences.hideExhausted,
     },
     providers: providerKinds.map((providerKind) => {
       const provider = providerRegistry[providerKind];
@@ -205,28 +211,43 @@ export function projectAppViewState(state: InstanceAppState): AppViewState {
         ...(provider.savedSession ? { savedSignIns: true as const } : {}),
       };
     }),
-    instances: state.instances.map((instance) => ({
-      id: instance.id,
-      providerKind: instance.providerKind,
-      ...(instance.userLabel === undefined
-        ? {}
-        : { userLabel: instance.userLabel }),
-      ...(instance.hidden ? { hidden: true as const } : {}),
-      ...(instance.config.kind === "dynamic-origin"
-        ? {
-            baseUrl: instance.config.baseUrl,
-            origin: new URL(instance.config.baseUrl).origin,
-          }
-        : {}),
-      access: instance.access,
-      createdAt: instance.createdAt,
-      history: projectHistory(instance.history),
-      ...(instance.snapshot === undefined
-        ? {}
-        : { snapshot: projectSnapshot(instance.snapshot) }),
-      ...(instance.lastAttempt === undefined
-        ? {}
-        : { lastAttempt: projectAttempt(instance.lastAttempt) }),
-    })),
+    instances: state.instances.map((instance) => {
+      const savedSignInEnds = pruneSavedSignInEnds(instance.savedSignInEnds, now);
+      return {
+        id: instance.id,
+        providerKind: instance.providerKind,
+        ...(instance.userLabel === undefined
+          ? {}
+          : { userLabel: instance.userLabel }),
+        ...(instance.hidden ? { hidden: true as const } : {}),
+        ...(instance.pinned ? { pinned: true as const } : {}),
+        ...(providerRegistry[instance.providerKind].savedSession &&
+        instance.readSource !== undefined
+          ? { readSource: instance.readSource }
+          : {}),
+        ...(savedSignInIds.has(instance.id) ? { savedSignIn: true as const } : {}),
+        ...(savedSignInEnds === undefined
+          ? {}
+          : { savedSignInEnds: savedSignInEnds.length }),
+        ...(instance.loginEmail === undefined
+          ? {}
+          : { loginEmail: instance.loginEmail }),
+        ...(instance.config.kind === "dynamic-origin"
+          ? {
+              baseUrl: instance.config.baseUrl,
+              origin: new URL(instance.config.baseUrl).origin,
+            }
+          : {}),
+        access: instance.access,
+        createdAt: instance.createdAt,
+        history: projectHistory(instance.history),
+        ...(instance.snapshot === undefined
+          ? {}
+          : { snapshot: projectSnapshot(instance.snapshot) }),
+        ...(instance.lastAttempt === undefined
+          ? {}
+          : { lastAttempt: projectAttempt(instance.lastAttempt) }),
+      };
+    }),
   };
 }

@@ -18,6 +18,8 @@ export interface ProviderInstanceRecord {
   providerKind: ProviderKind;
   userLabel?: string;
   hidden?: true;
+  /** Kept across reconnect, key replacement, rename, and reorder. Cleared on disconnect. */
+  pinned?: true;
   config: ProviderInstanceConfig;
   connectionRevision?: string;
   access: "required" | "granted";
@@ -31,6 +33,34 @@ export interface ProviderInstanceRecord {
    * used to keep another signed-in account's usage out of this connection.
    */
   accountKey?: string;
+  /**
+   * Which path served the last successful read for a provider that keeps a
+   * saved sign-in. Absent for every other provider, and left unchanged when a
+   * later read fails. Never a cookie or an account identifier.
+   */
+  readSource?: "browser" | "saved";
+  /**
+   * Login email for a ChatGPT or Cursor account, kept only as the default
+   * display name. Not an identifier, and absent for every other provider.
+   * A later read that does not include one leaves it unchanged. Cleared when
+   * the account is disconnected and when all local data is deleted.
+   */
+  loginEmail?: string;
+  /**
+   * Times a saved sign-in ended in the last 30 days: a refresh finished
+   * `signed_out` or `other_account` and no working copy remained. Timestamps
+   * only. Pruned on write and on read. Cleared when the account is
+   * disconnected and when all local data is deleted. Never sent anywhere.
+   */
+  savedSignInEnds?: number[];
+  /**
+   * An ending was already counted for the current stretch with no copy.
+   * Set only when an ending is appended. Cleared by a successful read, by
+   * an attempt that still has a copy, and when the account is cleared.
+   * An attempt that does not know about the copy leaves it unchanged.
+   * Internal. Never projected.
+   */
+  savedSignInEndReported?: true;
 }
 
 export interface InstanceAppState {
@@ -38,8 +68,6 @@ export interface InstanceAppState {
   preferences: {
     displayMode: DisplayMode;
     autoRefresh: boolean;
-    /** Leave used-up plans off the Overview until a pool reopens. */
-    hideExhausted: boolean;
   };
   instances: ProviderInstanceRecord[];
 }
@@ -337,7 +365,12 @@ export function sanitizedFailureGuidance(
 }
 
 export type ProviderRefreshOutcome =
-  | { kind: "success"; snapshot: UsageSnapshot }
+  | {
+      kind: "success";
+      snapshot: UsageSnapshot;
+      /** Which path served this read. Absent unless the provider saves sign-ins. */
+      readSource?: "browser" | "saved";
+    }
   | { kind: "deferred"; reason: DeferredReason; retryAt?: number }
   | {
       kind: "failure";

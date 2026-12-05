@@ -14,8 +14,7 @@ import {
   buildFidelityPreviewQuery,
   createFidelityCaptureMatrix,
   fidelityScreenHasModeControl,
-  marketingProviderHeadingSelector,
-  marketingPrivacyRequiredLabels,
+  marketingOverviewRowSelector,
   marketingQuotaHistorySelector,
   pacingCardScrollTop,
   waitForDocumentFonts,
@@ -98,7 +97,12 @@ async function prepareStoreAsset(page, asset) {
           ? stickyHeader.getBoundingClientRect().bottom
           : frameBounds.top;
 
-      return [...frame.querySelectorAll(".provider-card")].flatMap((card) => {
+      const overviewRow = (node) =>
+        node.closest(".compact-row, .pinned-group > .provider-card");
+      return [
+        ...frame.querySelectorAll(".compact-row, .pinned-group > .provider-card"),
+      ].flatMap((card) => {
+        if (overviewRow(card) !== card) return [];
         const bounds = card.getBoundingClientRect();
         const intersects =
           bounds.bottom > visibleTop + 0.5 &&
@@ -110,7 +114,8 @@ async function prepareStoreAsset(page, asset) {
           ? [
               {
                 name:
-                  card.querySelector('[role="heading"]')?.textContent?.trim() ??
+                  card.getAttribute("aria-label")?.trim() ||
+                  card.querySelector('[role="heading"]')?.textContent?.trim() ||
                   "provider",
                 top: bounds.top,
                 bottom: bounds.bottom,
@@ -128,11 +133,11 @@ async function prepareStoreAsset(page, asset) {
   }
 
   if (asset.view === "pacing") {
-    const kimiHeadingSelector = marketingProviderHeadingSelector("kimi:default");
-    const pacingGeometry = await page.evaluate((headingSelector) => {
+    const kimiRowSelector = marketingOverviewRowSelector("kimi:default");
+    const pacingGeometry = await page.evaluate((rowSelector) => {
       const frame = document.querySelector("[data-panel-frame]");
-      const heading = document.querySelector(headingSelector);
-      const card = heading?.closest(".provider-card");
+      const row = document.querySelector(rowSelector);
+      const card = row?.closest(".compact-row, .pinned-group > .provider-card");
       const stickyHeader = document.querySelector(".app-header");
       if (!(frame instanceof HTMLElement) || !(card instanceof HTMLElement)) {
         throw new Error("Pacing capture could not find the Kimi card.");
@@ -156,7 +161,7 @@ async function prepareStoreAsset(page, asset) {
         scrollHeight: frame.scrollHeight,
         clientHeight: frame.clientHeight,
       };
-    }, kimiHeadingSelector);
+    }, kimiRowSelector);
     const scrollTop = pacingCardScrollTop(pacingGeometry);
     await page.locator("[data-panel-frame]").evaluate((frame, targetScrollTop) => {
       frame.scrollTop = targetScrollTop;
@@ -165,11 +170,11 @@ async function prepareStoreAsset(page, asset) {
     const featuredProviders = [
       {
         name: "Kimi",
-        selector: marketingProviderHeadingSelector("kimi:default"),
+        selector: marketingOverviewRowSelector("kimi:default"),
       },
       {
         name: "Cursor",
-        selector: marketingProviderHeadingSelector("cursor:default"),
+        selector: marketingOverviewRowSelector("cursor:default"),
       },
     ];
     await page.evaluate((providers) => {
@@ -184,7 +189,9 @@ async function prepareStoreAsset(page, asset) {
           : frame.getBoundingClientRect().top;
 
       for (const { name, selector } of providers) {
-        const featuredCard = document.querySelector(selector)?.closest(".provider-card");
+        const featuredCard = document
+          .querySelector(selector)
+          ?.closest(".compact-row, .pinned-group > .provider-card");
         if (!(featuredCard instanceof HTMLElement)) {
           throw new Error(`Pacing capture could not find the ${name} card.`);
         }
@@ -203,9 +210,17 @@ async function prepareStoreAsset(page, asset) {
   }
 
   if (asset.view === "history") {
-    await page
-      .locator(marketingQuotaHistorySelector("chatgpt:default", "five-hour"))
-      .click();
+    // The history control sits in the expanded card. A compact row hides it
+    // until its disclosure is open; a pinned card already shows it.
+    const historyButton = page.locator(
+      marketingQuotaHistorySelector("chatgpt:default", "five-hour"),
+    );
+    if ((await historyButton.count()) === 0) {
+      await page
+        .locator('[data-focus-key="overview-provider-chatgpt:default"]')
+        .click();
+    }
+    await historyButton.click();
     await page.locator(".history-surface").waitFor();
     await page.locator(".current-cycle-surface").waitFor();
     await page.locator('.history-surface [role="group"][aria-label]').first().waitFor();
@@ -258,14 +273,22 @@ async function prepareStoreAsset(page, asset) {
     const settingsTitle = message(asset.locale, "settings.title");
     await page.getByRole("button", { name: settingsTitle, exact: true }).click();
     await page.getByRole("heading", { name: settingsTitle, exact: true }).waitFor();
-    const requiredLabels = marketingPrivacyRequiredLabels().map((label) => ({
-      label,
-      rowLabel: message(asset.locale, "settings.instanceSettings", { label }),
-    }));
+    // Settings lists one line per provider. Both demo relays share New API.
+    // The shot starts at the top so Language and automatic refresh stay in
+    // frame; the New API row only has to exist.
+    const newApiName = message(asset.locale, "providers.newapi.name");
+    const requiredLabels = [
+      {
+        label: newApiName,
+        rowLabel: message(asset.locale, "settings.openProvider", {
+          provider: newApiName,
+        }),
+      },
+    ];
     await page.locator("[data-panel-frame]").evaluate((frame, labels) => {
       const instanceRows = labels.map(({ label, rowLabel }) => ({
         label,
-        element: [...document.querySelectorAll("li")].find(
+        element: [...document.querySelectorAll("button")].find(
           (candidate) => candidate.getAttribute("aria-label") === rowLabel,
         ),
       }));
@@ -274,29 +297,10 @@ async function prepareStoreAsset(page, asset) {
         instanceRows.some(({ element }) => !(element instanceof HTMLElement))
       ) {
         throw new Error(
-          "Privacy capture could not find both New API instance rows.",
+          "Privacy capture could not find the New API provider row.",
         );
       }
-
-      const frameBounds = frame.getBoundingClientRect();
-      const lastRowBounds = instanceRows.at(-1).element.getBoundingClientRect();
-      frame.scrollTop = Math.min(
-        frame.scrollTop + lastRowBounds.bottom - frameBounds.bottom + 12,
-        frame.scrollHeight - frame.clientHeight,
-      );
-
-      const visibleFrameBounds = frame.getBoundingClientRect();
-      for (const { label, element } of instanceRows) {
-        const bounds = element.getBoundingClientRect();
-        if (
-          bounds.top < visibleFrameBounds.top ||
-          bounds.bottom > visibleFrameBounds.bottom
-        ) {
-          throw new Error(
-            `Privacy capture requires ${label} inside the panel frame.`,
-          );
-        }
-      }
+      frame.scrollTop = 0;
     }, requiredLabels);
   }
 }

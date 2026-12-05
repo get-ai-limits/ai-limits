@@ -158,6 +158,19 @@ describe("helpers", () => {
 });
 
 describe("connections help page", () => {
+  it("quotes the chip's minutes and hours ages in both languages", async () => {
+    const en = await readFile("CONNECTIONS.md", "utf8");
+    const zh = await readFile("CONNECTIONS.zh-CN.md", "utf8");
+    expect(en).toContain('"12 min ago"');
+    expect(en).toContain('"3 h ago"');
+    expect(zh).toContain("“12 分钟前”");
+    expect(zh).toContain("“3 小时前”");
+    expect(await page("/connections/")).toContain("12 min ago");
+    expect(await page("/connections/")).toContain("3 h ago");
+    expect(await page("/zh-CN/connections/")).toContain("12 分钟前");
+    expect(await page("/zh-CN/connections/")).toContain("3 小时前");
+  });
+
   const ids = async (path) =>
     new Set([...(await page(path)).matchAll(/ id="([^"]+)"/g)].map((match) => match[1]));
 
@@ -175,6 +188,9 @@ describe("connections help page", () => {
         (match) => match[1],
       );
       expect(historyAnchors).toHaveLength(2);
+      const fullBarAnchor = catalog.match(/^ +whatFullMeansAnchor: "?([^"\n]+)"?$/m)?.[1];
+      expect(fullBarAnchor, `${path} full-bar anchor`).toBeTruthy();
+      historyAnchors.push(fullBarAnchor);
       for (const anchor of historyAnchors) {
         expect(sections, `${path} ${anchor}`).toContain(anchor);
       }

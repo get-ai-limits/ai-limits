@@ -23,11 +23,11 @@ describe("strict instance runtime protocol", () => {
       renameInstance: vi.fn(async () => "renamed"),
       disconnectInstance: vi.fn(async () => "disconnected"),
       setInstanceHidden: vi.fn(async () => "hidden"),
+      setInstancePinned: vi.fn(async () => "pinned"),
       reorderInstances: vi.fn(async () => "reordered"),
       getState: vi.fn(async () => "state"),
       setDisplayMode: vi.fn(async () => "display"),
       setAutoRefresh: vi.fn(async () => "auto"),
-      setHideExhausted: vi.fn(async () => "hide-exhausted"),
       deleteLocalData: vi.fn(async () => "deleted"),
       openSignIn: vi.fn(async () => "opened"),
     };
@@ -88,13 +88,14 @@ describe("strict instance runtime protocol", () => {
       handle({ type: "SET_INSTANCE_HIDDEN", instanceId: INSTANCE, hidden: true }),
     ).resolves.toBe("hidden");
     await expect(
+      handle({ type: "SET_INSTANCE_PINNED", instanceId: INSTANCE, pinned: true }),
+    ).resolves.toBe("pinned");
+    await expect(
       handle({ type: "REORDER_INSTANCES", instanceIds: [INSTANCE, "kimi:default"] }),
     ).resolves.toBe("reordered");
     await expect(handle({ type: "GET_STATE" })).resolves.toBe("state");
     await expect(handle({ type: "SET_DISPLAY_MODE", mode: "left" })).resolves.toBe("display");
     await expect(handle({ type: "SET_AUTO_REFRESH", enabled: false })).resolves.toBe("auto");
-    await expect(handle({ type: "SET_HIDE_EXHAUSTED", enabled: true })).resolves.toBe("hide-exhausted");
-    expect(handlers.setHideExhausted).toHaveBeenCalledWith(true);
     await expect(handle({ type: "DELETE_LOCAL_DATA" })).resolves.toBe("deleted");
     await expect(
       handle({
@@ -110,6 +111,7 @@ describe("strict instance runtime protocol", () => {
     expect(handlers.renameInstance).toHaveBeenNthCalledWith(2, INSTANCE, undefined);
     expect(handlers.disconnectInstance).toHaveBeenCalledWith(INSTANCE);
     expect(handlers.setInstanceHidden).toHaveBeenCalledWith(INSTANCE, true);
+    expect(handlers.setInstancePinned).toHaveBeenCalledWith(INSTANCE, true);
     expect(handlers.reorderInstances).toHaveBeenCalledWith([
       INSTANCE,
       "kimi:default",
@@ -141,6 +143,10 @@ describe("strict instance runtime protocol", () => {
     { type: "SET_INSTANCE_HIDDEN", instanceId: INSTANCE },
     { type: "SET_INSTANCE_HIDDEN", instanceId: INSTANCE, hidden: "yes" },
     { type: "SET_INSTANCE_HIDDEN", instanceId: "newapi:not-a-uuid", hidden: true },
+    { type: "SET_INSTANCE_PINNED", instanceId: INSTANCE },
+    { type: "SET_INSTANCE_PINNED", instanceId: INSTANCE, pinned: "yes" },
+    { type: "SET_INSTANCE_PINNED", instanceId: "newapi:not-a-uuid", pinned: true },
+    { type: "SET_INSTANCE_PINNED", instanceId: INSTANCE, pinned: true, extra: true },
     { type: "REORDER_INSTANCES", instanceIds: "kimi:default" },
     { type: "REORDER_INSTANCES", instanceIds: ["kimi:default", "kimi:default"] },
     { type: "REORDER_INSTANCES", instanceIds: ["newapi:not-a-uuid"] },
@@ -194,6 +200,7 @@ describe("strict instance runtime protocol", () => {
     },
     { type: "SET_HIDE_EXHAUSTED" },
     { type: "SET_HIDE_EXHAUSTED", enabled: "true" },
+    { type: "SET_HIDE_EXHAUSTED", enabled: true },
     { type: "SET_HIDE_EXHAUSTED", enabled: true, extra: 1 },
   ])("rejects malformed, legacy, or secret-extended command %#", (command) => {
     expect(isRuntimeCommand(command)).toBe(false);

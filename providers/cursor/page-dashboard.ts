@@ -216,7 +216,7 @@ export const SAVED_READ_MARKER = "ai-limits-read";
 /**
  * Runs in a cursor.com page for a connection that is not the browser's
  * account. Every request carries the one-time `marker`, which the saved
- * sign-in rule matches, so the page's own requests are left alone. It first
+ * sign-in rules match, so the page's own requests are left alone. It first
  * asks which account the requests are signed in to, so the caller can check
  * it is the connection's; only that ID's `sub` and the three dashboard
  * answers leave the page.
@@ -239,7 +239,7 @@ export async function readCursorDashboardJsonAsSavedAccount(
   const tagged = (path: string) =>
     `https://cursor.com${path}?ai-limits-read=${encodeURIComponent(marker)}`;
   // Short limits keep the whole read well inside the refresh deadline, so
-  // it ends (and its rule is removed) before the base usage read starts.
+  // it ends (and its rules are removed) before the base usage read starts.
   const request = async (
     path: string,
     init: RequestInit,
@@ -283,9 +283,30 @@ export async function readCursorDashboardJsonAsSavedAccount(
   return { sub, grok, credits, aggregated };
 }
 
-/** Matches only requests tagged with `marker`. */
-export function savedReadRegexFilter(marker: string): string {
-  return `^https://cursor\\.com/api/(auth/me|dashboard/(get-sand-usage-status|get-credit-grants-balance|get-aggregated-usage-events))\\?${SAVED_READ_MARKER}=${marker}$`;
+/**
+ * The tagged endpoints a saved read requests, in the order the page calls
+ * them. Each becomes its own rule. One regex that alternates these paths
+ * exceeds Chrome's 2KB compiled-regex limit, so the rule is skipped and the
+ * read never receives the saved sign-in.
+ */
+export const SAVED_READ_PATHS = [
+  "auth/me",
+  "dashboard/get-sand-usage-status",
+  "dashboard/get-credit-grants-balance",
+  "dashboard/get-aggregated-usage-events",
+] as const;
+
+/**
+ * One literal regex per tagged endpoint. `marker` is letters and digits, so
+ * it is matched as itself. Chrome's `regexFilter` is case-insensitive unless
+ * `isUrlFilterCaseSensitive` is set; these rules leave that unset, matching
+ * the same URLs the previous combined rule matched.
+ */
+export function savedReadRegexFilters(marker: string): readonly string[] {
+  return SAVED_READ_PATHS.map(
+    (path) =>
+      `^https://cursor\\.com/api/${path}\\?${SAVED_READ_MARKER}=${marker}$`,
+  );
 }
 
 export interface SavedDashboardBridge {
@@ -298,7 +319,11 @@ export interface SavedDashboardBridge {
     args: [string];
   }): Promise<CursorScriptResult[]>;
   /** Runs the read while the tab's tagged requests carry the saved sign-in. */
-  inTab<T>(tabId: number, regexFilter: string, operation: () => Promise<T>): Promise<T>;
+  inTab<T>(
+    tabId: number,
+    regexFilters: readonly string[],
+    operation: () => Promise<T>,
+  ): Promise<T>;
   /** Whether the `sub` the page reported is the connection's account. */
   isConnectionAccount(sub: string): Promise<boolean>;
   /** A fresh marker; letters and digits only. */
@@ -355,7 +380,7 @@ export async function readSavedCursorDashboard(
       }
       let frames: CursorScriptResult[];
       try {
-        frames = await bridge.inTab(tabId, savedReadRegexFilter(marker), () =>
+        frames = await bridge.inTab(tabId, savedReadRegexFilters(marker), () =>
           withinSavedReadTime(
             bridge.executeScript({
               target: { tabId },

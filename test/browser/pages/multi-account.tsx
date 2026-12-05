@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useState } from "react";
 import { createRoot } from "react-dom/client";
 
 import "./setup";
@@ -10,7 +10,7 @@ import { createFixtureState } from "../../../providers/fixtures";
 
 /**
  * Two ChatGPT logins and two Cursor logins: one of each signed in, the other
- * Cursor login holding its last reading under "a different account" status.
+ * Cursor login holding its last reading under a different-account status.
  */
 const NOW = Date.UTC(2026, 10, 26, 16);
 const HOUR = 60 * 60 * 1_000;
@@ -18,7 +18,7 @@ const base = createFixtureState(NOW);
 const chatgpt = base.instances.find(({ providerKind }) => providerKind === "chatgpt")!;
 const cursor = base.instances.find(({ providerKind }) => providerKind === "cursor")!;
 
-const state: AppViewState = {
+const initial: AppViewState = {
   ...base,
   instances: [
     { ...chatgpt, userLabel: "Personal" },
@@ -44,15 +44,30 @@ const state: AppViewState = {
   ],
 };
 
-createRoot(document.getElementById("root")!).render(
-  <main style={{ width: 400 }}>
-    <Cockpit
-      state={state}
-      now={NOW}
-      onDisplayModeChange={() => undefined}
-      onRefresh={() => undefined}
-      onConnectProvider={() => undefined}
-    />
-  </main>,
-);
+function Page() {
+  const [state, setState] = useState(initial);
+  return (
+    <main>
+      <Cockpit
+        state={state}
+        now={NOW}
+        onDisplayModeChange={() => undefined}
+        onRefresh={() => undefined}
+        onConnectProvider={() => undefined}
+        onSetInstancePinned={(instanceId, pinned) =>
+          setState((current) => ({
+            ...current,
+            instances: current.instances.map((instance) => {
+              if (instance.id !== instanceId) return instance;
+              const { pinned: _pinned, ...rest } = instance;
+              return pinned ? { ...rest, pinned: true } : rest;
+            }),
+          }))
+        }
+      />
+    </main>
+  );
+}
+
+createRoot(document.getElementById("root")!).render(<Page />);
 requestAnimationFrame(() => document.body.setAttribute("data-ready", "1"));

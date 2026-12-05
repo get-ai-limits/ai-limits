@@ -28,8 +28,29 @@ export interface CollectionContext {
 }
 
 export type CollectionResult =
-  | { ok: true; snapshot: UsageSnapshot }
-  | { ok: false; health: ProviderHealth }
+  | {
+      ok: true;
+      snapshot: UsageSnapshot;
+      /**
+       * Set only by a saved-sign-in read: `browser` when the live sign-in
+       * served it, `saved` when the stored copy did.
+       */
+      readSource?: "browser" | "saved";
+      /**
+       * Login email from a sign-in response this adapter already read.
+       * Display text for the account name. Never part of the snapshot.
+       */
+      loginEmail?: string;
+    }
+  | {
+      ok: false;
+      health: ProviderHealth;
+      /**
+       * Set only by a saved-sign-in read that finished with no usable copy
+       * left. Absent means a copy may remain, so the local end counter stays.
+       */
+      savedCopyRemains?: false;
+    }
   | {
       ok: false;
       deferred: { reason: DeferredReason; retryAt?: number };

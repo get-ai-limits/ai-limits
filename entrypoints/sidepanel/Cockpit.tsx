@@ -19,13 +19,15 @@ import {
   displayRatio,
   elapsedRatio,
   fallbackPolicy,
+  headlinePool,
   meterPolicy,
   paceStatus,
-  planExhaustion,
   providerAvailability,
   providerKinds,
+  poolRoles,
   providerPresentation,
   shouldDisplayBalance,
+  type PoolRole,
   type ApiKeyProviderKind,
   type AppViewState,
   type BrowserSessionProviderKind,
@@ -54,6 +56,10 @@ import {
   screenUsesInstance,
   type CockpitNavigationState,
   type CockpitScreen,
+  loadNavigation,
+  navigationDepth,
+  parseHistoryState,
+  saveNavigation,
 } from "./navigation";
 import { AddProviderView } from "./views/AddProviderView";
 import { FirstRunView } from "./views/FirstRunView";
@@ -71,7 +77,8 @@ import { usageGroupViews } from "./usage-groups";
 import { balanceMetrics, counterMetrics, historyMetricIds, historyMetrics, quotaMetrics } from "./metrics";
 import { instanceLabels } from "./instance-label";
 import { needsSignInSwitch } from "./sign-in-switch";
-import { mergeSubsetOrder, moveInstanceId } from "./arrangement";
+import { mergeSubsetOrder } from "./arrangement";
+import { overviewModel } from "./model/overview";
 
 export interface ApiKeySubmission {
   providerKind: ApiKeyProviderKind;
@@ -106,7 +113,6 @@ export interface CockpitProps {
   ) => Promise<AddAccountStart>;
   onOpenSignIn?: (providerKind: BrowserSessionProviderKind) => Promise<boolean>;
   onAutoRefreshChange?: (enabled: boolean) => void;
-  onHideExhaustedChange?: (enabled: boolean) => void;
   onLocaleOverrideChange?: (locale: SupportedLocale | undefined) => void;
   onDisconnectInstance?: (instanceId: ProviderInstanceId) => void;
   onRenameInstance?: (
@@ -116,6 +122,7 @@ export interface CockpitProps {
   onDeleteLocalData?: () => void;
   onReorderInstances?: (instanceIds: ProviderInstanceId[]) => void;
   onSetInstanceHidden?: (instanceId: ProviderInstanceId, hidden: boolean) => void;
+  onSetInstancePinned?: (instanceId: ProviderInstanceId, pinned: boolean) => void;
 }
 
 const STALE_AFTER_MS = 35 * 60 * 1_000;
@@ -326,6 +333,67 @@ function balanceView(
   };
 }
 
+function withPoolCue<T extends { role?: PoolRole }>(
+  view: T,
+  role: PoolRole | undefined,
+): T {
+  return role === undefined ? view : { ...view, role };
+}
+
+/** A balance or counter read earlier than the card, labelled like a pool. */
+function valueAgeLabel(
+  metric: { observedAt?: number },
+  fetchedAt: number,
+): string | undefined {
+  if (metric.observedAt === undefined || metric.observedAt >= fetchedAt) {
+    return undefined;
+  }
+  const ageMs = fetchedAt - metric.observedAt;
+  return ageMs > 0 ? poolAgeLabel(ageMs) : undefined;
+}
+
+/**
+ * The model's pool age, on every window of a pool that trails the read.
+ * The same labels the Overview and the provider page show.
+ */
+export function withPoolAges<T extends ProviderCardProps>(
+  card: T,
+  pools: readonly { metricIds: readonly string[]; ageMs?: number }[],
+): T {
+  const ageByMetric = new Map<string, string>();
+  for (const pool of pools) {
+    if (pool.ageMs === undefined || pool.ageMs <= 0) continue;
+    const label = poolAgeLabel(pool.ageMs);
+    for (const id of pool.metricIds) ageByMetric.set(id, label);
+  }
+  if (ageByMetric.size === 0) return card;
+  const aged = (metric: { id: string; ageLabel?: string }) => {
+    const ageLabel = ageByMetric.get(metric.id);
+    return ageLabel === undefined ? metric : { ...metric, ageLabel };
+  };
+  return {
+    ...card,
+    values: card.values.map(aged),
+    usageGroups: card.usageGroups.map((group) => ({
+      ...group,
+      quotas: group.quotas.map(aged),
+      values: group.values.map(aged),
+    })),
+  };
+}
+
+/** A pool's own muted age. Under an hour stays in minutes; a day and over uses days. */
+export function poolAgeLabel(ageMs: number): string {
+  const minutes = Math.floor(ageMs / 60_000);
+  const age =
+    minutes < 60
+      ? l10n.count("freshness.poolMinutesAgo", Math.max(1, minutes))
+      : minutes < 24 * 60
+        ? l10n.count("freshness.hoursAgo", Math.floor(minutes / 60))
+        : l10n.count("freshness.daysAgo", Math.floor(minutes / (24 * 60)));
+  return l10n.t("freshness.poolAge", { age });
+}
+
 function formatFreshness(fetchedAt: number, now: number): string {
   const minutes = Math.max(0, Math.floor((now - fetchedAt) / 60_000));
 
@@ -425,18 +493,37 @@ export function providerView(
             .flatMap((group) => group.metricIds) ?? [],
         )
       : undefined;
+  const roles = poolRoles(snapshot);
   const quotas = snapshot?.metrics
     ? quotaMetrics(snapshot)
         .filter((metric) => !hiddenQuotaIds?.has(metric.id))
-        .map((metric) => quotaView(provider.providerKind, metric, mode, now, snapshot.fetchedAt))
+        .map((metric) =>
+          withPoolCue(
+            quotaView(provider.providerKind, metric, mode, now, snapshot.fetchedAt),
+            roles[metric.id],
+          ),
+        )
     : [];
   const currentHistoryMetrics = snapshot
     ? historyMetricIds(snapshot, provider.providerKind, provider.history)
     : [];
+  const valueWithCue = (
+    metric: CounterMetric | BalanceMetric,
+    view: MetricValueView,
+  ): MetricValueView => {
+    const ageLabel = valueAgeLabel(metric, snapshot!.fetchedAt);
+    return withPoolCue(
+      ageLabel === undefined ? view : { ...view, ageLabel },
+      roles[metric.id],
+    );
+  };
   const values = snapshot?.metrics
     ? [
         ...counterMetrics(snapshot).map((metric) =>
-          counterView(provider.providerKind, metric),
+          valueWithCue(
+            metric,
+            counterView(provider.providerKind, metric),
+          ),
         ),
         ...balanceMetrics(snapshot)
           .filter((metric) =>
@@ -444,7 +531,12 @@ export function providerView(
             (provider.providerKind !== "opendesign" ||
               (metric.cycle?.resetsAt !== undefined && now < metric.cycle.resetsAt)),
           )
-          .map((metric) => balanceView(provider.providerKind, metric)),
+          .map((metric) =>
+            valueWithCue(
+              metric,
+              balanceView(provider.providerKind, metric),
+            ),
+          ),
       ]
     : [];
   const plan = localizePlanLabel(provider.providerKind, snapshot?.planLabel);
@@ -491,6 +583,9 @@ export function providerView(
         snapshot.openDesignState.workspaceTotals === true ? l10n.t("providers.opendesign.workspaceTotals") : undefined,
       ].filter(Boolean).join(" "),
     }),
+    ...(provider.readSource === "browser" || provider.readSource === "saved"
+      ? { readSource: provider.readSource }
+      : {}),
   };
 }
 
@@ -541,20 +636,90 @@ export function Cockpit({
   onStartAddAccount,
   onOpenSignIn,
   onAutoRefreshChange = () => undefined,
-  onHideExhaustedChange = () => undefined,
   onLocaleOverrideChange = () => undefined,
   onDisconnectInstance = () => undefined,
   onRenameInstance = async () => true,
   onDeleteLocalData = () => undefined,
   onReorderInstances = () => undefined,
   onSetInstanceHidden = () => undefined,
+  onSetInstancePinned = () => undefined,
 }: CockpitProps) {
   const mode = state.preferences.displayMode;
-  const [navigation, setNavigation] = useState<CockpitNavigationState>({
-    current: { name: "overview" },
-    backStack: [],
+  // One marker for this mount. The initializer reads it to tell this
+  // panel's history entry from one an earlier mount left behind.
+  const historyMarker = useRef<object | null>(null);
+  if (historyMarker.current === null) historyMarker.current = {};
+  const [navigation, setNavigation] = useState<CockpitNavigationState>(() => {
+    const stored = loadNavigation(
+      typeof sessionStorage === "undefined" ? undefined : sessionStorage,
+    );
+    if (typeof history === "undefined") return stored;
+    const marker = historyMarker.current;
+    const current = history.state as { marker?: object } | null;
+    const sameMarker = current?.marker === marker;
+    const fromHistory = sameMarker ? parseHistoryState(history.state) : undefined;
+    return fromHistory ?? stored;
   });
   const view = navigation.current;
+  const navigationRef = useRef(navigation);
+  navigationRef.current = navigation;
+  // The panel reloads into the same screen. The browser back button walks
+  // the same stack, so every change is one history entry.
+  const historyReady = useRef(false);
+  const applyingHistory = useRef(false);
+  const suppressHistory = useRef(false);
+  useEffect(() => {
+    saveNavigation(
+      typeof sessionStorage === "undefined" ? undefined : sessionStorage,
+      navigation,
+    );
+    if (typeof history === "undefined") return;
+    // A popstate, or the in-panel Back, already moved the browser history.
+    if (applyingHistory.current) {
+      applyingHistory.current = false;
+      return;
+    }
+    const entry = { cockpit: navigation, marker: historyMarker.current };
+    if (!historyReady.current) {
+      const current = history.state as { marker?: object } | null;
+      if (current?.marker !== historyMarker.current) {
+        history.replaceState(entry, "");
+      }
+      historyReady.current = true;
+      return;
+    }
+    // Only a screen that actually changed earns a browser history entry.
+    if (parseHistoryState(history.state)) {
+      const same =
+        JSON.stringify(parseHistoryState(history.state)) ===
+        JSON.stringify(navigation);
+      if (same) return;
+    }
+    if (suppressHistory.current) {
+      suppressHistory.current = false;
+      history.replaceState(entry, "");
+      return;
+    }
+    history.pushState(entry, "");
+  }, [navigation]);
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const onPopState = (event: PopStateEvent) => {
+      const restored = parseHistoryState(event.state);
+      if (!restored) return;
+      applyingHistory.current = true;
+      const depth = navigationDepth(navigationRef.current, restored);
+      if (depth > 0) {
+        restoreFocusTarget.current =
+          focusBackStack.current[focusBackStack.current.length - depth] ?? null;
+        focusBackStack.current = focusBackStack.current.slice(0, -depth);
+      }
+      setConfirmDelete(false);
+      setNavigation(restored);
+    };
+    window.addEventListener("popstate", onPopState);
+    return () => window.removeEventListener("popstate", onPopState);
+  }, []);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [historySelection, setHistorySelection] = useState<
     Partial<Record<ProviderInstanceId, string>>
@@ -569,8 +734,13 @@ export function Cockpit({
   const restoreFocusTarget = useRef<string | null>(null);
 
   useEffect(() => {
-    document.documentElement.scrollTop = 0;
-    document.body.scrollTop = 0;
+    // A provider page opened at an account or at Manage scrolls that target
+    // during layout. Leave that scroll position in place. Every other screen
+    // still opens at the top.
+    if (!(view.name === "provider" && view.deepLink)) {
+      document.documentElement.scrollTop = 0;
+      document.body.scrollTop = 0;
+    }
 
     const focusKey = restoreFocusTarget.current;
     if (focusKey) {
@@ -586,11 +756,50 @@ export function Cockpit({
       const dynamicTarget = cockpitRef.current?.querySelector<HTMLElement>(
         `[data-focus-key="${focusKey}"]`,
       );
-      // A target in a collapsed list, such as a used-up plan's View button,
+      // A target in a collapsed list, such as a hidden plan's Show button,
       // can't take focus until its list is open again.
       const collapsed = dynamicTarget?.closest("details");
       if (!staticTarget && collapsed) collapsed.open = true;
-      (staticTarget ?? dynamicTarget)?.focus();
+      // A card action restored from a compact row is inside the disclosure.
+      // Open that row first, or the action is not there to take focus.
+      const disclosures = [
+        ...(cockpitRef.current?.querySelectorAll<HTMLElement>(
+          ".compact-row__disclosure",
+        ) ?? []),
+      ];
+      // `provider-history-{instanceId}-{metricId}`: the instance id is whichever
+      // rendered account the key names, not a slice of the metric id.
+      const disclosure = disclosures.find((button) => {
+        const account = (button.getAttribute("data-focus-key") ?? "").slice(
+          "overview-provider-".length,
+        );
+        return (
+          account !== "" &&
+          (focusKey === `provider-history-${account}` ||
+            focusKey.startsWith(`provider-history-${account}-`) ||
+            focusKey.endsWith(`-${account}`))
+        );
+      });
+      if (disclosure?.getAttribute("aria-expanded") === "false") {
+        disclosure.click();
+      }
+      const restored =
+        staticTarget ??
+        cockpitRef.current?.querySelector<HTMLElement>(
+          `[data-focus-key="${focusKey}"]`,
+        ) ??
+        dynamicTarget;
+      restored?.focus();
+      // The history control is inside the card the disclosure mounts. Focus it
+      // after that commit, or focus stays on the body.
+      if (focusKey.startsWith("provider-history-") && disclosure) {
+        const key = focusKey;
+        window.setTimeout(() => {
+          cockpitRef.current
+            ?.querySelector<HTMLElement>(`[data-focus-key="${key}"]`)
+            ?.focus();
+        }, 0);
+      }
     }
   }, [view]);
 
@@ -611,9 +820,16 @@ export function Cockpit({
       return;
     }
 
+    // The in-panel Back and the browser Back land on the same screen. The
+    // browser Back restores the entry it already holds, so this one only
+    // moves the browser history without pushing a new entry.
+    suppressHistory.current = true;
     restoreFocusTarget.current = focusBackStack.current.pop() ?? null;
     setConfirmDelete(false);
     setNavigation(next);
+    if (typeof history !== "undefined" && historyReady.current) {
+      history.back();
+    }
   };
 
   const goHome = () => {
@@ -625,9 +841,27 @@ export function Cockpit({
 
   const disconnectInstance = (instanceId: ProviderInstanceId) => {
     onDisconnectInstance(instanceId);
+    const providerKind = state.instances.find(
+      (instance) => instance.id === instanceId,
+    )?.providerKind;
+    const remainingProviderAccounts = providerKind
+      ? state.instances.filter(
+          (instance) =>
+            instance.providerKind === providerKind &&
+            instance.id !== instanceId &&
+            instance.access === "granted",
+        ).length
+      : undefined;
     const next = navigateCockpit(navigation, {
       type: "dropInstance",
       instanceId,
+      ...(remainingProviderAccounts !== undefined
+        ? { remainingProviderAccounts }
+        : {}),
+      remainingConnections: state.instances.filter(
+        (instance) =>
+          instance.id !== instanceId && instance.access === "granted",
+      ).length,
     });
     if (next === navigation) {
       return;
@@ -651,13 +885,18 @@ export function Cockpit({
     providerKind: ApiKeyProviderKind,
     mode: "connect" | "replace",
     instanceId?: ProviderInstanceId,
+    source: "group" | "list" = "list",
   ) => {
     const focusKey =
-      view.name === "settings"
-        ? `settings-replace-api-key-${instanceId}`
-        : mode === "replace"
-          ? `overview-replace-api-key-${instanceId}`
-          : `connect-provider-${providerKind}`;
+      view.name === "provider"
+          ? mode === "replace"
+            ? `manage-replace-${instanceId}`
+            : `manage-add-account-${providerKind}`
+          : mode === "replace"
+            ? `overview-replace-api-key-${instanceId}`
+            : source === "group"
+              ? `overview-add-account-${providerKind}`
+              : `connect-provider-${providerKind}`;
     pushScreen(
       {
         name: "api-key-connect",
@@ -675,9 +914,15 @@ export function Cockpit({
   const connectProvider = (
     providerKind: ProviderKind,
     instanceId?: ProviderInstanceId,
+    source: "group" | "list" = "list",
   ) => {
     if (providerAvailability(state, providerKind).credentialKind === "api-key") {
-      openApiKeyConnect(providerKind as ApiKeyProviderKind, "connect", instanceId);
+      openApiKeyConnect(
+        providerKind as ApiKeyProviderKind,
+        "connect",
+        instanceId,
+        source,
+      );
       return;
     }
 
@@ -694,7 +939,11 @@ export function Cockpit({
           name: "add-account",
           providerKind: providerKind as BrowserSessionProviderKind,
         },
-        `connect-provider-${providerKind}`,
+        view.name === "provider"
+          ? `manage-add-account-${providerKind}`
+          : source === "group"
+            ? `overview-add-account-${providerKind}`
+            : `connect-provider-${providerKind}`,
       );
       return;
     }
@@ -747,8 +996,8 @@ export function Cockpit({
             : undefined,
     };
   });
-  // A signed-out card that Reconnect can fix says why it is signed out: its
-  // saved sign-in is missing or ended (the site's Log out ends it).
+  // A signed-out card that can be signed in again says which it is. A copy
+  // that exists and was rejected ended. A card with no copy is only missing.
   const withSignInSwitch = <T extends { attemptMessage?: string }>(
     card: T,
     instance: ProviderInstanceView,
@@ -756,8 +1005,19 @@ export function Cockpit({
     instance.lastAttempt?.outcome.kind === "failure" &&
     instance.lastAttempt.outcome.category === "signed_out" &&
     needsSignInSwitch(instance, state.instances, state.providers)
-      ? { ...card, attemptMessage: l10n.t("errors.savedSignInEnded") }
+      ? {
+          ...card,
+          attemptMessage: l10n.t(
+            instance.savedSignIn
+              ? "errors.savedSignInEnded"
+              : "errors.savedSignInMissing",
+          ),
+        }
       : card;
+  const overview = overviewModel({
+    instances: connectedInstances,
+    now,
+  });
   const overviewProviders = connectedInstances.map((instance) => {
     const card = withSignInSwitch(
       providerView(
@@ -773,28 +1033,15 @@ export function Cockpit({
       instance.lastAttempt?.outcome.kind === "failure"
         ? instance.lastAttempt.outcome.category
         : undefined;
-    // A plan whose last refresh failed keeps its card, so its error and any
-    // reconnect or replace-key action stay on the Overview.
-    const exhaustion =
-      state.preferences.hideExhausted &&
-      instance.hidden !== true &&
-      failureCategory === undefined
-        ? planExhaustion(instance.snapshot, now)
-        : undefined;
+    const headline = headlinePool(instance.snapshot, now);
     return {
       instanceId: instance.id,
       providerKind: instance.providerKind,
       card,
-      hidden: instance.hidden === true,
-      ...(exhaustion?.exhausted
-        ? {
-            exhausted: {
-              ...(exhaustion.reopensAt === undefined
-                ? {}
-                : { reopensLabel: formatReset(exhaustion.reopensAt) }),
-            },
-          }
+      ...(headline?.kind === "balance"
+        ? { headlineBalance: headline.metric }
         : {}),
+      pinned: instance.pinned === true,
       needsSignIn: needsSignInSwitch(instance, state.instances, state.providers),
       needsApiKeyReplacement:
         providerAvailability(state, instance.providerKind).credentialKind === "api-key" &&
@@ -813,7 +1060,7 @@ export function Cockpit({
   };
   const historyBackLabel =
     previousScreen?.name === "provider"
-      ? labelForInstance(previousScreen.instanceId)
+      ? localizeProviderName(previousScreen.providerKind)
       : previousScreen?.name === "overview"
         ? l10n.t("common.overview")
         : previousScreen?.name === "settings"
@@ -821,7 +1068,7 @@ export function Cockpit({
           : l10n.t("common.back");
   const apiKeyBackLabel =
     previousScreen?.name === "provider"
-      ? labelForInstance(previousScreen.instanceId)
+      ? localizeProviderName(previousScreen.providerKind)
       : previousScreen?.name === "add-provider"
         ? l10n.t("common.addProvider")
       : previousScreen?.name === "settings"
@@ -833,26 +1080,91 @@ export function Cockpit({
                 "dynamic-origin"
             ? l10n.t("navigation.connectYourProviders")
           : l10n.t("common.overview");
-  const detailRecord =
+  const providerAccounts =
     view.name === "provider"
-      ? state.instances.find(
-          (instance) =>
-            instance.id === view.instanceId &&
-            instance.access === "granted",
-        )
+      ? state.instances.flatMap((instance) => {
+          if (
+            instance.providerKind !== view.providerKind ||
+            instance.access !== "granted"
+          ) {
+            return [];
+          }
+          const plan = overview.plans.find((candidate) => candidate.instanceId === instance.id);
+          return [
+            withPoolAges(
+              withSignInSwitch(
+                providerView(
+                  instance,
+                  mode,
+                  now,
+                  labelsByInstance.get(instance.id)!,
+                  providerAvailability(state, instance.providerKind)
+                    .recoveryGuidance,
+                ),
+                instance,
+              ),
+              plan?.pools ?? [],
+            ),
+          ];
+        })
+      : [];
+  const manageAccounts =
+    view.name === "provider"
+      ? state.instances.flatMap((instance) => {
+          if (
+            instance.providerKind !== view.providerKind ||
+            instance.access !== "granted"
+          ) {
+            return [];
+          }
+          const availability = providerAvailability(state, instance.providerKind);
+          const reconnect =
+            availability.credentialKind !== "api-key" &&
+            needsSignInSwitch(instance, state.instances, state.providers);
+          return [
+            {
+              instanceId: instance.id,
+              label: labelsByInstance.get(instance.id)!,
+              ...(instance.userLabel ? { userLabel: instance.userLabel } : {}),
+              hidden: instance.hidden === true,
+              replaceKey: availability.credentialKind === "api-key",
+              ...(instance.savedSignInEnds
+                ? { savedSignInEnds: instance.savedSignInEnds }
+                : {}),
+              reconnect,
+              ...(reconnect
+                ? {
+                    reconnectReason:
+                      instance.lastAttempt?.outcome.kind === "failure" &&
+                      instance.lastAttempt.outcome.category === "signed_out"
+                        ? ("ended" as const)
+                        : ("replaced" as const),
+                  }
+                : {}),
+            },
+          ];
+        })
+      : [];
+  const addAccountUnavailable =
+    view.name === "provider"
+      ? providerAvailability(state, view.providerKind).cardinality === "single"
+        ? ("single-account" as const)
+        : canCreateProviderInstance(state, view.providerKind)
+          ? undefined
+          : ("cannot-create" as const)
       : undefined;
-  const detailProvider = detailRecord
-    ? withSignInSwitch(
-        providerView(
-          detailRecord,
-          mode,
-          now,
-          labelsByInstance.get(detailRecord.id)!,
-          providerAvailability(state, detailRecord.providerKind).recoveryGuidance,
-        ),
-        detailRecord,
-      )
-    : undefined;
+  const onAddAccount =
+    view.name === "provider" && addAccountUnavailable === undefined
+      ? () => connectProvider(view.providerKind)
+      : undefined;
+  // A provider page opened at an account that has since gone stays on the
+  // page while another account remains. With none left, Overview is the
+  // sensible landing: the page has nothing to show.
+  const providerPageEmpty =
+    view.name === "provider" && providerAccounts.length === 0;
+  useEffect(() => {
+    if (providerPageEmpty) goHome();
+  }, [providerPageEmpty]);
   const activeHistoryInstanceId =
     view.name === "history" ? view.instanceId : undefined;
   const activeHistoryRecord = activeHistoryInstanceId
@@ -960,6 +1272,7 @@ export function Cockpit({
           }
           onOpenSignIn={onOpenSignIn ?? (async () => false)}
           onCancel={(instanceId) => onDisconnectInstance?.(instanceId)}
+          onRename={onRenameInstance}
         />
       ) : view.name === "api-key-connect" ? (
         providerAvailability(state, view.providerKind).configKind ===
@@ -1035,36 +1348,55 @@ export function Cockpit({
       ) : view.name === "settings" ? (
         <SettingsView
           autoRefresh={state.preferences.autoRefresh}
-          hideExhausted={state.preferences.hideExhausted}
           autoRefreshPending={autoRefreshPending}
           localeOverride={localeOverride}
-          instances={state.instances}
-          providers={state.providers}
+          instances={state.instances.filter(
+            (instance) => instance.access === "granted",
+          )}
           now={now}
           confirmDelete={confirmDelete}
           addProviderButtonRef={settingsAddProviderButton}
           closeLabel={
-            previousScreen?.name === "provider"
-              ? labelForInstance(previousScreen.instanceId)
+            previousScreen?.name === "provider" &&
+            state.instances.some(
+              (instance) =>
+                instance.providerKind === previousScreen.providerKind &&
+                instance.access === "granted",
+            )
+              ? localizeProviderName(previousScreen.providerKind)
               : l10n.t("common.overview")
           }
-          onClose={popScreen}
+          onClose={() => {
+            // The provider page behind Settings is gone when its last
+            // account was just disconnected. Back then means Overview.
+            if (
+              previousScreen?.name === "provider" &&
+              !state.instances.some(
+                (instance) =>
+                  instance.providerKind === previousScreen.providerKind &&
+                  instance.access === "granted",
+              )
+            ) {
+              goHome();
+              return;
+            }
+            popScreen();
+          }}
           onAddProvider={() =>
             pushScreen({ name: "add-provider" }, "settings-add-provider")
           }
           onAutoRefreshChange={onAutoRefreshChange}
-          onHideExhaustedChange={onHideExhaustedChange}
           onLocaleOverrideChange={onLocaleOverrideChange}
-          onReconnectProvider={connectProvider}
-          onDisconnectInstance={disconnectInstance}
-          onRenameInstance={onRenameInstance}
-          onReplaceApiKey={(providerKind, instanceId) =>
-            openApiKeyConnect(providerKind, "replace", instanceId)
+          onOpenProvider={(providerKind) =>
+            pushScreen(
+              {
+                name: "provider",
+                providerKind,
+                deepLink: { at: "manage" },
+              },
+              `settings-provider-${providerKind}`,
+            )
           }
-          onMoveInstance={(instanceId, offset) =>
-            onReorderInstances(moveInstanceId(allInstanceIds, instanceId, offset))
-          }
-          onSetInstanceHidden={onSetInstanceHidden}
           onDeleteLocalData={onDeleteLocalData}
           onConfirmDeleteChange={setConfirmDelete}
         />
@@ -1077,8 +1409,11 @@ export function Cockpit({
         />
       ) : view.name === "provider" ? (
         <ProviderDetailView
-          provider={detailProvider}
-          operation={providerOperations[view.instanceId]}
+          providerKind={view.providerKind}
+          accounts={providerAccounts}
+          manageAccounts={manageAccounts}
+          operations={providerOperations}
+          deepLink={view.deepLink}
           onBack={popScreen}
           onHome={goHome}
           onRefreshInstance={onRefreshInstance}
@@ -1086,18 +1421,23 @@ export function Cockpit({
             openHistory(
               instanceId,
               focusKey ?? `provider-history-${instanceId}`,
-              metricId ??
-                (detailRecord?.snapshot
-                  ? historyMetricIds(detailRecord.snapshot, detailRecord.providerKind, detailRecord.history)[0]
-                  : undefined),
+              metricId,
             )
           }
-          onOpenSettings={() =>
-            pushScreen(
-              { name: "settings" },
-              `provider-settings-${view.instanceId}`,
+          onRenameInstance={onRenameInstance}
+          onSetInstanceHidden={onSetInstanceHidden}
+          onReconnectInstance={(instanceId) =>
+            connectProvider(view.providerKind, instanceId)
+          }
+          onReplaceApiKey={(instanceId) =>
+            openApiKeyConnect(
+              view.providerKind as ApiKeyProviderKind,
+              "replace",
+              instanceId,
             )
           }
+          onAddAccount={onAddAccount}
+          addAccountUnavailable={addAccountUnavailable}
           onDisconnectInstance={disconnectInstance}
         />
       ) : view.name === "history" ? (
@@ -1126,18 +1466,27 @@ export function Cockpit({
       ) : (
         <OverviewView
           providers={overviewProviders}
+          model={overview}
           providerOperations={providerOperations}
           addProviderButtonRef={addProviderButton}
           onAddProvider={() =>
             pushScreen({ name: "add-provider" }, "overview-add-provider")
           }
           onRefreshInstance={onRefreshInstance}
-          onOpenProvider={(instanceId) =>
+          onOpenProvider={(instanceId) => {
+            const kind = state.instances.find(
+              (instance) => instance.id === instanceId,
+            )?.providerKind;
+            if (!kind) return;
             pushScreen(
-              { name: "provider", instanceId },
+              {
+                name: "provider",
+                providerKind: kind,
+                deepLink: { at: "account", instanceId },
+              },
               `overview-provider-${instanceId}`,
-            )
-          }
+            );
+          }}
           onOpenHistory={(instanceId, metricId) =>
             openHistory(
               instanceId,
@@ -1152,7 +1501,14 @@ export function Cockpit({
             onReorderInstances(mergeSubsetOrder(allInstanceIds, instanceIds))
           }
           onSetProviderHidden={onSetInstanceHidden}
+          onSetProviderPinned={onSetInstancePinned}
           onReconnectInstance={connectProvider}
+          addableProviderKinds={providerKinds.filter(
+            (providerKind) =>
+              providerAvailability(state, providerKind).cardinality === "multiple" &&
+              canCreateProviderInstance(state, providerKind),
+          )}
+          onAddAccount={(providerKind) => connectProvider(providerKind, undefined, "group")}
         />
       )}
       {view.name !== "overview" || isFirstRun ? (

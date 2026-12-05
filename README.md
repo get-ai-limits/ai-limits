@@ -82,13 +82,18 @@ its affiliates.
   each UTC hour. History graphs quota metrics and the balance of balance-first
   providers. It does not graph the retained counters or other balances, reconstruct earlier provider history, or
   store raw provider responses or credentials in History.
-- Browser-session cookies and access credentials are used only for the current
-  provider collection attempt and are not saved in persistent extension
-  storage, except Kimi's and Gumloop's refresh and access tokens, which are
-  held in memory-backed `chrome.storage.session` until the browser exits (see
-  Kimi below and the privacy policy for Gumloop). Successfully validated API keys are stored separately in local
-  extension storage so manual and scheduled refresh can run without reopening
-  the setup page.
+- Browser-session cookies and access credentials are used for the current
+  provider collection attempt. Kimi's and Gumloop's refresh and access tokens
+  are held in memory-backed `chrome.storage.session` until the browser exits
+  (see Kimi below and the privacy policy for Gumloop). Successfully validated
+  API keys are stored separately in local extension storage so manual and
+  scheduled refresh can run without reopening the setup page. Cursor and
+  ChatGPT are the other exception: once the optional cookies permission is
+  granted (asked only when you add a second account of either), AI Limits
+  saves each of those accounts' sign-in cookies in `chrome.storage.local`,
+  including when that account is later the only connection. A saved sign-in
+  is sent only to that service and deleted when you disconnect the account.
+  See the privacy policy for the exact cookies and when they are saved.
 - Automatic refresh is enabled by default and runs about every 15 minutes only
   while at least one connected provider remains. It can be disabled in
   Settings.

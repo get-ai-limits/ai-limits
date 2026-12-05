@@ -575,6 +575,17 @@ export function marketingProviderHeadingSelector(instanceId) {
   return `#provider-name-${identitySuffix}`;
 }
 
+/**
+ * The Overview row for one account. A collapsed row is `.compact-row`
+ * (its heading lives only in the expanded body). A pinned account is the
+ * full `.provider-card` above the groups. Either element is the one the
+ * capture must keep inside the panel frame.
+ */
+export function marketingOverviewRowSelector(instanceId) {
+  const identitySuffix = instanceId.replace(/[^a-zA-Z0-9_-]/g, "-");
+  return `#pinned-card-${identitySuffix}, [data-focus-key="overview-provider-${instanceId}"]`;
+}
+
 export function marketingQuotaHistorySelector(instanceId, metricId) {
   const focusKey = `provider-history-${instanceId}-${metricId}`
     .replace(/\\/g, "\\\\")

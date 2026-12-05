@@ -15,6 +15,7 @@
     "test": "vitest",
     "test:run": "vitest run",
     "test:browser": "node test/browser/run.mjs",
+    "test:extension": "node test/extension/run.mjs",
     "typecheck": "tsc --noEmit",
     "verify:tracked-files": "node scripts/verify-tracked-files.mjs",
     "verify:publication": "node scripts/verify-publication.mjs",

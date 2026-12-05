@@ -4,6 +4,7 @@ import type {
   CollectionResult,
   ProviderCollector,
 } from "../types";
+import { normalizeLoginEmail } from "../../domain/login-email";
 import { accountKeyFor } from "../account-key";
 import { retryAtFromResponse } from "../retry-after";
 import {
@@ -157,6 +158,13 @@ async function chatGptSessionAccountKey(
       );
 }
 
+/** The session reply's login email, as display text. Name and picture are ignored. */
+function chatGptLoginEmail(session: Record<string, unknown>): string | undefined {
+  const user = session.user;
+  if (typeof user !== "object" || user === null) return undefined;
+  return normalizeLoginEmail((user as Record<string, unknown>).email);
+}
+
 /**
  * Reads which login the browser is signed in to, as the same opaque key a
  * reading carries. Undefined when signed out or unreadable.
@@ -206,6 +214,7 @@ async function collectChatGpt({
 
     const accountId = chatGptAccountId(session.data.accessToken);
     const accountKey = await chatGptSessionAccountKey(session.data);
+    const loginEmail = chatGptLoginEmail(session.data);
     const headers = {
       Authorization: `Bearer ${session.data.accessToken}`,
       ...(accountId ? { "ChatGPT-Account-Id": accountId } : {}),
@@ -255,6 +264,7 @@ async function collectChatGpt({
 
     return {
       ok: true,
+      ...(loginEmail === undefined ? {} : { loginEmail }),
       snapshot: {
         providerKind: "chatgpt",
         ...(accountKey === undefined ? {} : { accountKey }),

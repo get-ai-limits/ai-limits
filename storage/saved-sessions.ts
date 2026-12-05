@@ -182,3 +182,15 @@ export function deleteAllSavedSessions(): Promise<void> {
 export async function hasSavedSessions(): Promise<boolean> {
   return Object.keys((await readState()).sessions).length > 0;
 }
+
+/** Instance ids that still have a usable saved sign-in. No cookie is returned. */
+export async function savedSignInInstanceIds(
+  nowMs: number = Date.now(),
+): Promise<string[]> {
+  const sessions = (await readState()).sessions;
+  const ids: string[] = [];
+  for (const id of Object.keys(sessions)) {
+    if (await readSavedSession(id, nowMs)) ids.push(id);
+  }
+  return ids;
+}

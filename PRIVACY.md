@@ -16,9 +16,11 @@ optional Chrome permissions. Depending on what that provider returns, the
 extension reads and normalizes:
 
 - provider and access status;
-- after you add a second Cursor or ChatGPT account, that site's sign-in
-  cookie, which is saved for its connection, and the site's bot-protection
-  cookies, which are sent with it and not saved (see "Saved sign-ins" below);
+- once the optional `cookies` permission is granted (asked only when you
+  add a second Cursor or ChatGPT account), that site's sign-in cookie, which
+  is saved for each connection, including when it is the only one, and the
+  site's bot-protection cookies, which are sent with a saved sign-in and not
+  saved (see "Saved sign-ins" below);
 - plan, subscription, or organization labels;
 - quota labels, usage or remaining ratios and amounts, limit units, window
   start times, reset times, durations, and segments;
@@ -33,7 +35,15 @@ extension reads and normalizes:
 - for ChatGPT, Cursor, and OpenDesign connections, an opaque login key: a SHA-256 hash of
   the provider's stable user ID (for ChatGPT, together with the workspace ID)
   or, for OpenDesign, the app user ID and workspace ID, used to keep each
-  connection on its own account.
+  connection on its own account when you connect more than one; and
+- for those same ChatGPT and Cursor connections, the login email already
+  present in the sign-in response the extension reads (ChatGPT's session, and
+  Cursor's own request to `cursor.com/api/auth/me`). It is stored on that
+  connection only as the default account name in the panel. A name you set
+  yourself is shown instead. It is display text: it is not an account
+  identifier, it is not hashed, and it is not sent anywhere. It is not written
+  into History, refresh status, logs, or the event log. Disconnect and
+  **Delete all local data** delete it with the account.
 
 The extension also handles provider session, usage, subscription, and
 organization-response JSON in memory. A ChatGPT account identifier derived
@@ -45,7 +55,8 @@ held with its session in memory-backed session storage, as described below, and
 is not written to persistent storage. The raw Gumloop project, credit, and
 subscription replies are request-local and are not persisted. A Claude organization
 name may be normalized and stored as the visible plan label. The extension
-discards email-shaped account labels and does not query the Claude email
+discards email-shaped account labels from providers other than the ChatGPT
+and Cursor login email described above, and does not query the Claude email
 endpoint. To tell several accounts apart, the ChatGPT user ID (`sub` from the
 access credential, or the session reply's user ID) with the workspace ID and the Cursor user ID (`sub`) from `cursor.com/api/auth/me`
 are hashed into the login key described above; the raw IDs are not persisted.
@@ -53,8 +64,12 @@ OpenDesign's app user, workspace, and workspace-member identifiers are used
 request-locally to bind its two reads to the same live connection. Only the
 SHA-256 hash of its app user ID and workspace ID is stored as the opaque login
 key; the raw identifiers are not persisted.
-That Cursor reply also contains the account's email, name, and picture, which
-are discarded in memory and never stored or shown. For ElevenLabs, the extension retains only normalized
+That Cursor reply also contains the account's email, name, and picture. The
+email is the login email stored on the connection as display text; the name
+and picture are discarded in memory and never stored or shown. The ChatGPT
+session reply's email is stored the same way; that reply's name and picture
+are not stored. A provider that does not include a login email keeps the
+previous account name. For ElevenLabs, the extension retains only normalized
 monthly credit and voice-capacity fields from the subscription response; it
 does not retain invoices, payment attempts, coupons, payment identifiers, or
 currency overage fields. It does not read prompts, conversations, generated
@@ -345,7 +360,7 @@ These
 read-only responses are normalized into balance, quota, counter, or spend
 metrics; raw provider responses are not persisted.
 
-### Saved sign-ins for several Cursor or ChatGPT accounts
+### Saved sign-ins for Cursor or ChatGPT accounts
 
 A browser holds one Cursor sign-in and one ChatGPT sign-in at a time. When you
 add a second Cursor or ChatGPT account, AI Limits asks for the optional
@@ -376,14 +391,15 @@ so you can sign in to the other account. For 15 minutes after opening that
 page, it watches for that site's sign-in cookie to change, and then reads the
 waiting connection. Whenever a connection is read with the browser's own
 sign-in and has no saved copy yet (such as the new connection once it reads
-its account, or a connection that existed before this version), AI Limits
-saves its sign-in the same way, without signing the browser out, so it keeps
-refreshing after the browser moves to another account. This happens only
-while the provider has more than one connection and the `cookies` permission
-is granted; a provider's only connection never gets a saved sign-in. A
-connection's saved copy is refreshed from the browser whenever the browser is
-signed in to that connection's account.
-Choosing **Reconnect** on a card whose account is not signed in does the same
+its account, a connection that existed before this version, or the only
+connection once the permission exists), AI Limits saves its sign-in the same
+way, without signing the browser out, so it keeps refreshing after the
+browser moves to another account. This happens for every connection once the
+`cookies` permission is granted, whatever the number of connections. Without
+that permission, no sign-in is saved. Dropping back to one connection keeps
+that account's saved copy. A connection's saved copy is refreshed from the
+browser whenever the browser is signed in to that connection's account.
+Choosing **Sign in to this account again** on a card whose account is not signed in does the same
 saving and local sign-out for the account that is signed in, but only after
 the `cookies` permission was granted through **Add account**.
 
@@ -405,12 +421,12 @@ requests that Cursor accepts only from a cursor.com page. For a Cursor
 connection the browser is not signed in to, AI Limits reads them from a
 cursor.com tab you already have open (it never opens one for this). A bundled
 function in that tab requests `/api/auth/me` and the three fixed dashboard
-endpoints, adding a one-time marker to each URL. While it runs, a session rule
-limited to that tab and to URLs carrying that marker sets those requests'
-Cookie header to the connection's saved sign-in and drops any cookie Cursor
-sends back. The page's own requests never carry the marker, so they are not
-changed, and the rule is removed when the read ends (at most about nine
-seconds). The values are used only if `/api/auth/me` names that connection's
+endpoints, adding a one-time marker to each URL. While it runs, one session
+rule per tagged request, limited to that tab and to URLs carrying that marker,
+sets those requests' Cookie header to the connection's saved sign-in and drops
+any cookie Cursor sends back. The page's own requests never carry the marker,
+so they are not changed, and each rule is removed when the read ends (at most
+about nine seconds). The values are used only if `/api/auth/me` names that connection's
 account. Only the identity's `sub` (hashed, never stored) and the three
 dashboard answers leave the page. These requests run in the page's own
 context, like the other Cursor page reads, so scripts that cursor.com loads in
@@ -444,13 +460,21 @@ failure never loses an account; the connection shows that it is signed out.
 ## Local storage and retention
 
 AI Limits stores one application-state record in `chrome.storage.local`. It
-contains display, language, automatic-refresh, and hide-used-up-plans preferences, per-instance nonsecret
+contains display, language, and automatic-refresh preferences, per-instance nonsecret
 configuration such as a normalized configurable-provider base URL and label, provider
-order and Overview visibility, provider permission state, the normalized usage fields listed above, History, and
-sanitized refresh-attempt metadata. It does not contain provider cookies,
+order and Overview visibility, provider permission state, the normalized usage fields listed above, History,
+sanitized refresh-attempt metadata, and, for a ChatGPT or Cursor connection, the
+login email on that account record alone, plus the timestamps of each time
+that account's saved sign-in ended in the last 30 days. The account record
+stores those timestamps, pruned to that window, and the panel shows only the
+count. They are cleared when the account is disconnected or all local data is
+deleted, shown only in that account's Manage section, and never sent, synced,
+or logged. The email is not copied into History,
+the snapshot, refresh-attempt metadata, logs, or the event log. It does not contain provider cookies,
 browser-session credentials, or API keys. Saved Cursor or ChatGPT sign-ins,
-when you add a second account, are kept in their own record, as described
-above.
+kept once the `cookies` permission is granted, are in their own record, as
+described above. That permission is still requested only when you add a
+second account.
 
 API keys are stored separately in chrome.storage.local,
 which AI Limits restricts to trusted extension contexts through Chrome's
@@ -498,16 +522,18 @@ instance's prior key after the new key validates; a failed replacement leaves
 the prior key unchanged.
 
 - **Disconnect** invalidates active work and unconditionally deletes that
-  instance's saved credential, nonsecret configuration, snapshot, History, and
+  instance's saved credential, nonsecret configuration, snapshot, History,
+  login email, and
   refresh-attempt metadata before separately attempting permission cleanup.
   Disconnect deletes that instance's credential, configuration, usage, refresh
-  status, and History before permission cleanup; a shared origin remains
+  status, login email, and History before permission cleanup; a shared origin remains
   granted while another active instance owns it, and final-owner removal is
   best-effort with durable retry evidence. If Chrome cannot revoke the final
   permission, local deletion remains authoritative and the extension reports
   and retries that cleanup problem.
 - **Delete all local data** stops refresh work, clears the refresh alarm,
-  attempts to revoke every provider permission, removes saved usage, and writes
+  attempts to revoke every provider permission, removes saved usage and any
+  stored login email, and writes
   a clean default settings record with no History. It also deletes the
   credential record. If any permission cannot be revoked, local usage,
   credentials, and History are still removed, affected providers remain

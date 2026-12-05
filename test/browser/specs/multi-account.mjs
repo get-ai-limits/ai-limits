@@ -8,7 +8,12 @@ export const page = "multi-account";
 export const viewport = { width: 420, height: 2400 };
 
 export async function run({ page, fail }) {
-  const cards = page.locator(".provider-card");
+  for (const header of ["ChatGPT · 2 accounts", "Cursor · 2 accounts"]) {
+    if ((await page.getByRole("heading", { name: header }).count()) !== 1) {
+      fail(`missing group header ${header}`);
+    }
+  }
+  const cards = page.locator(".compact-row");
   const names = await cards.evaluateAll((nodes) =>
     nodes.map((node) => node.getAttribute("aria-label")),
   );
@@ -22,7 +27,9 @@ export async function run({ page, fail }) {
       fail(`missing card for ${expected}; saw ${JSON.stringify(names)}`);
     }
   }
-  const otherAccount = page.getByText("A different account is signed in on this provider's site");
+  // The different-account note lives on the expanded card, under the row.
+  await page.getByRole("button", { name: /^Expand Cursor Side projects/ }).click();
+  const otherAccount = page.getByText("The browser is signed in to a different account.");
   if ((await otherAccount.count()) !== 1) fail("other-account message is not shown exactly once");
 
   if (process.env.AI_LIMITS_OVERVIEW_SHOT) {

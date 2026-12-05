@@ -21,6 +21,11 @@ import {
   type InstanceAppState,
   type ProviderInstanceRecord,
 } from "../domain/model";
+import {
+  normalizeLoginEmail,
+  providerKeepsLoginEmail,
+} from "../domain/login-email";
+import { pruneSavedSignInEnds } from "../domain/saved-sign-in-ends";
 import { isProviderKind, type ProviderKind } from "../providers/catalog";
 import { providerRegistry } from "../providers/registry";
 
@@ -624,11 +629,22 @@ function normalizeInstance(
     value.userLabel.trim().length <= 128
       ? value.userLabel.trim()
       : undefined;
+  const loginEmail = providerKeepsLoginEmail(value.providerKind)
+    ? normalizeLoginEmail(value.loginEmail)
+    : undefined;
+  const savedSignInEnds = providerRegistry[value.providerKind].savedSession
+    ? pruneSavedSignInEnds(
+        Array.isArray(value.savedSignInEnds) ? value.savedSignInEnds : undefined,
+        now,
+      )
+    : undefined;
   return {
     id: value.id,
     providerKind: value.providerKind,
     ...(userLabel === undefined ? {} : { userLabel }),
+    ...(loginEmail === undefined ? {} : { loginEmail }),
     ...(value.hidden === true ? { hidden: true as const } : {}),
+    ...(value.pinned === true ? { pinned: true as const } : {}),
     config,
     ...(isConnectionRevision(value.connectionRevision)
       ? { connectionRevision: value.connectionRevision }
@@ -638,6 +654,15 @@ function normalizeInstance(
     history,
     ...(snapshot === undefined ? {} : { snapshot }),
     ...(isAccountKey(value.accountKey) ? { accountKey: value.accountKey } : {}),
+    ...(providerRegistry[value.providerKind].savedSession &&
+    (value.readSource === "browser" || value.readSource === "saved")
+      ? { readSource: value.readSource }
+      : {}),
+    ...(savedSignInEnds === undefined ? {} : { savedSignInEnds }),
+    ...(providerRegistry[value.providerKind].savedSession &&
+    value.savedSignInEndReported === true
+      ? { savedSignInEndReported: true as const }
+      : {}),
     ...(lastAttempt === undefined ? {} : { lastAttempt }),
   };
 }
@@ -645,7 +670,7 @@ function normalizeInstance(
 export function createEmptyInstanceAppState(): InstanceAppState {
   return {
     version: INSTANCE_STATE_VERSION,
-    preferences: { displayMode: "used", autoRefresh: true, hideExhausted: false },
+    preferences: { displayMode: "used", autoRefresh: true },
     instances: [],
   };
 }
@@ -687,7 +712,6 @@ export function normalizeInstanceAppState(
         typeof preferences.autoRefresh === "boolean"
           ? preferences.autoRefresh
           : true,
-      hideExhausted: preferences.hideExhausted === true,
     },
     instances,
   };

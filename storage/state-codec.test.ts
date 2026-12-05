@@ -92,7 +92,7 @@ describe("V5 instance state codec", () => {
   test("starts with zero instances instead of materializing the catalog", () => {
     expect(createEmptyInstanceAppState()).toEqual({
       version: 5,
-      preferences: { displayMode: "used", autoRefresh: true, hideExhausted: false },
+      preferences: { displayMode: "used", autoRefresh: true },
       instances: [],
     });
     expect(normalizeInstanceAppState(undefined, now)).toEqual(
@@ -153,7 +153,7 @@ describe("V5 instance state codec", () => {
     const table = normalizeInstanceAppState(
       {
         version: 5,
-        preferences: { displayMode: "used", autoRefresh: true, hideExhausted: false },
+        preferences: { displayMode: "used", autoRefresh: true },
         instances: [instance],
       },
       now,
@@ -180,7 +180,7 @@ describe("V5 instance state codec", () => {
       normalizeInstanceAppState(
         {
           version: 5,
-          preferences: { displayMode: "used", autoRefresh: true, hideExhausted: false },
+          preferences: { displayMode: "used", autoRefresh: true },
           instances: [instance],
         },
         now,
@@ -199,7 +199,7 @@ describe("V5 instance state codec", () => {
       normalizeInstanceAppState(
         {
           version: 5,
-          preferences: { displayMode: "used", autoRefresh: true, hideExhausted: false },
+          preferences: { displayMode: "used", autoRefresh: true },
           instances: [instance],
         },
         now,
@@ -226,7 +226,7 @@ describe("V5 instance state codec", () => {
     const state = normalizeInstanceAppState(
       {
         version: 5,
-        preferences: { displayMode: "used", autoRefresh: true, hideExhausted: false },
+        preferences: { displayMode: "used", autoRefresh: true },
         instances: [valid, malformed],
       },
       now,
@@ -250,7 +250,7 @@ describe("V5 instance state codec", () => {
     const state = normalizeInstanceAppState(
       {
         version: 5,
-        preferences: { displayMode: "used", autoRefresh: true, hideExhausted: false },
+        preferences: { displayMode: "used", autoRefresh: true },
         instances: [
           firstKimi,
           { ...firstKimi, id: "kimi:550e8400-e29b-41d4-a716-446655440000" },
@@ -293,7 +293,7 @@ describe("V5 instance state codec", () => {
     const state = normalizeInstanceAppState(
       {
         version: 5,
-        preferences: { displayMode: "used", autoRefresh: true, hideExhausted: false },
+        preferences: { displayMode: "used", autoRefresh: true },
         instances: [
           { ...base, accountKey: key },
           {
@@ -439,7 +439,7 @@ describe("V5 instance state codec", () => {
     const [normalized] = normalizeInstanceAppState(
       {
         version: 5,
-        preferences: { displayMode: "used", autoRefresh: true, hideExhausted: false },
+        preferences: { displayMode: "used", autoRefresh: true },
         instances: [instance],
       },
       now,
@@ -513,7 +513,7 @@ describe("V5 instance state codec", () => {
     const state = normalizeInstanceAppState(
       {
         version: 5,
-        preferences: { displayMode: "used", autoRefresh: true, hideExhausted: false },
+        preferences: { displayMode: "used", autoRefresh: true },
         instances: ["true", true, "yes"].map((hidden, index) => ({
           id: ["kimi:default", "claude:default", "grok:default"][index],
           providerKind: ["kimi", "claude", "grok"][index],
@@ -531,5 +531,218 @@ describe("V5 instance state codec", () => {
       true,
       undefined,
     ]);
+  });
+
+  test("keeps only a true pinned flag", () => {
+    const state = normalizeInstanceAppState(
+      {
+        version: 5,
+        preferences: { displayMode: "used", autoRefresh: true },
+        instances: ["true", true, "yes"].map((pinned, index) => ({
+          id: ["kimi:default", "claude:default", "grok:default"][index],
+          providerKind: ["kimi", "claude", "grok"][index],
+          pinned,
+          config: { kind: "fixed" },
+          access: "granted",
+          createdAt: 1,
+          history: [],
+        })),
+      },
+      now,
+    );
+    expect(state.instances.map((instance) => instance.pinned)).toEqual([
+      undefined,
+      true,
+      undefined,
+    ]);
+    expect(state.instances[1]).not.toHaveProperty("hidden");
+  });
+
+  test("keeps a read source only for a saved-sign-in provider", () => {
+    const row = (
+      id: string,
+      providerKind: string,
+      readSource: unknown,
+    ) => ({
+      id,
+      providerKind,
+      readSource,
+      config: { kind: "fixed" },
+      access: "granted",
+      createdAt: 1,
+      history: [],
+    });
+    const state = normalizeInstanceAppState(
+      {
+        version: 5,
+        preferences: { displayMode: "used", autoRefresh: true },
+        instances: [
+          row("cursor:default", "cursor", "saved"),
+          row("chatgpt:default", "chatgpt", "browser"),
+          row("kimi:default", "kimi", "browser"),
+          row("claude:default", "claude", "saved"),
+          row("grok:default", "grok", "replay"),
+        ],
+      },
+      now,
+    );
+    expect(state.instances.map(({ id, readSource }) => ({ id, readSource }))).toEqual([
+      { id: "cursor:default", readSource: "saved" },
+      { id: "chatgpt:default", readSource: "browser" },
+      { id: "kimi:default", readSource: undefined },
+      { id: "claude:default", readSource: undefined },
+      { id: "grok:default", readSource: undefined },
+    ]);
+    expect(JSON.stringify(state)).not.toContain("replay");
+  });
+
+  test("keeps saved sign-in ends inside 30 days, and only for those providers", () => {
+    const day = 24 * 60 * 60 * 1_000;
+    const row = (
+      id: string,
+      providerKind: string,
+      savedSignInEnds: unknown,
+    ) => ({
+      id,
+      providerKind,
+      savedSignInEnds,
+      config: { kind: "fixed" },
+      access: "granted",
+      createdAt: 1,
+      history: [],
+    });
+    const state = normalizeInstanceAppState(
+      {
+        version: 5,
+        preferences: { displayMode: "used", autoRefresh: true },
+        instances: [
+          row("cursor:default", "cursor", [now - 31 * day, now - day, now + 5_000, -1]),
+          row("chatgpt:default", "chatgpt", [now - 1_000]),
+          row("kimi:default", "kimi", [now - 1_000]),
+          row("claude:default", "claude", "ended"),
+        ],
+      },
+      now,
+    );
+    expect(state.instances.map(({ id, savedSignInEnds }) => ({ id, savedSignInEnds }))).toEqual([
+      { id: "cursor:default", savedSignInEnds: [now - day, now + 5_000] },
+      { id: "chatgpt:default", savedSignInEnds: [now - 1_000] },
+      { id: "kimi:default", savedSignInEnds: undefined },
+      { id: "claude:default", savedSignInEnds: undefined },
+    ]);
+    expect(JSON.stringify(state)).not.toContain("ended");
+  });
+
+  test("keeps the reported ending only for a saved-sign-in provider", () => {
+    const row = (
+      id: string,
+      providerKind: string,
+      savedSignInEndReported: unknown,
+    ) => ({
+      id,
+      providerKind,
+      savedSignInEndReported,
+      config: { kind: "fixed" },
+      access: "granted",
+      createdAt: 1,
+      history: [],
+    });
+    const state = normalizeInstanceAppState(
+      {
+        version: 5,
+        preferences: { displayMode: "used", autoRefresh: true },
+        instances: [
+          row("cursor:default", "cursor", true),
+          row("chatgpt:default", "chatgpt", false),
+          row("kimi:default", "kimi", true),
+        ],
+      },
+      now,
+    );
+    expect(
+      state.instances.map(({ id, savedSignInEndReported }) => ({
+        id,
+        savedSignInEndReported,
+      })),
+    ).toEqual([
+      { id: "cursor:default", savedSignInEndReported: true },
+      { id: "chatgpt:default", savedSignInEndReported: undefined },
+      { id: "kimi:default", savedSignInEndReported: undefined },
+    ]);
+  });
+
+  test("keeps a ChatGPT or Cursor login email only on the account record", () => {
+    const email = "user@example.test";
+    const row = (
+      id: string,
+      providerKind: string,
+      loginEmail: unknown,
+    ) => ({
+      id,
+      providerKind,
+      loginEmail,
+      config: { kind: "fixed" },
+      access: "granted",
+      createdAt: 1,
+      history: [
+        {
+          observedAt: 1,
+          metrics: [{ type: "quota", metricId: "primary", usedRatio: 0.1 }],
+        },
+      ],
+      snapshot: {
+        providerKind,
+        accountLabel: email,
+        source: "web-session",
+        fetchedAt: 1,
+        metrics: [
+          {
+            type: "quota",
+            id: "primary",
+            label: "Primary",
+            scope: "general",
+            usedRatio: 0.1,
+          },
+        ],
+      },
+      lastAttempt: {
+        trigger: "manual_provider",
+        startedAt: 1,
+        finishedAt: 1,
+        outcome: { kind: "success" },
+      },
+    });
+    const state = normalizeInstanceAppState(
+      {
+        version: 5,
+        preferences: { displayMode: "used", autoRefresh: true },
+        instances: [
+          row("chatgpt:default", "chatgpt", `  ${email}  `),
+          row("cursor:default", "cursor", email),
+          row("claude:default", "claude", email),
+          row(
+            "chatgpt:550e8400-e29b-41d4-a716-446655440000",
+            "chatgpt",
+            "not an email",
+          ),
+        ],
+      },
+      now,
+    );
+
+    expect(state.instances.map(({ id, loginEmail }) => ({ id, loginEmail }))).toEqual([
+      { id: "chatgpt:default", loginEmail: email },
+      { id: "cursor:default", loginEmail: email },
+      { id: "claude:default", loginEmail: undefined },
+      {
+        id: "chatgpt:550e8400-e29b-41d4-a716-446655440000",
+        loginEmail: undefined,
+      },
+    ]);
+    const chatgpt = state.instances[0]!;
+    expect(JSON.stringify(chatgpt.history)).not.toContain(email);
+    expect(JSON.stringify(chatgpt.snapshot)).not.toContain(email);
+    expect(JSON.stringify(chatgpt.lastAttempt)).not.toContain(email);
+    expect(JSON.stringify(state).split(email).length - 1).toBe(2);
   });
 });

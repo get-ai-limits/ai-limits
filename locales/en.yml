@@ -88,6 +88,18 @@ addProvider:
   title: Add provider
   available: "Available · {count}"
   allConnected: All supported providers are connected.
+  searchLabel: Search providers
+  searchPlaceholder: Search by name
+  subscriptions: Subscriptions
+  apiKeys: API keys
+  matchCount:
+    zero: "{count} matches"
+    one: "{count} match"
+    two: "{count} matches"
+    few: "{count} matches"
+    many: "{count} matches"
+    other: "{count} matches"
+  noMatches: "No providers match “{query}”."
 
 connections:
   canShow: "{method} · {capabilities}"
@@ -98,6 +110,7 @@ connections:
   waitingForKimi: Waiting for Kimi…
   addAccount: Add account
   addAccountFor: "Add another {provider} account"
+  oneAccountOnly: "AI Limits holds one account for this provider."
   accountsConnected: "{count} connected"
   addAccountSessionHint: "Sign in to the other account on {provider} first. Only the signed-in account refreshes."
   multipleInstances: "You can add more than one instance."
@@ -108,27 +121,28 @@ connections:
 addAccount:
   title: "Add another {provider} account"
   back: Back
-  step1Title: Allow AI Limits to save sign-ins
-  step1Copy: "Your browser will ask to let AI Limits use {provider} cookies. AI Limits saves each {provider} account's sign-in cookies (its HttpOnly cookies, except bot protection) on this device, sends them only to {provider}, and deletes them when you disconnect that account."
-  start: Allow and continue
+  step1Title: Allow, first time only
+  step1Copy: "Let AI Limits save each {provider} sign-in on this device."
+  start: Allow
   starting: Saving your current sign-in…
-  declined: "Nothing changed. Adding an account needs this permission."
-  step2Title: "Save your current account and sign this browser out"
-  step2Copy: "Saves this account, then signs this browser out of {provider}."
-  step2Done: "Saved. This browser is signed out of {provider}."
-  notSaved: "Couldn't save the current {provider} sign-in, so nothing changed. Try again, or sign in to {provider} again first."
-  step3Title: "Sign in to the other account"
-  step3Copy: "Sign in with the new account in the {provider} tab. With Continue with Google, pick that account's Google account. This moves on by itself."
-  step3Waiting: Waiting for you to sign in…
-  tabFailed: "The sign-in page didn't open. Open it here."
+  declined: "Nothing changed. This needs the permission."
+  step2Title: "Sign in to the other {provider} account"
+  step2Copy: "Your current account is saved. Sign in with the new one."
+  savedLine: "Saved {label}."
+  notSaved: "Couldn't save the current {provider} sign-in."
+  step2Waiting: Waiting for you to sign in…
+  tabFailed: "The sign-in page didn't open."
   openSignIn: "Open {provider} sign-in"
-  sameAccount: "You already added that account. Sign in with a different {provider} account; with Google, choose Use another account."
-  stillSignedIn: "A {provider} tab is still signed in to the saved account. Reload that tab, then try again. Don't use Log out there."
+  sameAccount: "You already added that {provider} account."
+  stillSignedIn: "A {provider} tab is still signed in."
   noLogout: "Don't use Log out on {provider}: it ends your other account's saved sign-in too."
-  step4Title: Done
-  step4Copy: Every account now refreshes on its own.
-  added: "Added {label}."
-  finish: Back to overview
+  step3Title: Name the new account
+  step3Copy: Every account of this provider is listed.
+  savedMark: Saved
+  unsavedMark: Not saved
+  nameLabel: Name
+  nameFailed: "Couldn't save that name. Try again."
+  finish: Done
   tryAgain: Try again
   cancel: Cancel
   failed: "Something went wrong. Nothing changed; try again."
@@ -142,7 +156,8 @@ overview:
   reconnectNamed: "Reconnect {label}"
   arrange: Arrange
   arrangeTitle: Arrange providers
-  arrangeHint: "Drag, or press ↑ ↓ on a handle, to reorder. Hidden providers keep refreshing."
+  arrangeHint: "Drag or use ↑ ↓. Move accounts within their provider."
+  groupNamed: "{provider} · {count}"
   done: Done
   moveNamed: "Move {label}"
   showOnOverviewNamed: "Show {label} on Overview"
@@ -156,15 +171,18 @@ overview:
   show: Show
   showNamed: "Show {label}"
   allHiddenTitle: Every provider is hidden
-  allHiddenCopy: "They keep refreshing. Show them here or in Settings."
+  allHiddenCopy: "They keep refreshing. Show them here or in Arrange or Manage."
+  hiddenMark: Hidden
   showAll: Show all
-  allExhaustedTitle: Every plan is used up for now
-  allExhaustedCopy: "They come back when a limit resets. To see them now, turn off Hide used-up plans in Settings."
   usedUp: Used up
-  usedUpUntil: "Used up · {reset}"
-  view: View
-  viewNamed: "View {label}"
   movedTo: "{label} moved to position {position} of {total}."
+  expandNamed: "Expand {label}"
+  collapseNamed: "Collapse {label}"
+  pinNamed: "Pin {label}"
+  unpinNamed: "Unpin {label}"
+  pinnedMark: pinned
+  pinnedPlaceholder: "{label} · pinned"
+  showPinnedNamed: "Show pinned {label}"
 
 providerDetail:
   screenUnavailable: Provider unavailable
@@ -173,10 +191,12 @@ providerDetail:
   unavailableNote: "Connect it again from Add provider."
   returnToOverview: Return to Overview
   screenNamed: "{label} detail"
+  accountsHeading: Accounts
+  manageTitle: Manage
   subtitle: "{provider}"
   subtitleWithPlan: "{provider} · {plan}"
   refreshNamed: "Refresh {label}"
-  settingsNamed: "Settings for {label}"
+  manageNamed: "Manage {label}"
   showingLastKnown: Showing last known values
   usageGroup: Usage group
   openHistory: Open history
@@ -184,6 +204,19 @@ providerDetail:
   openUsage: Usage page
   openUsageNamed: "Open the {label} usage page"
   connectionTitle: "Connection"
+  readSourceBrowser: In this browser
+  readSourceSaved: Saved sign-in
+  signInAgain: Sign in to this account again
+  signInAgainNamed: "Sign in to {label} again"
+  signInAgainReplaced: The browser is signed in to a different account.
+  signInAgainEnded: The saved sign-in ended.
+  savedSignInEndedCount:
+    zero: "Saved sign-in ended {count} times in 30 days"
+    one: "Saved sign-in ended {count} time in 30 days"
+    two: "Saved sign-in ended {count} times in 30 days"
+    few: "Saved sign-in ended {count} times in 30 days"
+    many: "Saved sign-in ended {count} times in 30 days"
+    other: "Saved sign-in ended {count} times in 30 days"
   disconnectNamed: "Disconnect {label}"
   disconnectConfirmGroup: Confirm disconnect
   disconnectConfirmWarning: "Deletes this connection's saved credentials, settings, usage and history. This can't be undone."
@@ -440,14 +473,17 @@ settings:
   automaticRefresh: Automatic refresh
   automaticOn: On · about every 15 minutes
   automaticOff: "Off"
-  hideExhausted: Hide used-up plans
-  hideExhaustedDescription: "Hides a plan until its limit resets."
   language: Language
   languageFollowChrome: Follow browser
   connectedProviders: Connected providers
-  instanceSettings: "{label} settings"
-  identityNamed: "{provider} · {label}"
-  freshnessMethod: "{freshness} · {method}"
+  openProvider: "Open {provider}"
+  accountCount:
+    zero: "{count} accounts"
+    one: "{count} account"
+    two: "{count} accounts"
+    few: "{count} accounts"
+    many: "{count} accounts"
+    other: "{count} accounts"
   noProviders: No providers connected.
   renameGroup: "Rename {label}"
   instanceLabel: Instance label
@@ -461,11 +497,6 @@ settings:
   disconnectNamed: "Disconnect {label}"
   showOnOverview: Show on Overview
   showOnOverviewNamed: "Show on Overview: {label}"
-  moveUp: Move up
-  moveDown: Move down
-  moveUpNamed: "Move {label} up"
-  moveDownNamed: "Move {label} down"
-  orderExplanation: "Hidden providers keep refreshing."
   deleteTitle: Delete all local data
   deleteExplanation: "Removes all connections, history and settings. There's no cloud copy."
   confirmGroup: Confirm local data deletion
@@ -489,6 +520,7 @@ status:
   staleFallback: last known values
   attention: "Attention · {freshness}"
   needsAttention: Needs attention
+  connected: Connected
   notConnected: Not connected
   noUsageYet: No usage yet
 
@@ -497,6 +529,28 @@ freshness:
   updatedJustNow: Updated just now
   updatedAge: "Updated {age}"
   noSuccessfulRead: No successful read yet
+  poolAge: "{age} ago"
+  poolMinutesAgo:
+    zero: "{count} min"
+    one: "{count} min"
+    two: "{count} min"
+    few: "{count} min"
+    many: "{count} min"
+    other: "{count} min"
+  hoursAgo:
+    zero: "{count} h"
+    one: "{count} h"
+    two: "{count} h"
+    few: "{count} h"
+    many: "{count} h"
+    other: "{count} h"
+  daysAgo:
+    zero: "{count} d"
+    one: "{count} d"
+    two: "{count} d"
+    few: "{count} d"
+    many: "{count} d"
+    other: "{count} d"
   minutesAgo:
     zero: "{count} minutes ago"
     one: "{count} minute ago"
@@ -514,6 +568,11 @@ pace:
   behind: "{points} pts under pace"
 
 quota:
+  whatFullMeans: "What 100% means"
+  whatFullMeansAnchor: "what-100-means"
+  roleGate: "Blocks the plan"
+  roleLane: "One lane"
+  roleOverflow: Overflow
   percentMode: "{percent}% {mode}"
   percentUsed: "{percent}% used"
   percentLeft: "{percent}% left"
@@ -522,6 +581,12 @@ quota:
   creditPair: "{count} / {limit} credits"
   openDesignResetUnavailable: Reset unavailable
   openDesignWindowEnded: "Window ended; refresh for current usage · observed {when}"
+  compactPercentUsed: "{percent}% used"
+  compactPercentLeft: "{percent}% left"
+  compactOnFirstUse: On first use
+  compactAwaiting: Awaiting read
+  compactEstimate: Estimate
+  compactStale: Stale
   historyFor: "Open history for {label}"
   historyNamed: "Open {instance} history for {label}"
   meterQuota: "{label} quota {mode}"
@@ -599,7 +664,6 @@ announcements:
   renameFailed: "Couldn’t rename {label}."
   arrangeFailed: Couldn’t save the provider order. Try again.
   visibilityFailed: "Couldn’t update {label}. Try again."
-  hideExhaustedFailed: Couldn’t update Hide used-up plans. Try again.
   localDataDeleted: Local usage data deleted and providers disconnected.
   localDataPartial: Local usage data deleted. Some provider access could not be removed.
   localDataFailed: Couldn’t delete local data.
@@ -691,13 +755,14 @@ dynamicApi:
 
 errors:
   signedOut: Sign in to the provider and try again.
-  savedSignInEnded: "This account isn't signed in here, and its saved sign-in is missing or has ended (Log out on the site ends it). Choose Reconnect to sign it in again."
+  savedSignInEnded: The saved sign-in ended.
+  savedSignInMissing: No saved sign-in.
   credentialInvalid: The API key is invalid. Enter a valid key and try again.
   credentialScopeRequired: The API key cannot read usage. Update its permissions and try again.
   challengeBlocked: Open the provider and complete its security check before trying again.
   providerChanged: AI Limits could not read this provider's usage response.
   temporaryError: AI Limits could not refresh this provider. Try again later.
-  otherAccount: "A different account is signed in on this provider's site. Switch back to this account there, or, with several accounts, choose Reconnect to sign this card in again."
+  otherAccount: The browser is signed in to a different account.
   duplicateAccount: The account signed in on this provider's site is already connected. Sign in to a different account there, then add it.
   kimiRetrySession: Kimi was still starting. Try Refresh once more, or open or reload Kimi.
   gumloopRetrySession: Could not read your Gumloop sign-in. Open gumloop.com, make sure you are signed in, then press Refresh.

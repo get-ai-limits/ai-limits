@@ -107,9 +107,9 @@ and Cursor cards below the real sticky side-panel header at production scale.
 The History image follows the real ChatGPT quota action into the dedicated
 History screen, selects the 48-hour range, and verifies that its chart and current-cycle surface fit inside
 the panel frame. The privacy image opens the real Settings view through its real
-button, then verifies that the nonpersonal **Demo relay A** and **Demo relay B**
-New API instance rows and their per-instance actions both fit inside the panel
-frame. The overview shows a representative eight-instance fixture, so its
+button and stays at the top of that screen. It verifies that the one-line
+**New API** provider row exists (the two nonpersonal demo relays share that
+row). The overview shows a representative eight-instance fixture, so its
 provider line states the supported count rather than naming brands; the
 supported-providers document carries the complete twenty-five-provider roster.
 

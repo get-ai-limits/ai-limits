@@ -78,6 +78,10 @@ export function createStorePreviewState(
     if (instance.providerKind === "grok" && instance.snapshot) {
       delete instance.snapshot.accountLabel;
     }
+    // The Overview artwork has to show a pinned card above the compact rows.
+    if (instance.id === "claude:default") {
+      instance.pinned = true;
+    }
   }
   return withStoreHistory(fixtureViewState(fixture, now), now);
 }

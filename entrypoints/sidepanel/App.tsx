@@ -37,7 +37,7 @@ import { localizeFailure, localizeProviderName } from "../../i18n/presentation";
 import { Cockpit } from "./Cockpit";
 import type { ApiKeySubmission } from "./Cockpit";
 import { instanceLabels } from "./instance-label";
-import { withInstanceHidden, withInstanceOrder } from "./arrangement";
+import { withInstanceHidden, withInstanceOrder, withInstancePinned } from "./arrangement";
 import type { ApiKeyConnectAttemptResult } from "./views/ApiKeyConnectView";
 import type { AddAccountStart } from "./views/AddAccountView";
 
@@ -398,6 +398,20 @@ export function App() {
       l10n.t("announcements.arrangeFailed"),
     );
 
+  const handleSetInstancePinned = (
+    instanceId: ProviderInstanceId,
+    pinned: boolean,
+  ) =>
+    mutateArrangement(
+      (state) => withInstancePinned(state, instanceId, pinned),
+      { type: "SET_INSTANCE_PINNED", instanceId, pinned },
+      l10n.t("announcements.visibilityFailed", {
+        label:
+          presentationLabel(viewStateRef.current, instanceId) ??
+          l10n.t("common.provider"),
+      }),
+    );
+
   const handleSetInstanceHidden = (
     instanceId: ProviderInstanceId,
     hidden: boolean,
@@ -410,16 +424,6 @@ export function App() {
           presentationLabel(viewStateRef.current, instanceId) ??
           l10n.t("common.provider"),
       }),
-    );
-
-  const handleHideExhaustedChange = (enabled: boolean) =>
-    mutateArrangement(
-      (state) => ({
-        ...state,
-        preferences: { ...state.preferences, hideExhausted: enabled },
-      }),
-      { type: "SET_HIDE_EXHAUSTED", enabled },
-      l10n.t("announcements.hideExhaustedFailed"),
     );
 
   const abandonPermissionIntent = async (permissionIntentId: string) => {
@@ -1031,7 +1035,6 @@ export function App() {
       onStartAddAccount={handleStartAddAccount}
       onOpenSignIn={handleOpenSignIn}
       onAutoRefreshChange={(enabled) => void handleAutoRefreshChange(enabled)}
-      onHideExhaustedChange={(enabled) => void handleHideExhaustedChange(enabled)}
       onLocaleOverrideChange={(locale) => void handleLocaleOverrideChange(locale)}
       onDisconnectInstance={(instanceId) => void handleDisconnectInstance(instanceId)}
       onRenameInstance={handleRenameInstance}
@@ -1039,6 +1042,9 @@ export function App() {
       onReorderInstances={(instanceIds) => void handleReorderInstances(instanceIds)}
       onSetInstanceHidden={(instanceId, hidden) =>
         void handleSetInstanceHidden(instanceId, hidden)
+      }
+      onSetInstancePinned={(instanceId, pinned) =>
+        void handleSetInstancePinned(instanceId, pinned)
       }
     />
   );

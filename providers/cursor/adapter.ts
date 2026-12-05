@@ -9,6 +9,7 @@ import type {
   CollectionResult,
   ProviderCollector,
 } from "../types";
+import { normalizeLoginEmail } from "../../domain/login-email";
 import { accountKeyFor } from "../account-key";
 import { retryAtFromResponse } from "../retry-after";
 import type { CursorDashboardJson } from "./page-dashboard";
@@ -329,6 +330,41 @@ export function normalizeExtraUsageCredits(
   };
 }
 
+interface CursorSignIn {
+  accountKey?: string;
+  loginEmail?: string;
+}
+
+/**
+ * Reads the Cursor sign-in this adapter already requests. Only the hashed
+ * `sub` is an account key. The email is display text. Name and picture are
+ * ignored. Empty when the identity cannot be read, which keeps unbound
+ * connections working.
+ */
+async function readCursorSignIn(
+  fetch: typeof globalThis.fetch,
+  signal: AbortSignal,
+): Promise<CursorSignIn> {
+  try {
+    const response = await fetch(IDENTITY_ENDPOINT, { ...REQUEST_INIT, signal });
+    if (!response.ok) return {};
+    const body = await parseJson(response);
+    if (typeof body !== "object" || body === null) return {};
+    const record = body as Record<string, unknown>;
+    const accountKey =
+      typeof record.sub === "string"
+        ? await accountKeyFor("cursor", record.sub)
+        : undefined;
+    const loginEmail = normalizeLoginEmail(record.email);
+    return {
+      ...(accountKey === undefined ? {} : { accountKey }),
+      ...(loginEmail === undefined ? {} : { loginEmail }),
+    };
+  } catch {
+    return {};
+  }
+}
+
 /**
  * Reads which Cursor login is signed in, as an opaque key. Only the stable
  * `sub` is used, and only its hash leaves this function. Undefined when the
@@ -338,18 +374,7 @@ export async function cursorAccountKey(
   fetch: typeof globalThis.fetch,
   signal: AbortSignal,
 ): Promise<string | undefined> {
-  try {
-    const response = await fetch(IDENTITY_ENDPOINT, { ...REQUEST_INIT, signal });
-    if (!response.ok) return undefined;
-    const body = await parseJson(response);
-    const sub =
-      typeof body === "object" && body !== null
-        ? (body as Record<string, unknown>).sub
-        : undefined;
-    return typeof sub === "string" ? accountKeyFor("cursor", sub) : undefined;
-  } catch {
-    return undefined;
-  }
+  return (await readCursorSignIn(fetch, signal)).accountKey;
 }
 
 export async function collectCursor(
@@ -387,12 +412,13 @@ export async function collectCursor(
       ...(grok === undefined ? [] : [grok]),
       ...(extraUsageCredits === undefined ? [] : [extraUsageCredits]),
     ];
-    const accountKey = await cursorAccountKey(fetch, signal);
+    const signIn = await readCursorSignIn(fetch, signal);
     return {
       ok: true,
+      ...(signIn.loginEmail === undefined ? {} : { loginEmail: signIn.loginEmail }),
       snapshot: {
         providerKind: "cursor",
-        ...(accountKey === undefined ? {} : { accountKey }),
+        ...(signIn.accountKey === undefined ? {} : { accountKey: signIn.accountKey }),
         planLabel: parsed.data.membershipType,
         source: "web-session",
         fetchedAt: now,

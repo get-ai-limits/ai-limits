@@ -16,7 +16,11 @@ export type IconName =
   | "trash"
   | "trending-down"
   | "trending-up"
-  | "external";
+  | "external"
+  | "lock"
+  | "fork"
+  | "wallet"
+  | "star";
 
 export interface IconProps {
   name: IconName;
@@ -101,6 +105,31 @@ export function Icon({ name, className = "" }: IconProps) {
         </>
       ) : name === "code" ? (
         <path {...common} d="m7.5 5-5 5 5 5m5-10 5 5-5 5" />
+      ) : name === "lock" ? (
+        <>
+          <rect {...common} x="4.5" y="9" width="11" height="7.5" rx="1.5" />
+          <path {...common} d="M7 9V6.5a3 3 0 0 1 6 0V9" />
+        </>
+      ) : name === "fork" ? (
+        <>
+          <circle {...common} cx="6" cy="4.5" r="2" />
+          <circle {...common} cx="14" cy="4.5" r="2" />
+          <circle {...common} cx="10" cy="15.5" r="2" />
+          <path {...common} d="M6 6.5v2a2 2 0 0 0 2 2h4a2 2 0 0 0 2-2v-2M10 10.5v3" />
+        </>
+      ) : name === "star" ? (
+        <path
+          {...(className.includes("icon--filled")
+            ? { fill: "currentColor", stroke: "currentColor", strokeWidth: 1.2 }
+            : common)}
+          d="m10 2.6 2.1 4.3 4.7.7-3.4 3.3.8 4.7L10 13.4 5.8 15.6l.8-4.7L3.2 7.6l4.7-.7z"
+        />
+      ) : name === "wallet" ? (
+        <>
+          <rect {...common} x="3" y="5.5" width="14" height="10" rx="1.5" />
+          <path {...common} d="M3 8.5h14" />
+          <circle cx="13.5" cy="12" r="1" fill="currentColor" />
+        </>
       ) : (
         <>
           <path {...common} d="M4 4.5h12v8H9l-3.5 3v-3H4z" />

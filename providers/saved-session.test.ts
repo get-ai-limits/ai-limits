@@ -5,18 +5,21 @@ import {
   clearLiveSession,
   collectWithSavedSession,
   parkLiveSession,
+  savedSessionRuleIds,
   saveLiveSession,
   type CookiesApi,
   type SavedSessionEnvironment,
   type SavedSessionSpec,
 } from "./saved-session";
 import { readSavedSession, saveSession } from "../storage/saved-sessions";
+import { WARP_ORIGIN_RULE_ID } from "./warp/origin-rule";
 import type { CollectionResult, ProviderRuntimeServices } from "./types";
 
 const A = "cursor:00000000-0000-4000-8000-00000000000a" as const;
 const B = "cursor:00000000-0000-4000-8000-00000000000b" as const;
 const KEY_A = "a".repeat(64);
 const KEY_B = "b".repeat(64);
+const RULE_IDS = savedSessionRuleIds(2);
 
 function cookie(
   name: string,
@@ -155,7 +158,7 @@ describe("collectWithSavedSession", () => {
       environment: env,
     });
 
-    expect(result).toEqual(success(KEY_A));
+    expect(result).toEqual({ ...success(KEY_A), readSource: "browser" });
     expect(saved).not.toHaveBeenCalled();
     await expect(readSavedSession(A)).resolves.toEqual({
       cookies: [{ name: "Session", value: "live-a", expirationDate: 4_000_000_000 }],
@@ -212,7 +215,7 @@ describe("collectWithSavedSession", () => {
       environment: env,
     });
 
-    expect(result).toEqual(success(KEY_A));
+    expect(result).toEqual({ ...success(KEY_A), readSource: "saved" });
     expect(live).not.toHaveBeenCalled();
     expect(credentials).toBe("omit");
     expect(ruleDuringRequest).toEqual({
@@ -237,7 +240,7 @@ describe("collectWithSavedSession", () => {
       },
     });
     // The rule is removed again after the request.
-    expect(updateSessionRules).toHaveBeenLastCalledWith({ removeRuleIds: [2] });
+    expect(updateSessionRules).toHaveBeenLastCalledWith({ removeRuleIds: RULE_IDS });
     // The browser's own sign-in is untouched.
     expect(api.jar().map(({ name }) => name)).toContain("Session");
   });
@@ -254,7 +257,7 @@ describe("collectWithSavedSession", () => {
       services,
       live: vi.fn(),
       saved: async (_fetch, page) => {
-        await page.inTab(7, "^https://cursor\\.com/api/x\\?m=1$", async () => {
+        await page.inTab(7, ["^https://cursor\\.com/api/x\\?m=1$"], async () => {
           ruleDuringRead = rules.at(-1)?.[0];
         });
         return success(KEY_A);
@@ -279,7 +282,42 @@ describe("collectWithSavedSession", () => {
         tabIds: [7],
       },
     });
-    expect(updateSessionRules).toHaveBeenLastCalledWith({ removeRuleIds: [2] });
+    expect(updateSessionRules).toHaveBeenLastCalledWith({ removeRuleIds: RULE_IDS });
+    expect(ruleDuringRead?.condition.isUrlFilterCaseSensitive).toBeUndefined();
+  });
+
+  test("installs one tab rule per tagged endpoint and reserves disjoint ids", async () => {
+    await saveSession(A, [{ name: "Session", value: "saved-a" }], 1);
+    const { env, rules, updateSessionRules } = environment(
+      fakeCookies([cookie("Session", "live-b")]),
+    );
+    const filters = ["^https://cursor\\.com/api/auth/me\\?m=1$", "^https://cursor\\.com/api/dashboard/a\\?m=1$", "^https://cursor\\.com/api/dashboard/b\\?m=1$", "^https://cursor\\.com/api/dashboard/c\\?m=1$"];
+    let during: Browser.declarativeNetRequest.Rule[] | undefined;
+
+    await collectWithSavedSession({
+      spec: spec(() => KEY_B),
+      instance: instance(A, KEY_A),
+      services,
+      live: vi.fn(),
+      saved: async (_fetch, page) => {
+        await page.inTab(7, filters, async () => {
+          during = rules.at(-1);
+        });
+        return success(KEY_A);
+      },
+      environment: env,
+    });
+
+    expect(during?.map((rule) => rule.id)).toEqual(RULE_IDS);
+    expect(during?.map((rule) => rule.condition.regexFilter)).toEqual(filters);
+    expect(during?.every((rule) => rule.condition.tabIds?.[0] === 7)).toBe(true);
+    expect(updateSessionRules).toHaveBeenLastCalledWith({ removeRuleIds: RULE_IDS });
+
+    const cursor = savedSessionRuleIds(2);
+    const chat = savedSessionRuleIds(3);
+    expect(new Set([...cursor, ...chat, WARP_ORIGIN_RULE_ID]).size).toBe(
+      cursor.length + chat.length + 1,
+    );
   });
 
   test("removes the tab rule when the saved read fails", async () => {
@@ -295,7 +333,7 @@ describe("collectWithSavedSession", () => {
       live: vi.fn(),
       saved: async (_fetch, page) => {
         try {
-          await page.inTab(7, "^https://cursor\\.com/api/x\\?m=1$", async () => {
+          await page.inTab(7, ["^https://cursor\\.com/api/x\\?m=1$"], async () => {
             throw new Error("tab went away");
           });
         } catch (error) {
@@ -307,13 +345,13 @@ describe("collectWithSavedSession", () => {
     });
 
     expect(thrown).toEqual(new Error("tab went away"));
-    expect(updateSessionRules).toHaveBeenLastCalledWith({ removeRuleIds: [2] });
+    expect(updateSessionRules).toHaveBeenLastCalledWith({ removeRuleIds: RULE_IDS });
   });
 
   test("drops a saved sign-in whose session cookie is gone", async () => {
     await saveSession(A, [{ name: "_account", value: "workspace" }], 1);
-    const live = vi.fn(async () => success(KEY_B));
-    await collectWithSavedSession({
+    const live = vi.fn(async () => ({ ok: false as const, health: { kind: "signed_out" as const } }));
+    const result = await collectWithSavedSession({
       spec: spec(() => KEY_B),
       instance: instance(A, KEY_A),
       services,
@@ -322,6 +360,11 @@ describe("collectWithSavedSession", () => {
       environment: environment(fakeCookies([])).env,
     });
     expect(live).toHaveBeenCalled();
+    expect(result).toEqual({
+      ok: false,
+      health: { kind: "signed_out" },
+      savedCopyRemains: false,
+    });
     await expect(readSavedSession(A)).resolves.toBeUndefined();
   });
 
@@ -361,7 +404,7 @@ describe("collectWithSavedSession", () => {
         environment: env,
       }),
     ).rejects.toThrow("network");
-    expect(updateSessionRules).toHaveBeenLastCalledWith({ removeRuleIds: [2] });
+    expect(updateSessionRules).toHaveBeenLastCalledWith({ removeRuleIds: RULE_IDS });
   });
 
   test("does not refresh the copy if the browser switched account during the read", async () => {

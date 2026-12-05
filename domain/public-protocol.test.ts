@@ -40,7 +40,7 @@ describe("public side-panel protocol", () => {
     openDesignState: { coding: "none", workspaceType: "personal" },
   } as const;
   const openDesignState = (snapshot: unknown): unknown => ({
-    preferences: { displayMode: "used", autoRefresh: true, hideExhausted: false },
+    preferences: { displayMode: "used", autoRefresh: true },
     providers,
     instances: [{ id: "opendesign:default", providerKind: "opendesign", access: "granted", createdAt: 1, history: [], snapshot }],
   });
@@ -58,9 +58,9 @@ describe("public side-panel protocol", () => {
     expect(parseRefreshReport({ ...report, results: [{ instanceId: "opendesign:default", outcome: { kind: "success", snapshot: paidEmpty } }] }).results[0]?.outcome).toMatchObject({ snapshot: { planLabel: "go", metrics: [], openDesignState: { coding: "none" } } });
   });
   test("accepts a pending OpenDesign connection and rejects orphaned public history", () => {
-    const pending = { preferences: { displayMode: "used", autoRefresh: true, hideExhausted: false }, providers, instances: [{ id: "opendesign:default", providerKind: "opendesign", access: "granted", createdAt: 1, history: [] }] };
+    const pending = { preferences: { displayMode: "used", autoRefresh: true }, providers, instances: [{ id: "opendesign:default", providerKind: "opendesign", access: "granted", createdAt: 1, history: [] }] };
     expect(parseAppViewState(pending).instances[0]).toMatchObject({ providerKind: "opendesign", history: [] });
-    expect(() => parseAppViewState({ preferences: { displayMode: "used", autoRefresh: true, hideExhausted: false }, providers, instances: [{ id: "opendesign:default", providerKind: "opendesign", access: "granted", createdAt: 1, history: [{ observedAt: 1, metrics: [{ type: "quota", metricId: "coding-7d", usedRatio: 0.2 }] }] }] })).toThrow();
+    expect(() => parseAppViewState({ preferences: { displayMode: "used", autoRefresh: true }, providers, instances: [{ id: "opendesign:default", providerKind: "opendesign", access: "granted", createdAt: 1, history: [{ observedAt: 1, metrics: [{ type: "quota", metricId: "coding-7d", usedRatio: 0.2 }] }] }] })).toThrow();
   });
   test.each([
     { ...openDesignSnapshot, openDesignState: undefined },
@@ -87,7 +87,7 @@ describe("public side-panel protocol", () => {
         { providerKind: provider.providerKind, source: "web-session", fetchedAt: 1, metrics: [], openDesignState: { coding: "none" } },
         { providerKind: provider.providerKind, source: "web-session", fetchedAt: 1, metrics: [{ type: "quota", id: "quota", label: "Quota", scope: "product", usedRatio: 0.1 }], openDesignState: null },
       ]) {
-        const state = { preferences: { displayMode: "used", autoRefresh: true, hideExhausted: false }, providers, instances: [{ id: `${provider.providerKind}:default`, providerKind: provider.providerKind, access: "granted", createdAt: 1, history: [], snapshot }] };
+        const state = { preferences: { displayMode: "used", autoRefresh: true }, providers, instances: [{ id: `${provider.providerKind}:default`, providerKind: provider.providerKind, access: "granted", createdAt: 1, history: [], snapshot }] };
         expect(() => parseAppViewState(state)).toThrow();
         expect(() => parseRefreshReport({ trigger: "manual_provider", startedAt: 1, finishedAt: 2, results: [{ instanceId: `${provider.providerKind}:default`, outcome: { kind: "success", snapshot } }] })).toThrow();
       }
@@ -95,7 +95,7 @@ describe("public side-panel protocol", () => {
   );
   test("reconstructs every accepted public state object instead of retaining source references", () => {
     const source = {
-      preferences: { displayMode: "used", autoRefresh: true, hideExhausted: false },
+      preferences: { displayMode: "used", autoRefresh: true },
       providers,
       instances: [
         {
@@ -181,7 +181,7 @@ describe("public side-panel protocol", () => {
 
   test("carries only a true hidden flag for an instance", () => {
     const view = (hidden: unknown) => ({
-      preferences: { displayMode: "used", autoRefresh: true, hideExhausted: false },
+      preferences: { displayMode: "used", autoRefresh: true },
       providers,
       instances: [
         {
@@ -200,11 +200,84 @@ describe("public side-panel protocol", () => {
     );
   });
 
+  test("carries only a true pinned flag for an instance", () => {
+    const view = (pinned: unknown) => ({
+      preferences: { displayMode: "used", autoRefresh: true },
+      providers,
+      instances: [
+        {
+          id: "kimi:default",
+          providerKind: "kimi",
+          pinned,
+          access: "granted",
+          createdAt: 10,
+          history: [],
+        },
+      ],
+    });
+    expect(parseAppViewState(view(true)).instances[0]!.pinned).toBe(true);
+    expect(parseAppViewState(view(true)).instances[0]).not.toHaveProperty("hidden");
+    expect(() => parseAppViewState(view(false))).toThrow(
+      "Missing application state",
+    );
+  });
+
+  test("carries a read source and a saved sign-in flag, and nothing else", () => {
+    const instance = (extra: Record<string, unknown>) => ({
+      preferences: { displayMode: "used", autoRefresh: true },
+      providers,
+      instances: [
+        {
+          id: "cursor:default",
+          providerKind: "cursor",
+          access: "granted",
+          createdAt: 10,
+          history: [],
+          ...extra,
+        },
+      ],
+    });
+    const parsed = parseAppViewState(
+      instance({ readSource: "saved", savedSignIn: true }),
+    );
+    expect(parsed.instances[0]).toMatchObject({
+      readSource: "saved",
+      savedSignIn: true,
+    });
+    expect(() => parseAppViewState(instance({ readSource: "replay" }))).toThrow(
+      "Missing application state",
+    );
+    expect(() =>
+      parseAppViewState(instance({ savedSignIn: false })),
+    ).toThrow("Missing application state");
+    expect(
+      parseAppViewState(instance({ savedSignInEnds: 3 })).instances[0],
+    ).toMatchObject({ savedSignInEnds: 3 });
+    expect(() =>
+      parseAppViewState(instance({ savedSignInEnds: 0 })),
+    ).toThrow("Missing application state");
+    expect(() =>
+      parseAppViewState(instance({ savedSignInEnds: [1_700_000_000_000] })),
+    ).toThrow("Missing application state");
+    expect(() =>
+      parseAppViewState(instance({ cookie: "synthetic-session-cookie" })),
+    ).toThrow("Missing application state");
+    expect(
+      parseAppViewState(instance({ loginEmail: "user@example.test" })).instances[0],
+    ).toMatchObject({ loginEmail: "user@example.test" });
+    expect(() =>
+      parseAppViewState(instance({ loginEmail: "not an email" })),
+    ).toThrow("Missing application state");
+    expect(() =>
+      parseAppViewState(instance({ loginEmail: " user@example.test " })),
+    ).toThrow("Missing application state");
+  });
+
   test("rejects an unsafe public New API base URL", () => {
     const baseUrl = "https://relay.example/gateway?token=synthetic-secret";
     expect(() =>
       parseAppViewState({
-        preferences: { displayMode: "used", autoRefresh: true, hideExhausted: false },
+        preferences: { displayMode: "used", autoRefresh: true },
         providers,
         instances: [
           {
@@ -251,7 +324,7 @@ describe("public side-panel protocol", () => {
     for (const instance of [inheritedId, inheritedOptional]) {
       expect(() =>
         parseAppViewState({
-          preferences: { displayMode: "used", autoRefresh: true, hideExhausted: false },
+          preferences: { displayMode: "used", autoRefresh: true },
           providers,
           instances: [instance],
         }),

@@ -857,7 +857,7 @@ describe("generic provider instance service", () => {
     await browser.storage.local.set({
       aiLimitsState: {
         version: 5,
-        preferences: { displayMode: "used", autoRefresh: true, hideExhausted: false },
+        preferences: { displayMode: "used", autoRefresh: true },
         instances: [
           {
             ...newApiInstance(FIRST, "https://old.example/gateway"),
@@ -950,7 +950,7 @@ describe("generic provider instance service", () => {
     await browser.storage.local.set({
       aiLimitsState: {
         version: 5,
-        preferences: { displayMode: "used", autoRefresh: true, hideExhausted: false },
+        preferences: { displayMode: "used", autoRefresh: true },
         instances: [
           {
             ...newApiInstance(FIRST, "https://malformed.example/gateway"),
@@ -1715,6 +1715,96 @@ describe("generic provider instance service", () => {
     });
   });
 
+  test("a pin survives reconnect, key replacement, rename, and reorder, and disconnect clears it", async () => {
+    const collect = vi.fn(async () => success("chatgpt"));
+    const service = createProviderService({
+      packages: registryWith({
+        chatgpt: { ...providerRegistry.chatgpt, collect },
+        openai: { ...providerRegistry.openai, collect: vi.fn(async () => success("openai")) },
+      }),
+      clock: () => NOW,
+      randomUUID: sequentialUuid(),
+    });
+
+    const connected = await service.connectBrowserProvider(
+      "chatgpt",
+      await authorizedBrowserIntent(service, "chatgpt"),
+    );
+    expect(connected.results[0]?.outcome.kind).toBe("success");
+    const [created] = (await loadInstanceAppState()).instances;
+    expect(created?.pinned).toBeUndefined();
+    await service.setInstancePinned(created!.id, true);
+    await service.renameInstance(created!.id, "Renamed");
+    await service.reorderInstances([created!.id]);
+
+    // Reconnect keeps the row, so the pin stays through a fresh sign-in.
+    const prepared = await service.prepareProviderPermission({
+      providerKind: "chatgpt",
+      instanceId: created!.id,
+      config: { kind: "fixed" },
+    });
+    await service.resolveProviderPermission(prepared.permissionIntentId, true);
+    const reconnected = await service.connectBrowserProvider(
+      "chatgpt",
+      prepared.permissionIntentId,
+    );
+    expect(reconnected.results[0]?.outcome.kind).toBe("success");
+    expect((await loadInstanceAppState()).instances).toEqual([
+      expect.objectContaining({
+        id: created!.id,
+        userLabel: "Renamed",
+        pinned: true,
+      }),
+    ]);
+
+    // Replacing a key keeps the same row, and the pin with it.
+    const keyed = await service.connectApiKeyProvider(
+      await authorizedApiRequest(service, {
+        providerKind: "openai",
+        userLabel: "Personal",
+        config: { kind: "fixed" },
+        apiKey: "first-secret",
+      }),
+    );
+    expect(keyed.result).toBe("connected");
+    const openai = (await loadInstanceAppState()).instances.find(
+      (instance) => instance.providerKind === "openai",
+    );
+    await service.setInstancePinned(openai!.id, true);
+    const replaced = await service.connectApiKeyProvider(
+      await authorizedApiRequest(service, {
+        providerKind: "openai",
+        instanceId: openai!.id,
+        userLabel: "Replaced",
+        config: { kind: "fixed" },
+        apiKey: "replacement-secret",
+      }),
+    );
+    expect(replaced.result).toBe("connected");
+    expect(
+      (await loadInstanceAppState()).instances.find(
+        (instance) => instance.id === openai!.id,
+      ),
+    ).toMatchObject({ userLabel: "Replaced", pinned: true });
+
+    await service.disconnectInstance(created!.id);
+    expect(
+      (await loadInstanceAppState()).instances.map(({ id }) => id),
+    ).toEqual([openai!.id]);
+
+    // Connecting again is a new row. Nothing copies the pin onto it.
+    const again = await service.connectBrowserProvider(
+      "chatgpt",
+      await authorizedBrowserIntent(service, "chatgpt"),
+    );
+    expect(again.results[0]?.outcome.kind).toBe("success");
+    const fresh = (await loadInstanceAppState()).instances.find(
+      (instance) => instance.providerKind === "chatgpt",
+    );
+    expect(fresh?.id).not.toBe(created!.id);
+    expect(fresh).not.toHaveProperty("pinned");
+  });
+
   test("permission-only browser connect creates one singleton instance", async () => {
     const collect = vi.fn(async () => success("claude"));
     const service = createProviderService({
@@ -1897,7 +1987,11 @@ describe("generic provider instance service", () => {
     });
 
     describe("with saved sign-ins", () => {
-      function savedSignInService({ unsaveable = false, tabSignedIn = false } = {}) {
+      function savedSignInService({
+        unsaveable = false,
+        tabSignedIn = false,
+        granted = true,
+      } = {}) {
         const browserState: { key: string | undefined; keyCheckFails?: boolean } = {
           key: KEY_A,
         };
@@ -1927,7 +2021,7 @@ describe("generic provider instance service", () => {
           },
         };
         const savedSessionEnvironment: SavedSessionEnvironment = {
-          cookies: async () => cookies,
+          cookies: async () => (granted ? cookies : undefined),
           rules: { updateSessionRules: async () => undefined },
           extensionHost: () => "extension-id",
         };
@@ -2173,12 +2267,49 @@ describe("generic provider instance service", () => {
         ]);
       });
 
-      test("a provider's only connection never gets a saved sign-in", async () => {
-        const { service } = savedSignInService();
+      test("with the cookies permission, accounts stay saved from one to two and back to one", async () => {
+        const { service, signIn } = savedSignInService();
+        await connectChatGpt(service);
+        const [first] = (await loadInstanceAppState()).instances;
+        await expect(readSavedSession(first!.id)).resolves.toMatchObject({
+          cookies: [{ name: "Session", value: "synthetic-a" }],
+        });
+
+        await connectChatGpt(service);
+        signIn(KEY_B);
+        await service.refreshAll("manual_all");
+        const second = (await loadInstanceAppState()).instances.find(
+          ({ accountKey }) => accountKey === KEY_B,
+        );
+        await expect(readSavedSession(first!.id)).resolves.toBeDefined();
+        await expect(readSavedSession(second!.id)).resolves.toMatchObject({
+          cookies: [{ name: "Session", value: "synthetic-b" }],
+        });
+
+        await service.disconnectInstance(second!.id);
+        const [remaining] = (await loadInstanceAppState()).instances;
+        expect(remaining?.id).toBe(first!.id);
+        await expect(readSavedSession(first!.id)).resolves.toMatchObject({
+          cookies: [{ name: "Session", value: "synthetic-a" }],
+        });
+        await expect(readSavedSession(second!.id)).resolves.toBeUndefined();
+      });
+
+      test("without the cookies permission, no sign-in is saved", async () => {
+        const { service } = savedSignInService({ granted: false });
         await connectChatGpt(service);
         await service.refreshAll("manual_all");
         const [only] = (await loadInstanceAppState()).instances;
         await expect(readSavedSession(only!.id)).resolves.toBeUndefined();
+
+        const result = await service.connectBrowserProviderWithSignIn(
+          "chatgpt",
+          await authorizedBrowserIntent(service, "chatgpt"),
+        );
+        expect(result.signIn).toBe("not_saved");
+        const instances = (await loadInstanceAppState()).instances;
+        expect(instances).toHaveLength(1);
+        await expect(readSavedSession(instances[0]!.id)).resolves.toBeUndefined();
       });
 
       test("removing the connection removes its saved sign-in", async () => {
@@ -2272,5 +2403,61 @@ describe("generic provider instance service", () => {
       expect.objectContaining({ interaction: "forbidden" }),
       undefined,
     );
+    const stored = (await loadInstanceAppState()).instances[0]!;
+    expect(stored).not.toHaveProperty("readSource");
+    expect(projectAppViewState(await loadInstanceAppState()).instances[0]).not.toHaveProperty(
+      "readSource",
+    );
+    expect(projectAppViewState(await loadInstanceAppState()).instances[0]).not.toHaveProperty(
+      "savedSignIn",
+    );
+  });
+
+  test("disconnect and delete-all remove a stored login email", async () => {
+    const chatgptEmail = "user@example.test";
+    const cursorEmail = "other@example.test";
+    const chatgpt = "chatgpt:550e8400-e29b-41d4-a716-446655440010" as const;
+    const cursor = "cursor:550e8400-e29b-41d4-a716-446655440011" as const;
+    const record = (
+      id: typeof chatgpt | typeof cursor,
+      providerKind: "chatgpt" | "cursor",
+      loginEmail: string,
+    ): ProviderInstanceRecord => ({
+      id,
+      providerKind,
+      loginEmail,
+      config: { kind: "fixed" },
+      access: "granted",
+      createdAt: NOW,
+      history: [
+        {
+          observedAt: NOW,
+          metrics: [{ type: "quota", metricId: "primary", usedRatio: 0.2 }],
+        },
+      ],
+    });
+    await seed(record(chatgpt, "chatgpt", chatgptEmail));
+    await seed(record(cursor, "cursor", cursorEmail));
+    let permissionPresent = true;
+    vi.mocked(browser.permissions.contains).mockImplementation(
+      async () => permissionPresent as never,
+    );
+    vi.spyOn(browser.permissions, "remove").mockImplementation(async () => {
+      permissionPresent = false;
+      return true as never;
+    });
+    const service = createProviderService({ clock: () => NOW });
+
+    await expect(service.disconnectInstance(chatgpt)).resolves.toMatchObject({
+      localDataDeleted: true,
+    });
+
+    const afterDisconnect = JSON.stringify(await browser.storage.local.get(null));
+    expect(afterDisconnect).not.toContain(chatgptEmail);
+    expect((await connectionRepository.get(cursor))?.loginEmail).toBe(cursorEmail);
+
+    await expect(service.deleteAllLocalData()).resolves.toEqual({ result: "deleted" });
+    expect(JSON.stringify(await browser.storage.local.get(null))).not.toContain(cursorEmail);
+    expect(JSON.stringify(await browser.storage.local.get(null))).not.toContain(chatgptEmail);
   });
 });
