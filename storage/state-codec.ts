@@ -569,6 +569,7 @@ function normalizeAttempt(value: unknown): ProviderAttempt | undefined {
     trigger: value.trigger as ProviderAttempt["trigger"],
     startedAt: value.startedAt,
     finishedAt: value.finishedAt,
+    ...(value.savedCopyRemains === false ? { savedCopyRemains: false as const } : {}),
     outcome,
   };
 }

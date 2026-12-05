@@ -285,7 +285,7 @@ export function ArrangeList({ items, onReorder, onSetHidden }: ArrangeListProps)
                 </button>
                 <ProviderMark providerId={item.providerKind} size="sm" />
                 <span className="arrange-row__label">
-                  {item.label}
+                  <span className="arrange-row__name">{item.label}</span>
                   {item.hidden ? (
                     <span className="arrange-row__hidden">
                       {l10n.t("overview.hiddenMark")}
