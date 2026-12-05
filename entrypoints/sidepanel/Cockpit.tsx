@@ -486,7 +486,10 @@ export function providerView(
     now,
     usagePageUrl: providerPresentation(provider.providerKind).usagePageUrl,
     ...(snapshot?.openDesignState === undefined ? {} : {
-      snapshotNotice: l10n.t(`providers.opendesign.states.${snapshot.openDesignState.coding}`),
+      snapshotNotice: [
+        l10n.t(`providers.opendesign.states.${snapshot.openDesignState.coding}`),
+        snapshot.openDesignState.workspaceTotals === true ? l10n.t("providers.opendesign.workspaceTotals") : undefined,
+      ].filter(Boolean).join(" "),
     }),
   };
 }

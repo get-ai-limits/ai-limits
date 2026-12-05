@@ -56,7 +56,7 @@ describe("V5 instance state codec", () => {
       snapshot: {
         providerKind: "opendesign",
         accountKey,
-        planLabel: "go",
+        planLabel: "free",
         source: "web-session",
         fetchedAt: now,
         metrics: [],
@@ -72,6 +72,14 @@ describe("V5 instance state codec", () => {
     expect(read({ ...instance, snapshot: { ...instance.snapshot!, openDesignState: { coding: "none", extra: true } } })).toBeUndefined();
     expect(read({ ...instance, snapshot: { ...instance.snapshot!, planLabel: "unknown" } })).toBeUndefined();
     expect(read({ ...instance, snapshot: { ...instance.snapshot!, source: "oauth" } })).toBeUndefined();
+  });
+  test("keeps a pending OpenDesign instance but rejects orphaned or unsupported history", () => {
+    const pending = { id: "opendesign:default", providerKind: "opendesign", config: { kind: "fixed" }, access: "granted", createdAt: now, history: [] };
+    const read = (value: unknown): ProviderInstanceRecord | undefined => normalizeInstanceAppState({ version: 5, preferences: {}, instances: [value] }, now).instances[0];
+    expect(read(pending)).toEqual(pending);
+    const history = [{ observedAt: now, metrics: [{ type: "quota", metricId: "coding-7d", usedRatio: 0.2, limit: 1000, cycle: { resetsAt: now + 1000 } }] }];
+    expect(read({ ...pending, history })).toBeUndefined();
+    expect(read({ ...pending, history, accountKey: "b".repeat(64) })).toBeUndefined();
   });
   test("starts with zero instances instead of materializing the catalog", () => {
     expect(createEmptyInstanceAppState()).toEqual({

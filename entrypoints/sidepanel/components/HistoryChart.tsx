@@ -49,18 +49,19 @@ function OpenDesignObservedChart({
     <div className="history-chart">
       <h3 className="history-chart__title">{metric.label}</h3>
       <p className="history-chart__status">{l10n.t("history.openDesignObserved")}</p>
-      <div className="history-chart__canvas" role="img" aria-label={l10n.t("history.openDesignSummary", {
-        label: metric.label,
-        count: points.length,
-      })}>
+      <div className="history-chart__canvas">
         <svg className="history-chart__svg" viewBox={`0 0 ${VIEWBOX_WIDTH} ${VIEWBOX_HEIGHT}`} aria-hidden="true">
           <line className="history-chart__axis" x1={PLOT_LEFT} x2={PLOT_RIGHT} y1={PLOT_BOTTOM} y2={PLOT_BOTTOM} />
-          {points.length > 1 ? <polyline className="history-chart__line" points={points.map((point) =>
-            `${timeX(point.at, rangeStart, now)},${valueY(point.used * 100, mode)}`,
-          ).join(" ")} fill="none" /> : null}
           {points.map((point) => <circle key={point.at} className="history-chart__dot"
             cx={timeX(point.at, rangeStart, now)} cy={valueY(point.used * 100, mode)} r="3" />)}
         </svg>
+        <ul className="sr-only" aria-label={l10n.t("history.openDesignSummary", { label: metric.label, count: points.length })}>
+          {points.map((point) => <li key={point.at}>{l10n.t("history.openDesignPoint", {
+            when: formatDateTime(point.at),
+            percent: wholePercent(mode === "used" ? point.used * 100 : 100 - point.used * 100),
+            mode: localizeDisplayModeCompact(mode),
+          })}</li>)}
+        </ul>
       </div>
       <p className="illustrative-note">{latest
         ? l10n.t("history.openDesignLatest", { when: formatDateTime(latest.at) })
@@ -524,6 +525,25 @@ export function HistoryChart({
   now,
   rangeHours,
 }: HistoryChartProps) {
+  if (providerKind === "opendesign") {
+    const metric = metrics.find((item) => item.id === metricId) ?? metrics[0];
+    return metric
+      ? <OpenDesignObservedChart metric={metric} history={history} mode={mode} now={now} rangeHours={rangeHours ?? 30 * 24} />
+      : null;
+  }
+  return <StockHistoryChart {...{ providerName, providerKind, mode, metrics, metricId, history, now, rangeHours }} />;
+}
+
+function StockHistoryChart({
+  providerName,
+  providerKind,
+  mode,
+  metrics,
+  metricId,
+  history,
+  now,
+  rangeHours,
+}: HistoryChartProps) {
   const summaryId = useId();
   const infoId = useId();
   const chartRef = useRef<HTMLDivElement>(null);
@@ -563,12 +583,6 @@ export function HistoryChart({
   const hours = rangeHours ?? 30 * 24;
   const rangeEnd = now;
   const rangeStart = now - hours * 60 * 60 * 1_000;
-
-  if (providerKind === "opendesign") {
-    return metric
-      ? <OpenDesignObservedChart metric={metric} history={history} mode={mode} now={now} rangeHours={hours} />
-      : null;
-  }
 
   const model = useMemo(() => {
     if (!metric) return undefined;

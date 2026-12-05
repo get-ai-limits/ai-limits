@@ -3,12 +3,24 @@ import { describe, expect, test } from "vitest";
 import type { InstanceAppState } from "../domain/model";
 import { parseAppViewState, parseRefreshReport } from "../domain/public-protocol";
 import { projectAppViewState, projectRefreshReport } from "./view-state";
+import { normalizeInstanceAppState } from "../storage/state-codec";
 
 describe("public app view state", () => {
+  test("reloads a failed first OpenDesign Connect and accepts a successful retry", () => {
+    const failed = { id: "opendesign:default", providerKind: "opendesign", config: { kind: "fixed" }, access: "granted", createdAt: 1, history: [], lastAttempt: { trigger: "connect", startedAt: 1, finishedAt: 2, outcome: { kind: "failure", category: "signed_out" } } };
+    const reloaded = normalizeInstanceAppState({ version: 5, preferences: {}, instances: [failed] }, 2);
+    expect(reloaded.instances).toHaveLength(1);
+    expect(() => parseAppViewState(projectAppViewState(reloaded))).not.toThrow();
+    const accountKey = "a".repeat(64);
+    const retried = { ...reloaded.instances[0]!, accountKey, history: [], snapshot: { providerKind: "opendesign" as const, accountKey, source: "web-session" as const, fetchedAt: 3, planLabel: "free", metrics: [], openDesignState: { coding: "none" as const, workspaceType: "personal" as const } } };
+    const retryReload = normalizeInstanceAppState({ version: 5, preferences: {}, instances: [retried] }, 3);
+    expect(() => parseAppViewState(projectAppViewState(retryReload))).not.toThrow();
+    expect(retryReload.instances[0]?.snapshot?.accountKey).toBe(accountKey);
+  });
   test("projects and defensively copies OpenDesign DTOs without the account key", () => {
     const snapshot = {
       providerKind: "opendesign" as const, accountKey: "a".repeat(64), source: "web-session" as const,
-      fetchedAt: 2, planLabel: "go", metrics: [], openDesignState: { coding: "none" as const, workspaceType: "personal" as const },
+      fetchedAt: 2, planLabel: "free", metrics: [], openDesignState: { coding: "none" as const, workspaceType: "personal" as const },
     };
     const view = projectAppViewState({ version: 5, preferences: { displayMode: "used", autoRefresh: true, hideExhausted: false }, instances: [{ id: "opendesign:default", providerKind: "opendesign", config: { kind: "fixed" }, access: "granted", createdAt: 1, history: [], accountKey: "a".repeat(64), snapshot }] });
     expect(() => parseAppViewState(view)).not.toThrow();

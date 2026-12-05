@@ -386,12 +386,13 @@ export function normalizeUsageSnapshot(
   const detailTables = normalizeDetailTables(value.detailTables);
   if (value.detailTables !== undefined && detailTables === undefined) return undefined;
   const openDesignState = copyOpenDesignState(
-    isRecord(value.openDesignState) &&
-    Object.keys(value.openDesignState).every((key) => key === "coding" || key === "workspaceType") &&
+    providerKind === "opendesign" && isRecord(value.openDesignState) &&
+    Object.keys(value.openDesignState).every((key) => key === "coding" || key === "workspaceType" || key === "workspaceTotals") &&
     ["reported", "partial", "none", "unavailable"].includes(value.openDesignState.coding as string) &&
     (value.openDesignState.workspaceType === undefined ||
       value.openDesignState.workspaceType === "personal" ||
-      value.openDesignState.workspaceType === "team")
+      value.openDesignState.workspaceType === "team") &&
+    (value.openDesignState.workspaceTotals === undefined || value.openDesignState.workspaceTotals === true)
       ? value.openDesignState as unknown as UsageSnapshot["openDesignState"]
       : undefined,
   );
@@ -411,7 +412,7 @@ export function normalizeUsageSnapshot(
       : {}),
     ...(openDesignState === undefined ? {} : { openDesignState }),
   };
-  return hasValidOpenDesignSnapshot(snapshot, true) ? snapshot : undefined;
+  return hasValidOpenDesignSnapshot(snapshot, true, Object.hasOwn(value, "openDesignState")) ? snapshot : undefined;
 }
 
 function normalizeHistorySample(value: unknown): MetricHistorySample | undefined {
@@ -603,6 +604,18 @@ function normalizeInstance(
     (!snapshot || !isAccountKey(value.accountKey) || value.accountKey !== snapshot.accountKey)) {
     return undefined;
   }
+  const history = normalizeHistory(value.history, now);
+  if (value.providerKind === "opendesign" && Array.isArray(value.history) && value.history.length > 0 && history.length === 0) return undefined;
+  if (value.providerKind === "opendesign" && history.length > 0) {
+    if (!snapshot || !isAccountKey(value.accountKey) || value.accountKey !== snapshot.accountKey) return undefined;
+    if (history.some((observation) => observation.metrics.some((metric) =>
+      (metric.metricId !== "coding-5h" && metric.metricId !== "coding-7d") ||
+      (metric.metricId === "coding-5h" && metric.cycle !== undefined) ||
+      (metric.metricId === "coding-7d" && metric.cycle !== undefined && metric.cycle.startedAt !== undefined &&
+        (metric.cycle.resetsAt === undefined || metric.cycle.resetsAt - metric.cycle.startedAt !== 604800000))
+    ))) return undefined;
+  }
+  if (value.providerKind === "opendesign" && snapshot === undefined && isAccountKey(value.accountKey)) return undefined;
   const lastAttempt = normalizeAttempt(value.lastAttempt);
   const userLabel =
     typeof value.userLabel === "string" &&
@@ -621,7 +634,7 @@ function normalizeInstance(
       : {}),
     access: value.access,
     createdAt: value.createdAt,
-    history: normalizeHistory(value.history, now),
+    history,
     ...(snapshot === undefined ? {} : { snapshot }),
     ...(isAccountKey(value.accountKey) ? { accountKey: value.accountKey } : {}),
     ...(lastAttempt === undefined ? {} : { lastAttempt }),

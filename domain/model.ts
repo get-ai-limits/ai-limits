@@ -184,6 +184,7 @@ export interface UsageSnapshot {
 export interface OpenDesignState {
   coding: "reported" | "partial" | "none" | "unavailable";
   workspaceType?: "personal" | "team";
+  workspaceTotals?: true;
 }
 
 const OPEN_DESIGN_PERSONAL_TIERS = new Set(["free", "go", "plus", "pro", "max"]);
@@ -203,6 +204,7 @@ export function copyOpenDesignState(
         ...(state.workspaceType === undefined
           ? {}
           : { workspaceType: state.workspaceType }),
+        ...(state.workspaceTotals === true ? { workspaceTotals: true } : {}),
       }
     : undefined;
 }
@@ -210,9 +212,10 @@ export function copyOpenDesignState(
 export function hasValidOpenDesignSnapshot(
   snapshot: UsageSnapshot,
   requireAccountKey = false,
+  openDesignStatePresent = true,
 ): boolean {
   if (snapshot.providerKind !== "opendesign") {
-    return snapshot.openDesignState === undefined && snapshot.metrics.length > 0;
+    return !openDesignStatePresent && snapshot.metrics.length > 0;
   }
   if (
     snapshot.source !== "web-session" ||
@@ -229,7 +232,8 @@ export function hasValidOpenDesignSnapshot(
     (state.workspaceType !== undefined &&
       state.workspaceType !== "personal" &&
       state.workspaceType !== "team") ||
-    !Object.keys(state).every((key) => key === "coding" || key === "workspaceType")
+    (state.workspaceTotals !== undefined && (state.workspaceTotals !== true || state.workspaceType !== "team")) ||
+    !Object.keys(state).every((key) => key === "coding" || key === "workspaceType" || key === "workspaceTotals")
   ) {
     return false;
   }
@@ -237,6 +241,9 @@ export function hasValidOpenDesignSnapshot(
     ? OPEN_DESIGN_TEAM_TIERS
     : OPEN_DESIGN_PERSONAL_TIERS;
   if (snapshot.planLabel !== undefined && !tiers.has(snapshot.planLabel)) return false;
+  if (state.coding === "reported" && snapshot.planLabel === "free") return false;
+  if (state.coding === "partial" && snapshot.planLabel === "free") return false;
+  if (state.coding === "none" && snapshot.planLabel !== "free") return false;
   const quotas = snapshot.metrics.filter((metric) => metric.type === "quota");
   const grants = snapshot.metrics.filter((metric) => metric.type === "balance");
   if (quotas.length + grants.length !== snapshot.metrics.length) return false;
@@ -247,6 +254,7 @@ export function hasValidOpenDesignSnapshot(
       metric.scope !== "product" ||
       metric.unit !== "credits" ||
       metric.observedAt !== undefined ||
+      ((metric.id === "coding-5h" && cycle !== undefined) ||
       (cycle !== undefined &&
         ((cycle.cadence !== undefined && cycle.cadence !== "rolling") ||
         (cycle.durationMs !== undefined &&
@@ -258,7 +266,7 @@ export function hasValidOpenDesignSnapshot(
         (cycle.startedAt !== undefined && cycle.resetsAt !== undefined &&
           (cycle.startedAt >= cycle.resetsAt ||
             cycle.resetsAt - cycle.startedAt !==
-              (metric.id === "coding-5h" ? 18_000_000 : 604_800_000))))) ||
+              (metric.id === "coding-5h" ? 18_000_000 : 604_800_000)))))) ||
       !Number.isFinite(metric.usedRatio) ||
       metric.usedRatio < 0 ||
       metric.usedRatio > 1 ||
@@ -273,24 +281,7 @@ export function hasValidOpenDesignSnapshot(
     }
   }
   if (new Set(quotas.map((metric) => metric.id)).size !== quotas.length) return false;
-  for (const metric of grants) {
-    if (
-      metric.id !== "top-model-credits" ||
-      metric.scope !== "product" ||
-      metric.unit !== "USD" ||
-      metric.observedAt !== undefined ||
-      !Number.isFinite(metric.value) ||
-      metric.value < 0 ||
-      metric.cycle?.cadence !== "calendar" ||
-      metric.cycle.startedAt === undefined ||
-      metric.cycle.resetsAt === undefined ||
-      !(metric.cycle.startedAt <= snapshot.fetchedAt &&
-        snapshot.fetchedAt < metric.cycle.resetsAt)
-    ) {
-      return false;
-    }
-  }
-  if (grants.length > 1) return false;
+  if (grants.length > 0) return false;
   if (
     snapshot.usageGroups !== undefined &&
     (snapshot.usageGroups.length !== 1 ||
@@ -307,8 +298,7 @@ export function hasValidOpenDesignSnapshot(
   if (state.coding === "reported" || state.coding === "partial") {
     return quotas.length > 0;
   }
-  return quotas.length === 0 &&
-    (state.coding === "none" || snapshot.planLabel !== undefined || grants.length > 0);
+  return quotas.length === 0 && snapshot.planLabel !== undefined;
 }
 
 export type MetricHistorySample =

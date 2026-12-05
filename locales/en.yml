@@ -195,6 +195,7 @@ history:
   openDesignObserved: Observed readings only. No reset or pace is projected.
   openDesignSummary: "{label}: {count} observed readings."
   openDesignLatest: "Last observed {when}."
+  openDesignPoint: "{when}: {percent}% {mode}."
   unavailableScreen: History unavailable
   unavailableTitle: History unavailable
   unavailableSubtitle: No current quota metric is available
@@ -1084,6 +1085,7 @@ providers:
       partial: Some Coding Plan windows could not be read. Only verified windows are shown.
       none: No Coding Plan quota reported.
       unavailable: Coding Plan limits unavailable. Select your workspace on OpenDesign and refresh.
+    workspaceTotals: Shared workspace totals, not your individual usage.
 
 accessibility:
   refreshProvider: "Refresh {provider}"
