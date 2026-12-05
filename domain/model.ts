@@ -53,6 +53,14 @@ export interface ProviderInstanceRecord {
    * disconnected and when all local data is deleted. Never sent anywhere.
    */
   savedSignInEnds?: number[];
+  /**
+   * An ending was already counted for the current stretch with no copy.
+   * Set only when an ending is appended. Cleared by a successful read, by
+   * an attempt that still has a copy, and when the account is cleared.
+   * An attempt that does not know about the copy leaves it unchanged.
+   * Internal. Never projected.
+   */
+  savedSignInEndReported?: true;
 }
 
 export interface InstanceAppState {
@@ -296,12 +304,6 @@ export interface ProviderAttempt {
   trigger: RefreshTrigger;
   startedAt: number;
   finishedAt: number;
-  /**
-   * False when this attempt itself left no usable saved copy. Absent means
-   * the attempt kept a copy, which is also how attempts recorded before this
-   * flag existed are read. Used only to tell a real ending from a repeat.
-   */
-  savedCopyRemains?: false;
   outcome:
     | { kind: "success" }
     | { kind: "deferred"; reason: DeferredReason; retryAt?: number }
