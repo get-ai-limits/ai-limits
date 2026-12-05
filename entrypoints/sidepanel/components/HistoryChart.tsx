@@ -55,7 +55,7 @@ function OpenDesignObservedChart({
           {points.map((point) => <circle key={point.at} className="history-chart__dot"
             cx={timeX(point.at, rangeStart, now)} cy={valueY(point.used * 100, mode)} r="3" />)}
         </svg>
-        <ul className="sr-only" aria-label={l10n.t("history.openDesignSummary", { label: metric.label, count: points.length })}>
+        <ul className="visually-hidden" aria-label={l10n.t("history.openDesignSummary", { label: metric.label, count: points.length })}>
           {points.map((point) => <li key={point.at}>{l10n.t("history.openDesignPoint", {
             when: formatDateTime(point.at),
             percent: wholePercent(mode === "used" ? point.used * 100 : 100 - point.used * 100),

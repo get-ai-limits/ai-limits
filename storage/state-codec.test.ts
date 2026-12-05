@@ -72,6 +72,14 @@ describe("V5 instance state codec", () => {
     expect(read({ ...instance, snapshot: { ...instance.snapshot!, openDesignState: { coding: "none", extra: true } } })).toBeUndefined();
     expect(read({ ...instance, snapshot: { ...instance.snapshot!, planLabel: "unknown" } })).toBeUndefined();
     expect(read({ ...instance, snapshot: { ...instance.snapshot!, source: "oauth" } })).toBeUndefined();
+    expect(read({ ...instance, snapshot: { ...instance.snapshot!, planLabel: "go" } })).toMatchObject({ snapshot: { planLabel: "go", openDesignState: { coding: "none" } } });
+    const paidMeter = { type: "quota", id: "coding-7d", label: "7-day", scope: "product", unit: "credits", usedRatio: 0.2 };
+    expect(read({ ...instance, snapshot: { ...instance.snapshot!, metrics: [paidMeter], openDesignState: { coding: "reported" } } })).toBeUndefined();
+    const agedHistory = [{ observedAt: now - 40 * day, metrics: [{ type: "quota", metricId: "coding-7d", usedRatio: 0.2, limit: 1000, cycle: { resetsAt: now - 39 * day } }] }];
+    expect(read({ ...instance, history: agedHistory })).toEqual(instance);
+    expect(read({ ...instance, history: agedHistory, accountKey: "b".repeat(64) })).toBeUndefined();
+    const { accountKey: _accountKey, snapshot: _snapshot, ...unbound } = instance;
+    expect(read({ ...unbound, history: agedHistory })).toBeUndefined();
   });
   test("keeps a pending OpenDesign instance but rejects orphaned or unsupported history", () => {
     const pending = { id: "opendesign:default", providerKind: "opendesign", config: { kind: "fixed" }, access: "granted", createdAt: now, history: [] };

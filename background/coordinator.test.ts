@@ -5,6 +5,7 @@ import type {
   ProviderInstanceRecord,
 } from "../domain/model";
 import type { CollectionResult, ProviderPackage } from "../providers/types";
+import { parseAppViewState, parseRefreshReport } from "../domain/public-protocol";
 import {
   connectionRepository,
   loadInstanceAppState,
@@ -15,7 +16,7 @@ import {
   commitProviderOutcome,
   refreshProviderInstance,
 } from "./coordinator";
-import { projectAppViewState } from "./view-state";
+import { projectAppViewState, projectRefreshReport } from "./view-state";
 
 const NOW = Date.parse("2030-04-15T12:00:00.000Z");
 const FIRST = "newapi:550e8400-e29b-41d4-a716-446655440000";
@@ -99,6 +100,30 @@ describe("instance coordinator", () => {
     expect(result.outcome.kind === "success" && result.outcome.snapshot.fetchedAt).toBe(NOW + 10);
     const commit = applyCollectedOutcome(selected, result.outcome, "manual_provider", NOW, NOW + 10);
     expect(commit.history).toEqual([]);
+  });
+  test("preserves a paid explicit empty OpenDesign result through collection and public decoding", async () => {
+    const selected: ProviderInstanceRecord = {
+      ...instance(FIRST), providerKind: "opendesign", config: { kind: "fixed" },
+      accountKey: "a".repeat(64),
+      snapshot: {
+        providerKind: "opendesign", accountKey: "a".repeat(64), source: "web-session",
+        fetchedAt: NOW - 1, planLabel: "go", metrics: [], openDesignState: { coding: "unavailable" },
+      },
+    };
+    const collect = vi.fn(async (): Promise<CollectionResult> => ({ ok: true, snapshot: {
+      providerKind: "opendesign", accountKey: "a".repeat(64), source: "web-session", fetchedAt: NOW,
+      planLabel: "go", metrics: [], openDesignState: { coding: "none" },
+    } }));
+    const result = await collectProviderOutcome({ ...providerPackage(collect), kind: "opendesign" }, selected, services(), "manual_provider", undefined, () => NOW);
+    expect(result.outcome.kind).toBe("success");
+    const commit = applyCollectedOutcome(selected, result.outcome, "manual_provider", NOW, NOW);
+    expect(commit.snapshot).toMatchObject({ planLabel: "go", metrics: [], openDesignState: { coding: "none" } });
+    if (result.outcome.kind !== "success") throw new Error("Expected successful collection");
+    const report = projectRefreshReport({ trigger: "manual_provider", startedAt: NOW, finishedAt: NOW, results: [{ instanceId: "opendesign:default", outcome: { kind: "success", snapshot: result.outcome.snapshot } }] });
+    expect(parseRefreshReport(report).results[0]?.outcome).toMatchObject({ snapshot: { planLabel: "go", openDesignState: { coding: "none" } } });
+    const committed = { ...commit, id: "opendesign:default" as const };
+    const view = projectAppViewState({ version: 5, preferences: { displayMode: "used", autoRefresh: true, hideExhausted: false }, instances: [committed] });
+    expect(parseAppViewState(view).instances[0]?.snapshot).toMatchObject({ planLabel: "go", openDesignState: { coding: "none" } });
   });
   test("delegates through the package with the selected instance and credential", async () => {
     const selected = instance(FIRST);

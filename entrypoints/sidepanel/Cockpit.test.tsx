@@ -241,7 +241,7 @@ describe("Cockpit", () => {
       id: "opendesign:default", providerKind: "opendesign", access: "granted", createdAt: NOW, history: [],
       snapshot: {
         providerKind: "opendesign" as const, source: "web-session" as const, fetchedAt: NOW,
-        planLabel: "free", metrics: [], openDesignState: { coding: "none" as const },
+        planLabel: "go", metrics: [], openDesignState: { coding: "none" as const },
       },
     };
     renderCockpit({ ...state, instances: [instance] });
@@ -250,7 +250,7 @@ describe("Cockpit", () => {
     fireEvent.click(screen.getByRole("button", { name: "Open OpenDesign details" }));
     expect(screen.getByText("No Coding Plan quota reported.")).toBeVisible();
   });
-  it("labels shared team member readings as workspace totals in English and Chinese", () => {
+  it("labels shared team non-owner readings as workspace totals in English and Chinese", () => {
     const state = createEmptyFixtureState();
     const instance: ProviderInstanceView = { id: "opendesign:default", providerKind: "opendesign", access: "granted", createdAt: NOW, history: [], snapshot: { providerKind: "opendesign", source: "web-session", fetchedAt: NOW, planLabel: "team_pro", metrics: [], openDesignState: { coding: "unavailable", workspaceType: "team", workspaceTotals: true } } };
     renderCockpit({ ...state, instances: [instance] });

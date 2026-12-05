@@ -53,6 +53,9 @@ describe("public side-panel protocol", () => {
     const parsedReport = parseRefreshReport(report);
     expect(parsedReport.results[0]?.outcome).toMatchObject({ snapshot: { openDesignState: { coding: "none" } } });
     expect(JSON.stringify(state)).not.toContain("accountKey");
+    const paidEmpty = { ...openDesignSnapshot, planLabel: "go" };
+    expect(parseAppViewState(openDesignState(paidEmpty)).instances[0]?.snapshot).toMatchObject({ planLabel: "go", metrics: [], openDesignState: { coding: "none" } });
+    expect(parseRefreshReport({ ...report, results: [{ instanceId: "opendesign:default", outcome: { kind: "success", snapshot: paidEmpty } }] }).results[0]?.outcome).toMatchObject({ snapshot: { planLabel: "go", metrics: [], openDesignState: { coding: "none" } } });
   });
   test("accepts a pending OpenDesign connection and rejects orphaned public history", () => {
     const pending = { preferences: { displayMode: "used", autoRefresh: true, hideExhausted: false }, providers, instances: [{ id: "opendesign:default", providerKind: "opendesign", access: "granted", createdAt: 1, history: [] }] };
@@ -65,12 +68,16 @@ describe("public side-panel protocol", () => {
     { ...openDesignSnapshot, openDesignState: { coding: "none", extra: true } },
     { ...openDesignSnapshot, source: "oauth" },
     { ...openDesignSnapshot, planLabel: "unknown" },
-    { ...openDesignSnapshot, planLabel: "go" },
     { ...openDesignSnapshot, planLabel: undefined },
     { ...openDesignSnapshot, metrics: [{ type: "quota", id: "coding-5h", label: "5-hour", scope: "product", unit: "credits", usedRatio: 0.1, cycle: { cadence: "rolling", durationMs: 18000000 } }], openDesignState: { coding: "reported" } },
     { ...openDesignSnapshot, metrics: [{ type: "balance", id: "top-model-credits", label: "Top Model", scope: "product", unit: "USD", value: 1 }], openDesignState: { coding: "reported" } },
   ])("rejects invalid OpenDesign public snapshots", (snapshot) => {
     expect(() => parseAppViewState(openDesignState(snapshot))).toThrow();
+  });
+  test("rejects paid meters with a Free tier at both public entry points", () => {
+    const snapshot = { ...openDesignSnapshot, metrics: [{ type: "quota", id: "coding-7d", label: "7-day", scope: "product", unit: "credits", usedRatio: 0.2 }], openDesignState: { coding: "reported" } };
+    expect(() => parseAppViewState(openDesignState(snapshot))).toThrow();
+    expect(() => parseRefreshReport({ trigger: "manual_provider", startedAt: 1, finishedAt: 2, results: [{ instanceId: "opendesign:default", outcome: { kind: "success", snapshot } }] })).toThrow();
   });
   test.each(providers.filter((provider) => provider.providerKind !== "opendesign"))(
     "rejects empty and OpenDesign-state snapshots for $providerKind",

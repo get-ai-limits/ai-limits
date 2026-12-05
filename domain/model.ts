@@ -243,7 +243,6 @@ export function hasValidOpenDesignSnapshot(
   if (snapshot.planLabel !== undefined && !tiers.has(snapshot.planLabel)) return false;
   if (state.coding === "reported" && snapshot.planLabel === "free") return false;
   if (state.coding === "partial" && snapshot.planLabel === "free") return false;
-  if (state.coding === "none" && snapshot.planLabel !== "free") return false;
   const quotas = snapshot.metrics.filter((metric) => metric.type === "quota");
   const grants = snapshot.metrics.filter((metric) => metric.type === "balance");
   if (quotas.length + grants.length !== snapshot.metrics.length) return false;

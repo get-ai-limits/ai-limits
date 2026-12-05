@@ -88,6 +88,7 @@ describe("HistoryChart", () => {
     expect(screen.getAllByRole("listitem")).toHaveLength(2);
     expect(screen.getByText(/90% used/)).toBeInTheDocument();
     expect(screen.getByText(/10% used/)).toBeInTheDocument();
+    expect(screen.getByRole("list", { name: /7-day Coding Plan/ })).toHaveClass("visually-hidden");
   });
   it("draws a line and area for a wide window, solid where values match", () => {
     vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(460);

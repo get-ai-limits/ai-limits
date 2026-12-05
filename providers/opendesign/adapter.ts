@@ -14,8 +14,6 @@ const API_BASE = "https://amr-api.open-design.ai/api/v1";
 const SEVEN_DAYS = 7 * 24 * 60 * 60 * 1_000;
 
 async function healthForResponse(response: Response, now: number): Promise<ProviderHealth> {
-  if (response.status === 401) return { kind: "signed_out" };
-  if (response.headers.get("cf-mitigated") === "challenge") return { kind: "challenge_blocked" };
   if (response.status === 429) {
     const hints: number[] = [];
     const header = response.headers.get("retry-after")?.trim();
@@ -30,6 +28,11 @@ async function healthForResponse(response: Response, now: number): Promise<Provi
       if (Number.isSafeInteger(deadline) && deadline <= now + 86_400_000) hints.push(deadline);
     }
     return { kind: "temporary_error", ...(hints.length ? { retryAt: Math.max(...hints) } : {}) };
+  }
+  if (response.status === 401) return { kind: "signed_out" };
+  if (response.status === 404 || response.status === 410) return { kind: "provider_changed" };
+  if ((response.status === 403 || response.status === 503) && response.headers.get("cf-mitigated") === "challenge") {
+    return { kind: "challenge_blocked" };
   }
   if (response.status === 403 || response.status === 503) {
     const text = await boundedText(response);
@@ -46,12 +49,13 @@ async function healthForResponse(response: Response, now: number): Promise<Provi
 async function healthForChallenge(response: Response): Promise<boolean> {
   if (response.headers.get("cf-mitigated") === "challenge") return true;
   if (isJsonResponse(response)) return false;
-  const text = await boundedText(response.clone());
+  const text = await boundedText(response);
   return /just a moment|verify you are human|cf-chl|turnstile/i.test(text ?? "");
 }
 
 function isJsonResponse(response: Response): boolean {
-  return response.headers.get("content-type")?.toLowerCase().startsWith("application/json") ?? false;
+  const contentType = response.headers.get("content-type")?.toLowerCase().split(";", 1)[0]?.trim();
+  return contentType === "application/json" || contentType === "application/problem+json";
 }
 
 async function boundedText(response: Response): Promise<string | undefined> {
@@ -199,7 +203,7 @@ async function collectOpenDesign({ fetch: injectedFetch, now, signal }: Collecti
             source: "web-session",
             fetchedAt: now,
             metrics: [],
-            openDesignState: { coding: "unavailable", workspaceType, ...(workspaceType === "team" && context.data.role === "member" ? { workspaceTotals: true as const } : {}) },
+            openDesignState: { coding: "unavailable", workspaceType, ...(workspaceType === "team" && context.data.role !== "owner" ? { workspaceTotals: true as const } : {}) },
           } }
         : { ok: false, health: { kind: "provider_changed" } };
     }
@@ -235,13 +239,8 @@ async function collectOpenDesign({ fetch: injectedFetch, now, signal }: Collecti
       ? planLabel
       : undefined;
     if (planLabel !== undefined && allowlistedPlan === undefined) return { ok: false, health: { kind: "provider_changed" } };
-    if (snapshot.data.plan?.tier === "free" && byKind.size > 0) return { ok: false, health: { kind: "provider_changed" } };
-    if (metrics.length === 0 && invalid === 0 && windowRows.length === 0 && allowlistedPlan === undefined) {
-      return { ok: false, health: { kind: "provider_changed" } };
-    }
-    if (windowRows.length > 0 && (invalid + metrics.length !== windowRows.length) && metrics.length === 0 && !allowlistedPlan) {
-      return { ok: false, health: { kind: "provider_changed" } };
-    }
+    if (allowlistedPlan === "free" && byKind.size > 0) return { ok: false, health: { kind: "provider_changed" } };
+    if (metrics.length === 0 && allowlistedPlan === undefined) return { ok: false, health: { kind: "provider_changed" } };
     const coding = metrics.length > 0
       ? invalid > 0 || metrics.length !== windowRows.length ? "partial" : "reported"
       : invalid > 0 || windowRows.length > 0
@@ -259,7 +258,7 @@ async function collectOpenDesign({ fetch: injectedFetch, now, signal }: Collecti
         fetchedAt: now,
         metrics,
         ...(metrics.length > 0 ? { usageGroups: [{ id: "coding-plan", label: "Coding Plan", metricIds: metrics.map((metric) => metric.id) }] } : {}),
-        openDesignState: { coding, workspaceType, ...(workspaceType === "team" && context.data.role === "member" ? { workspaceTotals: true as const } : {}) },
+        openDesignState: { coding, workspaceType, ...(workspaceType === "team" && context.data.role !== "owner" ? { workspaceTotals: true as const } : {}) },
       },
     };
   } catch {

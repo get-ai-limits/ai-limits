@@ -605,7 +605,8 @@ function normalizeInstance(
     return undefined;
   }
   const history = normalizeHistory(value.history, now);
-  if (value.providerKind === "opendesign" && Array.isArray(value.history) && value.history.length > 0 && history.length === 0) return undefined;
+  if (value.providerKind === "opendesign" && Array.isArray(value.history) && value.history.length > 0 && history.length === 0 &&
+    (!snapshot || !isAccountKey(value.accountKey) || value.accountKey !== snapshot.accountKey)) return undefined;
   if (value.providerKind === "opendesign" && history.length > 0) {
     if (!snapshot || !isAccountKey(value.accountKey) || value.accountKey !== snapshot.accountKey) return undefined;
     if (history.some((observation) => observation.metrics.some((metric) =>
