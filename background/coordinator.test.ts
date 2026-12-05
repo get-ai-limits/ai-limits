@@ -997,4 +997,72 @@ describe("instance coordinator", () => {
     expect(view.instances.find((item) => item.id === cursor)?.savedSignInEnds).toBe(1);
     expect(JSON.stringify(view)).not.toContain("savedSignInEndReported");
   });
+
+  test("an ending appended at the 512 cap sets the flag and a repeat does not evict another", async () => {
+    const cursor = "cursor:550e8400-e29b-41d4-a716-446655440000" as const;
+    // The refresh is clocked at the fixture, so the filled window has to be
+    // inside 30 days of that clock. A future timestamp still survives the
+    // repository's own write clock.
+    const oldest = NOW - 20 * 24 * 60 * 60 * 1_000;
+    const filled = Array.from({ length: 512 }, (_, index) => oldest + index);
+    await connectionRepository.create({
+      id: cursor,
+      providerKind: "cursor",
+      config: { kind: "fixed" },
+      access: "granted",
+      createdAt: oldest,
+      history: [],
+      readSource: "saved",
+      savedSignInEnds: filled,
+    });
+    const gone: ProviderPackage = {
+      ...providerPackage(async () => ({
+        ok: false,
+        health: { kind: "signed_out" },
+        savedCopyRemains: false,
+      })),
+      kind: "cursor",
+      cardinality: "multiple",
+      credentialKind: "none",
+      configKind: "fixed",
+      normalizeConfig: () => ({ kind: "fixed" }),
+    };
+
+    const seeded = (await connectionRepository.get(cursor))!;
+    expect(seeded.savedSignInEnds).toHaveLength(512);
+    await refreshProviderInstance(
+      gone,
+      seeded,
+      services(),
+      "scheduled",
+      () => true,
+      undefined,
+      () => NOW + 1,
+    );
+    const first = (await connectionRepository.get(cursor))!;
+    expect(first.savedSignInEnds).toHaveLength(512);
+    expect(first.savedSignInEnds).toContain(NOW + 1);
+    expect(first.savedSignInEnds).not.toContain(oldest);
+    expect(first.savedSignInEndReported).toBe(true);
+
+    const reloaded = (await loadInstanceAppState()).instances.find(
+      (item) => item.id === cursor,
+    );
+    expect(reloaded?.savedSignInEnds).toEqual(first.savedSignInEnds);
+    expect(reloaded?.savedSignInEndReported).toBe(true);
+
+    await refreshProviderInstance(
+      gone,
+      (await connectionRepository.get(cursor))!,
+      services(),
+      "scheduled",
+      () => true,
+      undefined,
+      () => NOW + 2,
+    );
+    const repeated = (await connectionRepository.get(cursor))!;
+    expect(repeated.savedSignInEnds).toEqual(first.savedSignInEnds);
+    expect(repeated.savedSignInEnds).not.toContain(NOW + 2);
+    expect(repeated.savedSignInEndReported).toBe(true);
+  });
 });

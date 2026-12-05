@@ -16,8 +16,7 @@ import {
 } from "../domain/model";
 import {
   nextSavedSignInEndReported,
-  nextSavedSignInEnds,
-  pruneSavedSignInEnds,
+  recordSavedSignInEnding,
   type SavedCopyState,
 } from "../domain/saved-sign-in-ends";
 import { normalizeUsageSnapshot } from "../storage/state-codec";
@@ -243,15 +242,12 @@ function applyOutcome(
 ): ProviderInstanceRecord {
   const lastAttempt = attemptFor(trigger, startedAt, finishedAt, outcome);
   if (!lastAttempt) return instance;
-  const savedSignInEnds = nextSavedSignInEnds(
+  const { ends: savedSignInEnds, counted } = recordSavedSignInEnding(
     instance,
     outcome,
     finishedAt,
     savedCopyRemains,
   );
-  const alreadyKept =
-    pruneSavedSignInEnds(instance.savedSignInEnds, finishedAt)?.length ?? 0;
-  const counted = (savedSignInEnds?.length ?? 0) > alreadyKept;
   const savedSignInEndReported = nextSavedSignInEndReported(
     instance,
     outcome,

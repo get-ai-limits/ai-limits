@@ -79,6 +79,31 @@ export function nextSavedSignInEndReported(
   return instance.savedSignInEndReported === true ? true : undefined;
 }
 
+/**
+ * The account's ends after this refresh, and whether this refresh itself
+ * appended one. `counted` is that decision, including when the append evicts
+ * the oldest entry because the window is already full. A full window does
+ * not change length, so length is not evidence that an ending was recorded.
+ */
+export function recordSavedSignInEnding(
+  instance: Pick<
+    ProviderInstanceRecord,
+    "readSource" | "savedSignInEnds" | "savedSignInEndReported"
+  >,
+  outcome: ProviderRefreshOutcome,
+  finishedAt: number,
+  savedCopyRemains: SavedCopyState,
+): { ends: number[] | undefined; counted: boolean } {
+  const pruned = pruneSavedSignInEnds(instance.savedSignInEnds, finishedAt);
+  const counted = savedSignInEnded(instance, outcome, savedCopyRemains);
+  return {
+    counted,
+    ends: counted
+      ? pruneSavedSignInEnds([...(pruned ?? []), finishedAt], finishedAt)
+      : pruned,
+  };
+}
+
 /** The account's ends after this refresh, pruned to the window. */
 export function nextSavedSignInEnds(
   instance: Pick<
@@ -89,7 +114,6 @@ export function nextSavedSignInEnds(
   finishedAt: number,
   savedCopyRemains: SavedCopyState,
 ): number[] | undefined {
-  const pruned = pruneSavedSignInEnds(instance.savedSignInEnds, finishedAt);
-  if (!savedSignInEnded(instance, outcome, savedCopyRemains)) return pruned;
-  return pruneSavedSignInEnds([...(pruned ?? []), finishedAt], finishedAt);
+  return recordSavedSignInEnding(instance, outcome, finishedAt, savedCopyRemains)
+    .ends;
 }
