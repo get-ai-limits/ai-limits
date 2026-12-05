@@ -41,6 +41,7 @@ describe("saved sign-in endings", () => {
           trigger: "scheduled",
           startedAt: 900,
           finishedAt: 1000,
+          savedCopyRemains: false,
           outcome: { kind: "failure", category: "signed_out" },
         },
       }),
@@ -73,5 +74,26 @@ describe("saved sign-in endings", () => {
 
   it("does not count a failure that still leaves a copy", () => {
     expect(nextSavedSignInEnds(instance(), signedOut, 1000, true)).toBeUndefined();
+  });
+
+  it("counts the loss that follows a failure which kept its copy", () => {
+    const kept = nextSavedSignInEnds(instance(), signedOut, 2_592_009_000, true);
+    expect(kept).toBeUndefined();
+
+    const lost = nextSavedSignInEnds(
+      instance({
+        lastAttempt: {
+          trigger: "scheduled",
+          startedAt: 2_592_009_000,
+          finishedAt: 2_592_009_000,
+          savedCopyRemains: undefined,
+          outcome: { kind: "failure", category: "signed_out" },
+        },
+      }),
+      signedOut,
+      2_592_010_001,
+      false,
+    );
+    expect(lost).toEqual([2_592_010_001]);
   });
 });

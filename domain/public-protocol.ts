@@ -862,7 +862,12 @@ function isAttemptOutcome(value: unknown): boolean {
 
 function isProviderAttempt(value: unknown): value is ProviderAttempt {
   return (
-    hasExactKeys(value, ["trigger", "startedAt", "finishedAt", "outcome"]) &&
+    hasExactKeys(
+      value,
+      ["trigger", "startedAt", "finishedAt", "outcome"],
+      ["savedCopyRemains"],
+    ) &&
+    (value.savedCopyRemains === undefined || value.savedCopyRemains === false) &&
     refreshTriggers.has(value.trigger as RefreshTrigger) &&
     isFiniteNumber(value.startedAt) &&
     isFiniteNumber(value.finishedAt) &&
@@ -876,6 +881,7 @@ function copyAttempt(attempt: ProviderAttempt): ProviderAttempt {
     trigger: attempt.trigger,
     startedAt: attempt.startedAt,
     finishedAt: attempt.finishedAt,
+    ...(attempt.savedCopyRemains === false ? { savedCopyRemains: false as const } : {}),
     outcome:
       outcome.kind === "success"
         ? { kind: "success" }

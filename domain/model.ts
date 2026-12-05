@@ -296,6 +296,12 @@ export interface ProviderAttempt {
   trigger: RefreshTrigger;
   startedAt: number;
   finishedAt: number;
+  /**
+   * False when this attempt itself left no usable saved copy. Absent means
+   * the attempt kept a copy, which is also how attempts recorded before this
+   * flag existed are read. Used only to tell a real ending from a repeat.
+   */
+  savedCopyRemains?: false;
   outcome:
     | { kind: "success" }
     | { kind: "deferred"; reason: DeferredReason; retryAt?: number }

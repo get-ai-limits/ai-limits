@@ -1447,7 +1447,7 @@ section[aria-labelledby="overview-title"] .provider-list {
 }
 
 .compact-row__name {
-  min-width: 0;
+  min-width: min-content;
   flex: 1 1 auto;
   overflow: hidden;
   color: var(--text);
@@ -1457,11 +1457,11 @@ section[aria-labelledby="overview-title"] .provider-list {
   white-space: nowrap;
 }
 
-/* The plan gives way before the account name: it shrinks and ellipsizes
-   first, and the name keeps the remaining width. */
+/* The plan gives way before the account name. It may shrink to nothing;
+   the name keeps its text until the plan has nothing left to give. */
 .compact-row__plan {
   min-width: 0;
-  flex: 0 1 auto;
+  flex: 0 1 0;
   overflow: hidden;
   color: var(--text-muted);
   font-size: 10px;
@@ -2234,6 +2234,7 @@ section[aria-labelledby="overview-title"] .provider-list {
 
 .arrange-list {
   display: grid;
+  min-width: 0;
   gap: 6px;
   margin: 10px 12px 0;
   padding: 0;
@@ -2242,6 +2243,7 @@ section[aria-labelledby="overview-title"] .provider-list {
 
 .arrange-row {
   display: flex;
+  min-width: 0;
   min-height: 52px;
   align-items: center;
   gap: 8px;
@@ -2259,7 +2261,20 @@ section[aria-labelledby="overview-title"] .provider-list {
   gap: 6px;
 }
 
+.arrange-row__name {
+  min-width: 0;
+  flex: 1 1 auto;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.arrange-row--hidden .arrange-row__name {
+  color: var(--text-muted);
+}
+
 .arrange-row__hidden {
+  flex: 0 0 auto;
   color: var(--text-muted);
   font-size: 11px;
   font-weight: 650;
@@ -2293,8 +2308,6 @@ section[aria-labelledby="overview-title"] .provider-list {
   overflow: hidden;
   font-size: 12px;
   font-weight: 600;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 .overview-hidden {

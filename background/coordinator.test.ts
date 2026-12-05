@@ -557,6 +557,24 @@ describe("instance coordinator", () => {
       normalizeConfig: () => ({ kind: "fixed" }),
     });
 
+    // A failure that still has a copy is not the transition, and it must not
+    // hide the next failure that loses the copy.
+    await refreshProviderInstance(
+      {
+        ...ended("signed_out"),
+        collect: async () => ({ ok: false, health: { kind: "signed_out" } }),
+      },
+      (await connectionRepository.get(cursor))!,
+      services(),
+      "scheduled",
+      () => true,
+      undefined,
+      () => NOW,
+    );
+    expect((await connectionRepository.get(cursor))!.savedSignInEnds).toEqual([
+      recent,
+    ]);
+
     await refreshProviderInstance(
       ended("signed_out"),
       (await connectionRepository.get(cursor))!,

@@ -427,6 +427,21 @@ describe("navigateCockpit", () => {
     expect(navigationDepth(page, { current: overview, backStack: [] })).toBe(1);
   });
 
+  it("returns to the empty Overview when the last connection disconnects from Settings", () => {
+    const settings: CockpitNavigationState = {
+      current: { name: "settings" },
+      backStack: [overview],
+    };
+
+    expect(
+      navigateCockpit(settings, {
+        type: "dropInstance",
+        instanceId: chatGptInstance,
+        remainingConnections: 0,
+      }),
+    ).toEqual({ current: overview, backStack: [] });
+  });
+
   it("leaves Settings opened from Overview unchanged when a provider disconnects", () => {
     const settings: CockpitNavigationState = {
       current: { name: "settings" },

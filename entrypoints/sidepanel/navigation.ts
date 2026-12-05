@@ -51,6 +51,11 @@ export type CockpitAction =
        * means the caller does not know, and the provider page stays.
        */
       remainingProviderAccounts?: number;
+      /**
+       * Connections that remain after this drop. Zero means the panel has
+       * nothing left to show, so it returns to the empty Overview.
+       */
+      remainingConnections?: number;
     };
 
 /** True when this screen is about one account, not the whole provider page. */
@@ -175,6 +180,12 @@ export function navigateCockpit(
         }
         return screenUsesInstance(screen, action.instanceId) ? [] : [screen];
       });
+      // The last connection leaves an empty panel, so every screen that was
+      // about a connection goes too. First Run is the Overview. This comes
+      // before the unchanged check: Settings itself does not name the account.
+      if (action.remainingConnections === 0) {
+        return { current: { name: "overview" }, backStack: [] };
+      }
       const unchanged =
         !currentLeaves &&
         cleared === state.current &&

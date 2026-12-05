@@ -118,6 +118,7 @@ function attemptFor(
   startedAt: number,
   finishedAt: number,
   outcome: ProviderRefreshOutcome,
+  savedCopyLost = false,
 ): ProviderAttempt | undefined {
   if (outcome.kind === "skipped") return undefined;
   if (outcome.kind === "success") {
@@ -144,6 +145,9 @@ function attemptFor(
     trigger,
     startedAt,
     finishedAt,
+    // Only a lost copy is recorded. A failure that kept its copy must not
+    // look like the ending the next refresh would be repeating.
+    ...(savedCopyLost ? { savedCopyRemains: false as const } : {}),
     outcome: {
       kind: "failure",
       category: outcome.category,
@@ -226,7 +230,13 @@ function applyOutcome(
   /** False when this refresh leaves no usable saved copy. */
   savedCopyRemains = true,
 ): ProviderInstanceRecord {
-  const lastAttempt = attemptFor(trigger, startedAt, finishedAt, outcome);
+  const lastAttempt = attemptFor(
+    trigger,
+    startedAt,
+    finishedAt,
+    outcome,
+    !savedCopyRemains,
+  );
   if (!lastAttempt) return instance;
   const savedSignInEnds = nextSavedSignInEnds(
     instance,

@@ -277,9 +277,15 @@ body {
   font-weight: 750;
 }
 
+.capture-page--social .product-stage {
+  align-content: start;
+}
+
 .capture-page--social .extension-frame {
   width: 500px;
-  height: 536px;
+  /* Ends in the gap after the ChatGPT row. The next row is Kimi, and 536px
+     sliced its usage line. Anchored to the top so the crop does not slide. */
+  height: 490px;
 }
 
 .social-notes {
@@ -350,8 +356,12 @@ body {
 
 .capture-page--promo .product-stage {
   justify-self: start;
+  align-content: start;
   width: 196px;
-  height: 244px;
+  /* Ends in the gap after the ChatGPT row. The next row is Kimi, and a
+     taller stage slices it. 205px is that gap at the 0.426 frame scale,
+     measured from the top of the stage. */
+  height: 205px;
   overflow: hidden;
   border-radius: 12px;
 }

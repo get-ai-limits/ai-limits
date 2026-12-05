@@ -808,6 +808,10 @@ export function Cockpit({
       ...(remainingProviderAccounts !== undefined
         ? { remainingProviderAccounts }
         : {}),
+      remainingConnections: state.instances.filter(
+        (instance) =>
+          instance.id !== instanceId && instance.access === "granted",
+      ).length,
     });
     if (next === navigation) {
       return;

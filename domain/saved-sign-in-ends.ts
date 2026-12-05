@@ -28,11 +28,11 @@ export function pruneSavedSignInEnds(
 /**
  * A refresh of an account that has a saved copy ends with the browser signed
  * out, or signed in to someone else, and no working copy remains. One ending
- * is that transition: the last good read was a success, and this refresh is
- * the first failure that leaves no copy. A later identical failure observes
- * the same ending again and does not count. A failure that still leaves a
- * copy is not an end. A success in between opens the next transition. The
- * categories already exist; nothing new is added.
+ * is that transition into no copy. A later identical failure observes the
+ * same ending again and does not count. A failure that still leaves a copy
+ * is not an end, and it does not hide the next failure that loses the copy.
+ * A success in between opens the next transition. The categories already
+ * exist; nothing new is added.
  */
 export function savedSignInEnded(
   instance: Pick<
@@ -49,8 +49,13 @@ export function savedSignInEnded(
   }
   // No successful read has ever established a copy, so nothing ended.
   if (instance.readSource === undefined) return false;
-  // The previous refresh already recorded this lost copy.
-  return instance.lastAttempt?.outcome.kind !== "failure";
+  // The previous refresh already recorded this lost copy. A failure that
+  // kept its copy is not that record.
+  const previous = instance.lastAttempt;
+  return !(
+    previous?.outcome.kind === "failure" &&
+    previous.savedCopyRemains === false
+  );
 }
 
 /** The account's ends after this refresh, pruned to the window. */
