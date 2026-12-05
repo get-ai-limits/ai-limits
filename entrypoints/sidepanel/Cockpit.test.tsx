@@ -27,6 +27,7 @@ import {
   providerNames,
   providerPresentation,
 } from "../../providers/catalog";
+import { installI18nLocale } from "../../test/i18n-harness";
 import {
   Cockpit as InstanceCockpit,
   providerView as instanceProviderView,
@@ -38,7 +39,10 @@ const PERSONAL_NEW_API_ID =
 const WORK_NEW_API_ID =
   "newapi:22222222-2222-4222-8222-222222222222";
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  installI18nLocale("en");
+});
 
 function toInstance(
   provider: ProviderInstanceView,
@@ -237,7 +241,7 @@ describe("Cockpit", () => {
       id: "opendesign:default", providerKind: "opendesign", access: "granted", createdAt: NOW, history: [],
       snapshot: {
         providerKind: "opendesign" as const, source: "web-session" as const, fetchedAt: NOW,
-        planLabel: "go", metrics: [], openDesignState: { coding: "none" as const },
+        planLabel: "free", metrics: [], openDesignState: { coding: "none" as const },
       },
     };
     renderCockpit({ ...state, instances: [instance] });
@@ -245,6 +249,16 @@ describe("Cockpit", () => {
     expect(screen.queryByText(/0% used/)).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Open OpenDesign details" }));
     expect(screen.getByText("No Coding Plan quota reported.")).toBeVisible();
+  });
+  it("labels shared team member readings as workspace totals in English and Chinese", () => {
+    const state = createEmptyFixtureState();
+    const instance: ProviderInstanceView = { id: "opendesign:default", providerKind: "opendesign", access: "granted", createdAt: NOW, history: [], snapshot: { providerKind: "opendesign", source: "web-session", fetchedAt: NOW, planLabel: "team_pro", metrics: [], openDesignState: { coding: "unavailable", workspaceType: "team", workspaceTotals: true } } };
+    renderCockpit({ ...state, instances: [instance] });
+    expect(screen.getAllByText(/Shared workspace totals, not your individual usage./).length).toBeGreaterThan(0);
+    cleanup();
+    installI18nLocale("zh_CN");
+    renderCockpit({ ...state, instances: [instance] });
+    expect(screen.getAllByText(/显示的是共享工作区总量，不是你的个人用量。/).length).toBeGreaterThan(0);
   });
   it("renders and operates same-origin New API instances by instance identity", () => {
     const onRefreshInstance = vi.fn();

@@ -87,12 +87,12 @@ describe("instance coordinator", () => {
       accountKey: "a".repeat(64),
       snapshot: {
         providerKind: "opendesign", accountKey: "a".repeat(64), source: "web-session",
-        fetchedAt: NOW - 1, planLabel: "go", metrics: [], openDesignState: { coding: "none" },
+        fetchedAt: NOW - 1, planLabel: "go", metrics: [], openDesignState: { coding: "unavailable" },
       },
     };
     const collect = vi.fn(async (): Promise<CollectionResult> => ({ ok: true, snapshot: {
       providerKind: "opendesign", accountKey: "a".repeat(64), source: "web-session", fetchedAt: 1,
-      planLabel: "go", metrics: [], openDesignState: { coding: "none" },
+      planLabel: "go", metrics: [], openDesignState: { coding: "unavailable" },
     } }));
     const result = await collectProviderOutcome({ ...providerPackage(collect), kind: "opendesign" }, selected, services(), "manual_provider", undefined, () => NOW + 10);
     expect(result).toMatchObject({ outcome: { snapshot: { fetchedAt: NOW + 10 } } });

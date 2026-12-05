@@ -195,6 +195,7 @@ history:
   openDesignObserved: 仅显示观测读数，不推算重置或进度。
   openDesignSummary: "{label}：{count} 个观测读数。"
   openDesignLatest: 最后观测于 {when}。
+  openDesignPoint: "{when}：{mode} {percent}%。"
   unavailableScreen: 历史不可用
   unavailableTitle: 历史不可用
   unavailableSubtitle: 当前没有可用的额度指标
@@ -1084,6 +1085,7 @@ providers:
       partial: 部分 Coding Plan 窗口无法读取，仅显示已验证的窗口。
       none: 未报告 Coding Plan 配额。
       unavailable: Coding Plan 限额不可用。请在 OpenDesign 中选择工作区并刷新。
+    workspaceTotals: 显示的是共享工作区总量，不是你的个人用量。
 
 accessibility:
   refreshProvider: "刷新 {provider}"

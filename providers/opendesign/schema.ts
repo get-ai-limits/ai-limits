@@ -27,6 +27,18 @@ export const openDesignWindowSchema = z.object({
   limitCredits: credits,
 });
 
+export const openDesignWindowAmountSchema = openDesignWindowSchema.pick({
+  kind: true,
+  remainingCredits: true,
+  limitCredits: true,
+});
+
+export const openDesignWindowTimingSchema = openDesignWindowSchema.pick({
+  kind: true,
+  windowStart: true,
+  resetsAt: true,
+});
+
 export const openDesignSnapshotSchema = z.object({
   billingMode: z.literal("shared"),
   workspaceId: opaqueId,
@@ -41,4 +53,4 @@ export const openDesignSnapshotSchema = z.object({
 
 export type OpenDesignWorkspace = z.infer<typeof openDesignWorkspaceSchema>;
 export type OpenDesignSnapshot = z.infer<typeof openDesignSnapshotSchema>;
-export type OpenDesignWindow = z.infer<typeof openDesignWindowSchema>;
+export type OpenDesignWindow = z.infer<typeof openDesignWindowAmountSchema>;

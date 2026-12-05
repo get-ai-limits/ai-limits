@@ -686,7 +686,7 @@ function isUsageSnapshot(value: unknown): value is UsageSnapshot {
   )) return false;
   if (!Array.isArray(value.metrics) || new Set(value.metrics.map((metric) => metric.id)).size !== value.metrics.length) return false;
   const snapshot = value as unknown as UsageSnapshot;
-  return hasValidOpenDesignSnapshot(snapshot) &&
+  return hasValidOpenDesignSnapshot(snapshot, false, Object.hasOwn(value, "openDesignState")) &&
     (snapshot.metrics.length > 0 || snapshot.providerKind === "opendesign");
 }
 
@@ -949,6 +949,13 @@ function parseProviderInstanceView(value: unknown): ProviderInstanceView {
     !isFiniteNumber(value.createdAt) ||
     !Array.isArray(value.history) ||
     !value.history.every(isHistoryObservation) ||
+    (value.providerKind === "opendesign" && value.snapshot === undefined && value.history.length > 0) ||
+    (value.providerKind === "opendesign" && value.history.some((observation) => observation.metrics.some((metric) =>
+      (metric.metricId !== "coding-5h" && metric.metricId !== "coding-7d") ||
+      (metric.metricId === "coding-5h" && metric.cycle !== undefined) ||
+      (metric.metricId === "coding-7d" && metric.cycle?.startedAt !== undefined &&
+        (metric.cycle.resetsAt === undefined || metric.cycle.resetsAt - metric.cycle.startedAt !== 604800000))
+    ))) ||
     (Object.hasOwn(value, "userLabel") &&
       (!isSafeText(value.userLabel, 128) || value.userLabel.trim() !== value.userLabel)) ||
     (Object.hasOwn(value, "hidden") && value.hidden !== true) ||
@@ -960,9 +967,6 @@ function parseProviderInstanceView(value: unknown): ProviderInstanceView {
     throw new Error("Missing application state");
   }
   const snapshot = value.snapshot as UsageSnapshot | undefined;
-  if (value.providerKind === "opendesign" && snapshot === undefined) {
-    throw new Error("Missing application state");
-  }
   const attempt = value.lastAttempt as ProviderAttempt | undefined;
   return {
     id: value.id,

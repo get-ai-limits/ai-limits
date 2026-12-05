@@ -108,10 +108,21 @@ describe("OpenDesign adapter", () => {
   test("distinguishes an explicit empty plan from unavailable windows", async () => {
     const fetch = vi.fn<typeof globalThis.fetch>()
       .mockResolvedValueOnce(json(context))
-      .mockResolvedValueOnce(json({ ...snapshot, designPlanWindows: [] }));
+      .mockResolvedValueOnce(json({ ...snapshot, plan: { tier: "free", status: "free" }, designPlanWindows: [] }));
     const result = await openDesignAdapter.collect({ fetch, now: NOW, signal: new AbortController().signal });
     expect(result).toMatchObject({ ok: true, snapshot: { metrics: [], openDesignState: { coding: "none" } } });
     expect(fetch).toHaveBeenCalledTimes(2);
+  });
+
+  test("keeps a paid explicit empty snapshot unavailable without independent tier evidence", async () => {
+    for (const body of [
+      { ...snapshot, plan: undefined, designPlanWindows: [] },
+      { ...snapshot, plan: { tier: "free", status: "free" } },
+    ]) {
+      const fetch = vi.fn<typeof globalThis.fetch>().mockResolvedValueOnce(json({ ...context, planId: undefined })).mockResolvedValueOnce(json(body));
+      const result = await openDesignAdapter.collect({ fetch, now: NOW, signal: new AbortController().signal });
+      expect(result).toMatchObject(body.plan ? { ok: false, health: { kind: "provider_changed" } } : { ok: false, health: { kind: "provider_changed" } });
+    }
   });
 
   test("does not infer a start for an expired reset-only window", async () => {
@@ -173,6 +184,73 @@ describe("OpenDesign adapter", () => {
     expect(result).toMatchObject({ ok: true, snapshot: {
       metrics: [{ id: "coding-7d" }], openDesignState: { coding: "partial" },
     } });
+  });
+
+  test("discards every duplicate kind even when one duplicate is malformed", async () => {
+    const fetch = vi.fn<typeof globalThis.fetch>().mockResolvedValueOnce(json(context)).mockResolvedValueOnce(json({
+      ...snapshot,
+      designPlanWindows: [snapshot.designPlanWindows[1], { kind: "7d", remainingCredits: "bad", limitCredits: "10000" }],
+    }));
+    const result = await openDesignAdapter.collect({ fetch, now: NOW, signal: new AbortController().signal });
+    expect(result).toMatchObject({ ok: true, snapshot: { metrics: [], openDesignState: { coding: "unavailable" } } });
+  });
+
+  test("keeps verified amounts when optional timing is malformed and rejects zero limits", async () => {
+    for (const designPlanWindows of [
+      [{ ...snapshot.designPlanWindows[1], windowStart: "not-a-time", resetsAt: 42 }],
+      [{ ...snapshot.designPlanWindows[1], limitCredits: "0", remainingCredits: "0" }],
+    ]) {
+      const fetch = vi.fn<typeof globalThis.fetch>().mockResolvedValueOnce(json(context)).mockResolvedValueOnce(json({ ...snapshot, designPlanWindows }));
+      const result = await openDesignAdapter.collect({ fetch, now: NOW, signal: new AbortController().signal });
+      if (designPlanWindows[0]!.limitCredits === "0") {
+        expect(result).toMatchObject({ ok: true, snapshot: { metrics: [], openDesignState: { coding: "unavailable" } } });
+      } else {
+        expect(result).toMatchObject({ ok: true, snapshot: { metrics: [{ id: "coding-7d", used: 10000, limit: 10000 }] } });
+        expect(result.ok && result.snapshot.metrics[0]).not.toHaveProperty("cycle");
+      }
+    }
+  });
+
+  test("classifies challenge markers only from headers or bounded non-JSON interstitials", async () => {
+    const interstitial = vi.fn<typeof globalThis.fetch>().mockResolvedValue(new Response("<title>Just a moment...</title>", { status: 200, headers: { "content-type": "text/html" } }));
+    await expect(openDesignAdapter.collect({ fetch: interstitial, now: NOW, signal: new AbortController().signal })).resolves.toEqual({ ok: false, health: { kind: "challenge_blocked" } });
+    for (const status of [200, 403, 503]) {
+      const headers = { "cf-mitigated": "challenge", "content-type": "application/json" };
+      const fetch = vi.fn<typeof globalThis.fetch>().mockResolvedValue(new Response("{}", { status, headers }));
+      const result = await openDesignAdapter.collect({ fetch, now: NOW, signal: new AbortController().signal });
+      expect(result).toEqual({ ok: false, health: { kind: "challenge_blocked" } });
+    }
+    for (const status of [403, 503]) {
+      const fetch = vi.fn<typeof globalThis.fetch>().mockResolvedValue(json({ error: "turnstile_required" }, status));
+      const result = await openDesignAdapter.collect({ fetch, now: NOW, signal: new AbortController().signal });
+      expect(result).toEqual({ ok: false, health: { kind: status === 503 ? "temporary_error" : "provider_changed" } });
+    }
+    const challenge429 = vi.fn<typeof globalThis.fetch>().mockResolvedValue(new Response("{}", { status: 429, headers: { "content-type": "application/json", "cf-mitigated": "challenge" } }));
+    await expect(openDesignAdapter.collect({ fetch: challenge429, now: NOW, signal: new AbortController().signal })).resolves.toEqual({ ok: false, health: { kind: "challenge_blocked" } });
+    const unauthorized = vi.fn<typeof globalThis.fetch>().mockResolvedValue(new Response("{}", { status: 401, headers: { "cf-mitigated": "challenge" } }));
+    await expect(openDesignAdapter.collect({ fetch: unauthorized, now: NOW, signal: new AbortController().signal })).resolves.toEqual({ ok: false, health: { kind: "signed_out" } });
+  });
+
+  test("cancels an oversized chunked response before draining it", async () => {
+    for (const status of [200, 403, 429]) {
+      const reads = vi.fn();
+      const cancel = vi.fn(async () => undefined);
+      let index = 0;
+      const response = new Response(new ReadableStream<Uint8Array>({
+        pull(controller) {
+          reads();
+          index += 1;
+          controller.enqueue(new Uint8Array(512 * 1024));
+          if (index === 8) controller.close();
+        },
+        cancel,
+      }), { status, headers: { "content-type": "application/json" } });
+      const fetch = vi.fn<typeof globalThis.fetch>().mockResolvedValue(response);
+      const result = await openDesignAdapter.collect({ fetch, now: NOW, signal: new AbortController().signal });
+      expect(result).toMatchObject({ ok: false, health: { kind: status === 200 ? "provider_changed" : status === 403 ? "provider_changed" : "temporary_error" } });
+      expect(reads.mock.calls.length).toBeLessThan(8);
+      expect(cancel).toHaveBeenCalledTimes(1);
+    }
   });
 
   test.each([401, 404, 429, 503])("maps HTTP %i without fallback", async (status) => {

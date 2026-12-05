@@ -35,7 +35,7 @@ describe("public side-panel protocol", () => {
     providerKind: "opendesign",
     source: "web-session",
     fetchedAt: 10,
-    planLabel: "go",
+    planLabel: "free",
     metrics: [],
     openDesignState: { coding: "none", workspaceType: "personal" },
   } as const;
@@ -54,12 +54,21 @@ describe("public side-panel protocol", () => {
     expect(parsedReport.results[0]?.outcome).toMatchObject({ snapshot: { openDesignState: { coding: "none" } } });
     expect(JSON.stringify(state)).not.toContain("accountKey");
   });
+  test("accepts a pending OpenDesign connection and rejects orphaned public history", () => {
+    const pending = { preferences: { displayMode: "used", autoRefresh: true, hideExhausted: false }, providers, instances: [{ id: "opendesign:default", providerKind: "opendesign", access: "granted", createdAt: 1, history: [] }] };
+    expect(parseAppViewState(pending).instances[0]).toMatchObject({ providerKind: "opendesign", history: [] });
+    expect(() => parseAppViewState({ preferences: { displayMode: "used", autoRefresh: true, hideExhausted: false }, providers, instances: [{ id: "opendesign:default", providerKind: "opendesign", access: "granted", createdAt: 1, history: [{ observedAt: 1, metrics: [{ type: "quota", metricId: "coding-7d", usedRatio: 0.2 }] }] }] })).toThrow();
+  });
   test.each([
     { ...openDesignSnapshot, openDesignState: undefined },
     { ...openDesignSnapshot, openDesignState: { coding: "reported" } },
     { ...openDesignSnapshot, openDesignState: { coding: "none", extra: true } },
     { ...openDesignSnapshot, source: "oauth" },
     { ...openDesignSnapshot, planLabel: "unknown" },
+    { ...openDesignSnapshot, planLabel: "go" },
+    { ...openDesignSnapshot, planLabel: undefined },
+    { ...openDesignSnapshot, metrics: [{ type: "quota", id: "coding-5h", label: "5-hour", scope: "product", unit: "credits", usedRatio: 0.1, cycle: { cadence: "rolling", durationMs: 18000000 } }], openDesignState: { coding: "reported" } },
+    { ...openDesignSnapshot, metrics: [{ type: "balance", id: "top-model-credits", label: "Top Model", scope: "product", unit: "USD", value: 1 }], openDesignState: { coding: "reported" } },
   ])("rejects invalid OpenDesign public snapshots", (snapshot) => {
     expect(() => parseAppViewState(openDesignState(snapshot))).toThrow();
   });
@@ -69,6 +78,7 @@ describe("public side-panel protocol", () => {
       for (const snapshot of [
         { providerKind: provider.providerKind, source: "web-session", fetchedAt: 1, metrics: [] },
         { providerKind: provider.providerKind, source: "web-session", fetchedAt: 1, metrics: [], openDesignState: { coding: "none" } },
+        { providerKind: provider.providerKind, source: "web-session", fetchedAt: 1, metrics: [{ type: "quota", id: "quota", label: "Quota", scope: "product", usedRatio: 0.1 }], openDesignState: null },
       ]) {
         const state = { preferences: { displayMode: "used", autoRefresh: true, hideExhausted: false }, providers, instances: [{ id: `${provider.providerKind}:default`, providerKind: provider.providerKind, access: "granted", createdAt: 1, history: [], snapshot }] };
         expect(() => parseAppViewState(state)).toThrow();

@@ -76,6 +76,19 @@ describe("HistoryChart", () => {
     expect(screen.queryByText(/Estimate/)).not.toBeInTheDocument();
     expect(document.querySelectorAll("circle.history-chart__dot")).toHaveLength(1);
   });
+  it("keeps OpenDesign observations discrete and individually accessible across resets", () => {
+    render(<HistoryChart providerName="OpenDesign" providerKind="opendesign" mode="used" now={NOW} rangeHours={24}
+      metrics={[{ type: "quota", id: "coding-7d", label: "7-day Coding Plan", scope: "product", usedRatio: 0.1 }]}
+      history={[
+        { observedAt: NOW - 2 * HOUR, metrics: [{ type: "quota", metricId: "coding-7d", usedRatio: 0.9, cycle: { resetsAt: NOW - HOUR } }] },
+        { observedAt: NOW - 30 * 60 * 1000, metrics: [{ type: "quota", metricId: "coding-7d", usedRatio: 0.1, cycle: { resetsAt: NOW + 7 * 24 * HOUR } }] },
+      ]} />);
+    expect(document.querySelectorAll("circle.history-chart__dot")).toHaveLength(2);
+    expect(document.querySelector(".history-chart__line")).toBeNull();
+    expect(screen.getAllByRole("listitem")).toHaveLength(2);
+    expect(screen.getByText(/90% used/)).toBeInTheDocument();
+    expect(screen.getByText(/10% used/)).toBeInTheDocument();
+  });
   it("draws a line and area for a wide window, solid where values match", () => {
     vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(460);
     const history = weeklyHistory().map((sample) => ({
