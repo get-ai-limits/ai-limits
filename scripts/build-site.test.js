@@ -50,7 +50,7 @@ describe("site build", () => {
   it("describes OpenDesign's headline Coding Plan window in the subscription group", () => {
     const subscriptions = PROVIDER_GROUPS.find(({ id }) => id === "subscriptions");
     expect(subscriptions.providers.filter(([name]) => name === "OpenDesign")).toEqual([
-      ["OpenDesign", "Coding Plan 7-day headline quota and 5-hour Go window", "Coding Plan 7 天主要配额和 Go 的 5 小时窗口"],
+      ["OpenDesign", "Coding Plan 7-day headline quota and amount-only 5-hour rows", "Coding Plan 7 天主要配额和仅显示额度的 5 小时行"],
     ]);
   });
 

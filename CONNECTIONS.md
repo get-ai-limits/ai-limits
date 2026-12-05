@@ -72,7 +72,7 @@ Reads usage from your signed-in browser session, stores normalized usage locally
 
 Sign in at `https://open-design.ai/cloud`, then click **Connect** on OpenDesign and approve the optional `https://amr-api.open-design.ai/*` host permission. AI Limits sends two read-only background GET requests for the current workspace and its shared billing snapshot, using the signed-in browser session. It does not open an OpenDesign tab or save a sign-in, and supports one live connection.
 
-The Coding Plan shows quota usage, remaining credits, and reported reset windows for its 7-day headline window and, on Go, its 5-hour window. This release does not read Top Model Credits or the purchased wallet. History contains successful observations only; OpenDesign has no projected resets or pace signal. Normalized usage and History stay in the local browser profile and refresh about every 15 minutes.
+The Coding Plan shows the 7-day headline window's quota usage, remaining credits, and reported reset window. If the API supplies a 5-hour row, it shows amounts only, without a reset or pace claim. A verified active 7-day interval can provide elapsed pace on the card. This release does not read Top Model Credits or the purchased wallet. History contains successful observed points only, with no projected resets or pace. Normalized usage and History stay in the local browser profile and refresh about every 15 minutes.
 
 ### ElevenLabs
 

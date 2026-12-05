@@ -47,9 +47,10 @@ its affiliates.
   Connect or manual Refresh may briefly open one inactive spending tab if none
   is open, to request
   Grok Bot, extra-credit, and per-model included-usage JSON.
-  OpenDesign reads its Coding Plan's 5-hour and 7-day quota usage, remaining
-  credits, and reported reset windows, with the 7-day window as the headline;
-  its optional API host is requested on Connect. It does not save sign-ins.
+  OpenDesign reads its 7-day Coding Plan quota usage, remaining credits, and
+  reported reset window as the headline; a supplied 5-hour row shows amounts
+  only, without a reset or pace claim. Its optional API host is requested on
+  Connect. It does not save sign-ins.
 - Gumloop also uses the signed-in browser session. AI Limits reads the
   Firebase sign-in tokens from an already-open `gumloop.com` page's IndexedDB
   and reads the organization's remaining and monthly credits from

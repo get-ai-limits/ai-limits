@@ -265,13 +265,23 @@ export const REQUIRED_DISCLOSURES = [
   },
   {
     key: "supported",
-    facts: ["OpenDesign", "5-hour", "7-day", "remaining credits", "reset windows", "headline", "Go", "one live connection", "no saved sign-ins", "Top Model Credits", "purchased wallet", "https://amr-api.open-design.ai/*", "neutral bundled mark", "affiliation or endorsement"],
+    facts: ["OpenDesign", "OBSERVED", "signed-in Max 7-day Coding Plan capture", "5-hour row is amount-only", "no reset or pace claim", "remaining credits", "headline", "plan tier", "one live connection", "no saved sign-ins", "Top Model Credits", "purchased wallet", "https://amr-api.open-design.ai/*", "neutral bundled mark", "affiliation or endorsement"],
     error: "Supported providers is missing the OpenDesign release and independence boundaries.",
   },
   {
     key: "supportedZh",
-    facts: ["OpenDesign", "5 小时", "7 天", "剩余 Credits", "重置窗口", "主要指标", "Go", "一个实时连接", "不保存登录状态", "Top Model Credits", "已购买钱包", "https://amr-api.open-design.ai/*", "中性标记", "隶属或背书"],
+    facts: ["OpenDesign", "OBSERVED", "已登录 Max 7 天 Coding Plan", "5 小时行仅显示额度", "不承诺重置或用量节奏", "剩余 Credits", "主要指标", "套餐等级", "一个实时连接", "不保存登录状态", "Top Model Credits", "已购买钱包", "https://amr-api.open-design.ai/*", "中性标记", "隶属或背书"],
     error: "Simplified Chinese supported providers is missing the OpenDesign release and independence boundaries.",
+  },
+  {
+    key: "listing",
+    facts: ["OpenDesign", "7-day Coding Plan", "remaining credits", "reported reset window", "Go account", "if the API supplies a 5-hour row", "amounts only", "without a reset or pace claim", "History contains observations only", "no projected resets or pace"],
+    error: "Store reviewer steps are missing OpenDesign's observed 7-day and conditional amount-only 5-hour boundaries.",
+  },
+  {
+    key: "listingZh",
+    facts: ["OpenDesign", "7 天 Coding Plan", "剩余 Credits", "报告的重置窗口", "Go 账号", "如果 API 提供 5 小时行", "仅显示额度", "不承诺重置或用量节奏", "History 仅含观测值", "不提供推算的重置或用量节奏"],
+    error: "Simplified Chinese store reviewer steps are missing OpenDesign's observed 7-day and conditional amount-only 5-hour boundaries.",
   },
   {
     key: "privacy",

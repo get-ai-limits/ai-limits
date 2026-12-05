@@ -97,11 +97,13 @@ cookies: `/api/v1/workspaces/current` and
 `/api/v1/workspaces/{workspaceId}/billing/snapshot`. The workspace read
 supplies request-local app user, workspace, workspace-member, role, status, and
 plan fields; the snapshot read supplies the shared billing mode, matching
-identity fields, optional plan tier/status, and Coding Plan windows. For each
-reported 5-hour or 7-day window, AI Limits reads only the window kind, start
+identity fields, optional plan tier and status, and Coding Plan windows. Only
+the tier can become the retained plan label; subscription status is not kept.
+For each
+reported 5-hour or 7-day row, AI Limits accepts only the window kind, start
 and reset timestamps, remaining-credit string, and credit-limit string. It
-keeps the normalized plan label, quota usage/remaining amounts, and reported
-reset fields locally, with Coding Plan availability and workspace type needed
+keeps the normalized plan label, quota usage/remaining amounts, and accepted
+7-day timing fields locally, with Coding Plan availability and workspace type needed
 to explain empty or partial states. Raw workspace and billing responses are not
 persisted. It does not read Top Model Credits, wallet balances or breakdowns,
 payment records, prompts, or conversations. OpenDesign has one live connection

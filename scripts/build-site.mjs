@@ -112,7 +112,7 @@ export const PROVIDER_GROUPS = [
       ["Mistral", "Month-to-date spend and available credits", "本月支出和可用额度"],
       ["Perplexity", "Recurring, purchased, and promotional credits", "周期、购买和赠送的额度"],
       ["Gumloop", "Monthly credits and reset date", "每月额度和重置日期"],
-      ["OpenDesign", "Coding Plan 7-day headline quota and 5-hour Go window", "Coding Plan 7 天主要配额和 Go 的 5 小时窗口"],
+      ["OpenDesign", "Coding Plan 7-day headline quota and amount-only 5-hour rows", "Coding Plan 7 天主要配额和仅显示额度的 5 小时行"],
     ],
   },
   {

@@ -171,8 +171,9 @@ These origins are requested one provider at a time after the user clicks
   Perplexity session.
 - `https://amr-api.open-design.ai/*`: reads the signed-in user's current
   workspace and shared Coding Plan billing snapshot through two read-only
-  background GET requests. It retains normalized plan and 5-hour/7-day quota
-  usage, remaining credits, and reported reset fields, plus a SHA-256 account
+  background GET requests. It retains the normalized plan tier and 7-day quota
+  usage, remaining credits, and reported reset fields; if the API supplies a
+  5-hour row, it contributes amounts only, with no reset or pace claim. It also retains a SHA-256 account
   key derived from the app user ID and workspace ID. Raw identity fields and
   responses are not persisted; no sign-in is saved. Top Model Credits and the
   purchased wallet are not read.
@@ -531,7 +532,8 @@ The full policy is in [PRIVACY.md](../../PRIVACY.md).
 26. **OpenDesign:** sign in at `https://open-design.ai/cloud`, click **Connect**
    on OpenDesign, and approve only `https://amr-api.open-design.ai/*`. Confirm
    the 7-day Coding Plan quota is the headline, with remaining credits and its
-   reported reset window; a Go account also shows its 5-hour window. Confirm
+   reported reset window. When testing a Go account, if the API supplies a 5-hour row, confirm it shows
+   amounts only, without a reset or pace claim. Confirm
    History contains observations only and offers no projected resets or pace.
    No OpenDesign tab opens, and no saved sign-in, Top Model Credits, or
    purchased-wallet balance is offered.

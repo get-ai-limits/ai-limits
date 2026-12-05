@@ -38,8 +38,8 @@ AI Limits 是 TiantianFlow 开发的独立项目，与任何受支持的服务�
   一个已经打开的 `cursor.com` 页面中运行扩展自带的只读代码；只有 Connect 或手动
   Refresh 会在没有打开的标签页时短暂打开一个非活动用量页，以请求 Grok Bot、额外 Credits
   和按模型包含用量 JSON。
-  OpenDesign 读取 Coding Plan 的 5 小时和 7 天配额用量、剩余 Credits 及报告的重置窗口，
-  以 7 天窗口为主要指标；连接时会请求其可选 API 主机权限，不会保存登录状态。
+  OpenDesign 以 7 天 Coding Plan 窗口为主要指标，读取配额用量、剩余 Credits 及报告的重置时间；
+  API 提供的 5 小时行仅显示额度，不承诺重置或用量节奏。连接时会请求其可选 API 主机权限，不会保存登录状态。
 - Gumloop 同样使用已登录的浏览器会话。AI Limits 从已打开的 `gumloop.com` 页面的
   IndexedDB 中读取 Firebase 登录令牌，并用它从 `api.gumloop.com` 读取组织的剩余额度和
   每月额度，与 Gumloop 自己的额度用量页面相同。Connect 或手动 Refresh 在没有打开的
