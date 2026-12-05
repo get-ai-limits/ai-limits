@@ -62,9 +62,30 @@ export async function run({ page, fail }) {
     fail(`switch ends at ${measured.toggleRight}, past the panel at ${measured.panelRight}`);
   }
 
+  const shortPlan = await page.evaluate(() => {
+    const row = document.querySelector('[aria-label="Cursor Work"]');
+    const plan = row?.querySelector(".compact-row__plan");
+    if (!(plan instanceof HTMLElement)) return null;
+    const probe = plan.cloneNode(true);
+    probe.style.cssText = "position:absolute;visibility:hidden;width:auto;min-width:max-content;flex:0 0 auto";
+    plan.parentElement.append(probe);
+    const full = probe.getBoundingClientRect().width;
+    probe.remove();
+    const box = plan.getBoundingClientRect();
+    return { width: box.width, full, text: plan.textContent };
+  });
+  if (!shortPlan) {
+    fail("short plan row did not render");
+  } else if (shortPlan.width < shortPlan.full - 1) {
+    fail(
+      `plan "${shortPlan.text}" is ${shortPlan.width.toFixed(1)}px of its ${shortPlan.full.toFixed(1)}px at a normal width`,
+    );
+  }
+
   const yieldOrder = await page.evaluate(() => {
-    const name = document.querySelector(".compact-row__name");
-    const plan = document.querySelector(".compact-row__plan");
+    const row = document.querySelector('[aria-label="ChatGPT Personal account nickname"]');
+    const name = row?.querySelector(".compact-row__name");
+    const plan = row?.querySelector(".compact-row__plan");
     if (!(name instanceof HTMLElement) || !(plan instanceof HTMLElement)) return null;
     const full = (node) => {
       const probe = node.cloneNode(true);
@@ -91,6 +112,11 @@ export async function run({ page, fail }) {
   }
   const nameLost = yieldOrder.nameFull - yieldOrder.nameWidth;
   const planLost = yieldOrder.planFull - yieldOrder.planWidth;
+  console.log(
+    `measured short plan ${shortPlan.width.toFixed(1)}/${shortPlan.full.toFixed(1)} ` +
+      `name ${yieldOrder.nameWidth.toFixed(1)}/${yieldOrder.nameFull.toFixed(1)} ` +
+      `plan ${yieldOrder.planWidth.toFixed(1)}/${yieldOrder.planFull.toFixed(1)}`,
+  );
   if (nameLost > 1 && planLost < yieldOrder.planFull - 1) {
     fail(
       `name lost ${nameLost.toFixed(1)}px of ${yieldOrder.nameFull.toFixed(1)}px while the plan kept ${yieldOrder.planWidth.toFixed(1)}px of ${yieldOrder.planFull.toFixed(1)}px`,
