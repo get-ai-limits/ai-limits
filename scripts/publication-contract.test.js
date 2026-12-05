@@ -151,6 +151,16 @@ describe("publication content", () => {
       expect(errors.filter((error) => error.includes(first))).toEqual([]);
     });
 
+    it("requires the README lists to name the catalog's OpenDesign provider", () => {
+      expect(validate({
+        readme: real.readme.replaceAll("OpenDesign", ""),
+        readmeZh: real.readmeZh.replaceAll("OpenDesign", ""),
+      })).toEqual(expect.arrayContaining([
+        "README provider list does not name: OpenDesign.",
+        "Simplified Chinese README provider list does not name: OpenDesign.",
+      ]));
+    });
+
     it("checks only that the claims exist when no catalog is passed", () => {
       expect(validate({}, {})).toEqual([]);
     });
@@ -290,7 +300,7 @@ describe("Edge and Firefox store listings", () => {
     expect(
       validate({
         edgeListing: real.edgeListing.replace(
-          "AI Limits supports 24 AI services",
+          `AI Limits supports ${providerNames.length} AI services`,
           "AI Limits supports 23 AI services",
         ),
       }),

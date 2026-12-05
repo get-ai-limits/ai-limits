@@ -9,7 +9,7 @@ The Firefox package runs the same code as the Chrome Web Store package, except
 that the panel opens as a Firefox sidebar and the API-key and saved sign-in
 records are not restricted with `storage.setAccessLevel`, which Firefox lacks. The
 [Chrome Web Store pack](../chrome-web-store/listing-en.md) holds the full
-permission and data-handling reference and the twenty-four-provider test
+permission and data-handling reference and the twenty-five-provider test
 flow; read "Chrome side panel" there as "Firefox sidebar". The writing rules in
 [`AGENTS.md`](../chrome-web-store/AGENTS.md) apply to this listing too.
 
@@ -65,8 +65,8 @@ WHY AI LIMITS
 • Automatic refresh about every 15 minutes in the background for most services, even with the sidebar closed.
 • English and Simplified Chinese. The sidebar follows Firefox's language or can be pinned in Settings.
 
-24 SUPPORTED SERVICES
-AI Limits supports 24 AI services: chat and coding subscriptions, API platforms with credits or balances, and self-hosted API gateways. Connect only the ones you use; every connection is opt-in and only gets the Firefox access you approve for it. Subscription services use the account you're already signed in to in Firefox, while API services use a key you provide through a guided setup.
+25 SUPPORTED SERVICES
+AI Limits supports 25 AI services: chat and coding subscriptions, API platforms with credits or balances, and self-hosted API gateways. Connect only the ones you use; every connection is opt-in and only gets the Firefox access you approve for it. Subscription services use the account you're already signed in to in Firefox, while API services use a key you provide through a guided setup.
 
 See every supported service and what AI Limits shows for it:
 https://get-ai-limits.com/providers/
@@ -104,7 +104,7 @@ What it accesses: only after you connect a service and approve its site access, 
 
 Where data goes: your sign-in session or API key for a service is sent only to that same service, to fetch your usage. The one exception is Gumloop: its refresh token goes to Google's Firebase token service, which Gumloop's own page uses to renew its sign-in. AI Limits never sends it anywhere else. Apart from that OpenRouter credit amount, it never reads page text, prompts, conversations, or generated responses.
 
-What it stores, on your device only: your settings, provider order, the address and label you give any self-hosted gateway, normalized usage snapshots, up to 30 days of usage History per connection, and for ChatGPT and Cursor a SHA-256 hash of each connected login's user ID. API keys you enter are stored in Firefox's extension storage without operating-system keychain encryption, so anyone with access to your Firefox profile may be able to read them. Sign-in cookies and session credentials are never stored on disk, with one exception: when you add a second Cursor or ChatGPT account, AI Limits asks for the optional cookies permission and saves each of those accounts' sign-in cookies (the site's HttpOnly cookies, except bot protection) on your device, like API keys without operating-system keychain encryption. It sends them only to the same site, and deletes them when you disconnect that account, the next time that account is read after its session cookie expires, when you use Delete all local data, or when you remove the permission. Kimi's refresh tokens (current and the page's) and latest access token, and Gumloop's refresh token, latest ID token, user ID, and Firebase web API key, are the only credentials kept, and only in memory-only session storage until Firefox exits, so background refresh can renew Kimi and Gumloop access.
+What it stores, on your device only: your settings, provider order, the address and label you give any self-hosted gateway, normalized usage snapshots, up to 30 days of usage History per connection, and for ChatGPT, Cursor, and OpenDesign an opaque SHA-256 account key (from the user ID, with the workspace ID for ChatGPT, or from the app user ID and workspace ID for OpenDesign). API keys you enter are stored in Firefox's extension storage without operating-system keychain encryption, so anyone with access to your Firefox profile may be able to read them. Sign-in cookies and session credentials are never stored on disk, with one exception: when you add a second Cursor or ChatGPT account, AI Limits asks for the optional cookies permission and saves each of those accounts' sign-in cookies (the site's HttpOnly cookies, except bot protection) on your device, like API keys without operating-system keychain encryption. It sends them only to the same site, and deletes them when you disconnect that account, the next time that account is read after its session cookie expires, when you use Delete all local data, or when you remove the permission. Kimi's refresh tokens (current and the page's) and latest access token, and Gumloop's refresh token, latest ID token, user ID, and Firebase web API key, are the only credentials kept, and only in memory-only session storage until Firefox exits, so background refresh can renew Kimi and Gumloop access.
 
 Your controls: disconnect any service, turn off automatic refresh, or use Delete all local data in Settings at any time. Uninstalling the extension removes its local data.
 
@@ -116,7 +116,7 @@ Contact: https://get-ai-limits.com/support/
 
 <!-- Paste everything below this line, up to the end of the document. -->
 
-AI Limits shows the user's own usage limits for AI services in a Firefox sidebar. Click the toolbar button to toggle the sidebar. Nothing is connected at install: First Run lists 24 opt-in providers, and each provider's host permission is requested only when the user clicks Connect on it.
+AI Limits shows the user's own usage limits for AI services in a Firefox sidebar. Click the toolbar button to toggle the sidebar. Nothing is connected at install: First Run lists 25 opt-in providers, and each provider's host permission is requested only when the user clicks Connect on it.
 
 Building from source: use Node 24 and the pnpm version pinned in package.json (via Corepack), then run: pnpm install --frozen-lockfile && pnpm zip:firefox. The output is .output/firefox-mv3, which matches the uploaded package. The build uses WXT and Vite; nothing is obfuscated.
 

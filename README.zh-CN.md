@@ -12,7 +12,7 @@
 Chrome 应用商店版本可能因审核或发布流程而滞后；应用商店徽章显示当前已发布的版本。
 GitHub Releases 会保留对应的源代码和已验证上传包。
 
-AI Limits 支持二十四个服务：ChatGPT、Claude、Kimi、Cursor、Grok、Mistral、Perplexity、ElevenLabs、New API、LiteLLM、ClawRouter、sub2api、LLM Proxy、DeepSeek、Moonshot、DeepInfra、Fireworks、OpenAI、GroqCloud、OpenRouter、Droid、GLM、Warp 和 Gumloop。
+AI Limits 支持二十五个服务：ChatGPT、Claude、Kimi、Cursor、Grok、Mistral、Perplexity、ElevenLabs、New API、LiteLLM、ClawRouter、sub2api、LLM Proxy、DeepSeek、Moonshot、DeepInfra、Fireworks、OpenAI、GroqCloud、OpenRouter、Droid、GLM、Warp、Gumloop 和 OpenDesign。
 它是一款 Chrome 侧边栏扩展，可在一个紧凑的界面中查看这些服务的当前订阅用量
 及本地配额历史图表。它会将不同服务商的用量统一为“已用”或“剩余”视图；当
 服务商提供完整的重置周期信息时，还会将配额消耗与已过时间比较，显示用量节奏。
@@ -32,12 +32,14 @@ AI Limits 是 TiantianFlow 开发的独立项目，与任何受支持的服务�
 ## 工作原理
 
 - 每个服务都需要单独启用。Chrome 只会请求该服务的精确主机访问权限。
-- ChatGPT、Claude、Kimi、Cursor、Grok、Mistral 和 Perplexity 使用浏览器中已
+- ChatGPT、Claude、Kimi、Cursor、Grok、Mistral、Perplexity 和 OpenDesign 使用浏览器中已
   登录的会话。扩展以较低频率向这些服务自己的网站会话用量接口发送只读请求，
   不会抓取页面中渲染的内容。Cursor 的基础用量仍由后台请求刷新；刷新（包括定时刷新）还可能在
   一个已经打开的 `cursor.com` 页面中运行扩展自带的只读代码；只有 Connect 或手动
   Refresh 会在没有打开的标签页时短暂打开一个非活动用量页，以请求 Grok Bot、额外 Credits
   和按模型包含用量 JSON。
+  OpenDesign 读取 Coding Plan 的 5 小时和 7 天配额用量、剩余 Credits 及报告的重置窗口，
+  以 7 天窗口为主要指标；连接时会请求其可选 API 主机权限，不会保存登录状态。
 - Gumloop 同样使用已登录的浏览器会话。AI Limits 从已打开的 `gumloop.com` 页面的
   IndexedDB 中读取 Firebase 登录令牌，并用它从 `api.gumloop.com` 读取组织的剩余额度和
   每月额度，与 Gumloop 自己的额度用量页面相同。Connect 或手动 Refresh 在没有打开的

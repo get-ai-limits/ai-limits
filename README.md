@@ -13,7 +13,7 @@ Chrome Web Store releases can lag while review or publishing is pending; the
 Store badge shows the currently published version. GitHub Releases preserve
 the corresponding source and validated upload archive.
 
-AI Limits supports twenty-four providers: ChatGPT, Claude, Kimi, Cursor, Grok, Mistral, Perplexity, ElevenLabs, New API, LiteLLM, ClawRouter, sub2api, LLM Proxy, DeepSeek, Moonshot, DeepInfra, Fireworks, OpenAI, GroqCloud, OpenRouter, Droid, GLM, Warp, and Gumloop.
+AI Limits supports twenty-five providers: ChatGPT, Claude, Kimi, Cursor, Grok, Mistral, Perplexity, ElevenLabs, New API, LiteLLM, ClawRouter, sub2api, LLM Proxy, DeepSeek, Moonshot, DeepInfra, Fireworks, OpenAI, GroqCloud, OpenRouter, Droid, GLM, Warp, Gumloop, and OpenDesign.
 It is a Chrome side-panel extension that shows their current
 subscription usage and local quota-history graphs in one compact view. It
 normalizes provider-specific reporting into one **Used** or **Left** display
@@ -37,7 +37,7 @@ its affiliates.
 
 - Each provider is opt-in. Chrome asks for only that provider's exact host
   access.
-- ChatGPT, Claude, Kimi, Cursor, Grok, Mistral, and Perplexity use the signed-in
+- ChatGPT, Claude, Kimi, Cursor, Grok, Mistral, Perplexity, and OpenDesign use the signed-in
   browser session. The extension sends low-frequency, read-only requests to
   their own web-session usage services and does not scrape rendered page
   content. Cursor's base
@@ -47,6 +47,9 @@ its affiliates.
   Connect or manual Refresh may briefly open one inactive spending tab if none
   is open, to request
   Grok Bot, extra-credit, and per-model included-usage JSON.
+  OpenDesign reads its Coding Plan's 5-hour and 7-day quota usage, remaining
+  credits, and reported reset windows, with the 7-day window as the headline;
+  its optional API host is requested on Connect. It does not save sign-ins.
 - Gumloop also uses the signed-in browser session. AI Limits reads the
   Firebase sign-in tokens from an already-open `gumloop.com` page's IndexedDB
   and reads the organization's remaining and monthly credits from

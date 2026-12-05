@@ -68,6 +68,12 @@
 
 从你已登录的浏览器会话读取用量，在本地存储标准化用量，并大约每 15 分钟刷新一次。
 
+### OpenDesign
+
+在 `https://open-design.ai/cloud` 登录，然后在 OpenDesign 上点击 **Connect（连接）**，批准可选的 `https://amr-api.open-design.ai/*` 主机权限。AI Limits 使用已登录的浏览器会话，通过两个只读后台 GET 请求读取当前工作区及其共享计费快照。它不会打开 OpenDesign 标签页或保存登录状态，仅支持一个实时连接。
+
+Coding Plan 显示 7 天主要窗口以及 Go 套餐的 5 小时窗口的配额用量、剩余 Credits 和报告的重置窗口。此版本不读取 Top Model Credits 或已购买钱包。History 仅包含成功观测值；OpenDesign 不提供推算的重置或用量节奏。标准化用量和 History 保存在本地浏览器配置文件中，并大约每 15 分钟刷新一次。
+
 ### ElevenLabs
 
 使用你提供的 API 密钥，将其保存在 AI Limits 本地，并大约每 15 分钟刷新一次。

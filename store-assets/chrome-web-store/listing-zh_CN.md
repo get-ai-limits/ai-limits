@@ -28,7 +28,7 @@
 
 ## 单一用途
 
-AI Limits 在 Chrome 侧边栏中为你提供一个统一视图，用来跟踪已连接 AI 服务的订阅用量（已用或剩余）、重置时间、消耗节奏和本地用量历史，覆盖二十四个受支持的服务。基于浏览器会话的服务使用你在浏览器配置中已经登录的账号；基于 API 密钥的服务通过引导流程连接你自己创建的密钥。
+AI Limits 在 Chrome 侧边栏中为你提供一个统一视图，用来跟踪已连接 AI 服务的订阅用量（已用或剩余）、重置时间、消耗节奏和本地用量历史，覆盖二十五个受支持的服务。基于浏览器会话的服务使用你在浏览器配置中已经登录的账号；基于 API 密钥的服务通过引导流程连接你自己创建的密钥。
 
 ## 简短说明
 
@@ -50,8 +50,8 @@ AI Limits 在 Chrome 侧边栏中为你提供一个统一视图，用来跟踪�
 • 大多数服务在后台约每 15 分钟自动刷新一次，关闭侧边栏也不受影响。
 • 支持简体中文和英文。侧边栏默认跟随 Chrome 语言，也可以在设置中固定。
 
-支持 24 个服务
-AI Limits 支持 24 个 AI 服务，涵盖聊天与编程订阅、按额度或余额计费的 API 平台，以及自建 API 网关。只连接你在用的服务；每项连接都需要主动启用，并且只获得你为它批准的 Chrome 访问权限。订阅类服务使用你已在 Chrome 中登录的账号；API 类服务通过引导流程使用你自行提供的密钥。
+支持 25 个服务
+AI Limits 支持 25 个 AI 服务，涵盖聊天与编程订阅、按额度或余额计费的 API 平台，以及自建 API 网关。只连接你在用的服务；每项连接都需要主动启用，并且只获得你为它批准的 Chrome 访问权限。订阅类服务使用你已在 Chrome 中登录的账号；API 类服务通过引导流程使用你自行提供的密钥。
 
 查看全部支持的服务，以及 AI Limits 为每个服务显示的内容：
 https://get-ai-limits.com/zh-CN/providers/
@@ -70,7 +70,7 @@ AI Limits 是 TiantianFlow 独立开发的项目，与任何已连接的服务�
 
 ### 必需权限
 
-- `storage`：在 `chrome.storage.local` 中保存显示、语言、刷新和隐藏已用完套餐偏好、服务顺序与总览可见性、服务访问状态、标准化后的配额/计数/余额快照、最多 30 天的按类型分实例 History、经过清理的刷新状态，以及 ChatGPT 和 Cursor 每个已连接登录账号用户 ID（ChatGPT 还包括工作区 ID）的 SHA-256 哈希。它还会在 `chrome.storage.session` 中保存临时的 Kimi、Cursor、Grok 和 Gumloop 标签页清理租约元数据，Kimi 刷新令牌（当前令牌及从页面读取的令牌）和最新的 Kimi 访问令牌，以及 Gumloop 的刷新令牌、最新的 ID 令牌、用户 ID 和 Firebase Web API 密钥；浏览器退出时会清除这些数据。除此之外，浏览器会话 cookie 和访问凭据不会被保存；例外是用户添加第二个账号时保存的 Cursor 和 ChatGPT 登录（见下方 `cookies`）。验证通过后，用户创建的服务商 API 密钥会保存在单独的 `chrome.storage.local` 凭据记录中，其 Chrome 存储访问级别仅限于受信任的扩展上下文。该记录不受操作系统钥匙串加密保护，因此从已解锁的 Chrome 配置文件、扩展 DevTools 或配置文件文件中仍可能被检查到。
+- `storage`：在 `chrome.storage.local` 中保存显示、语言、刷新和隐藏已用完套餐偏好、服务顺序与总览可见性、服务访问状态、标准化后的配额/计数/余额快照、最多 30 天的按类型分实例 History、经过清理的刷新状态，以及 ChatGPT、Cursor 和 OpenDesign 的不透明 SHA-256 账号键（来自用户 ID，ChatGPT 另含工作区 ID；OpenDesign 来自应用用户 ID 和工作区 ID）。它还会在 `chrome.storage.session` 中保存临时的 Kimi、Cursor、Grok 和 Gumloop 标签页清理租约元数据，Kimi 刷新令牌（当前令牌及从页面读取的令牌）和最新的 Kimi 访问令牌，以及 Gumloop 的刷新令牌、最新的 ID 令牌、用户 ID 和 Firebase Web API 密钥；浏览器退出时会清除这些数据。除此之外，浏览器会话 cookie 和访问凭据不会被保存；例外是用户添加第二个账号时保存的 Cursor 和 ChatGPT 登录（见下方 `cookies`）。验证通过后，用户创建的服务商 API 密钥会保存在单独的 `chrome.storage.local` 凭据记录中，其 Chrome 存储访问级别仅限于受信任的扩展上下文。该记录不受操作系统钥匙串加密保护，因此从已解锁的 Chrome 配置文件、扩展 DevTools 或配置文件文件中仍可能被检查到。
 - `alarms`：仅在启用自动刷新且至少有一个服务已连接时，安排大约每 15 分钟一次的刷新周期。
 - `sidePanel`：在 Chrome 侧边栏中显示本扩展的唯一应用界面。
 - `declarativeNetRequestWithHostAccess`：从本扩展发往 `https://app.warp.dev/graphql/v2?op=GetRequestLimitInfo` 的 POST 请求中移除 `Origin` 请求头，因为 Warp 服务器会拒绝带有扩展来源的请求。这条会话规则只匹配该 URL 和本扩展 Service Worker 发出的请求，并且只有在用户授予可选的 `https://app.warp.dev/*` 主机权限后才会生效。当用户添加了第二个 Cursor 或 ChatGPT 账号时（见下方 `cookies`），另一类会话规则会把本扩展发往该网站的后台请求的 Cookie 请求头设为正在读取的连接所保存的登录，并丢弃网站返回的任何 cookie；该请求不携带浏览器自身的 cookie。每条规则只在这一次请求期间存在，只匹配本扩展 Service Worker 在任何标签页之外发往 `cursor.com` 或 `chatgpt.com` 的请求，绝不会影响浏览器自身的登录。为读取已保存 Cursor 账号的 Grok Bot、额外额度和用量明细，另有一条规则只匹配某个已打开 cursor.com 标签页中 URL 带有本扩展捆绑读取所加一次性标记的请求（见 `scripting`），把它们的 Cookie 请求头设为该账号保存的登录，丢弃返回的 cookie，并在读取结束时移除。页面自身的请求绝不会被匹配。不会修改任何其他请求。
@@ -87,6 +87,7 @@ AI Limits 是 TiantianFlow 独立开发的项目，与任何已连接的服务�
 - `https://www.gumloop.com/*` 和 `https://api.gumloop.com/*`：从已经打开的 gumloop.com 页面读取 Firebase 登录条目（见下方 `scripting`），然后使用该 ID 令牌、不带 Cookie 地从 `api.gumloop.com` 读取组织的剩余额度和每月额度，与 Gumloop 自己的额度用量页面发送的请求相同。如果后台请求失败或被 Gumloop 拒绝，则在已打开的 gumloop.com 页面内发起相同的读取。续期一小时有效的 ID 令牌时，会调用 Gumloop 登录所使用的 Google Firebase 令牌服务 `securetoken.googleapis.com`，只发送刷新令牌和 Gumloop 公开的 Web API 密钥，不带 Cookie，也不会请求额外的主机权限。
 - `https://admin.mistral.ai/*` 和 `https://console.mistral.ai/*`：从已登录的 Mistral 会话读取本月用量和额度。
 - `https://www.perplexity.ai/*`：从已登录的 Perplexity 会话读取额度池。
+- `https://amr-api.open-design.ai/*`：通过两个只读后台 GET 请求读取已登录用户的当前工作区及共享 Coding Plan 计费快照。保留标准化套餐、5 小时/7 天配额用量、剩余 Credits 和报告的重置字段，以及由应用用户 ID 和工作区 ID 派生的 SHA-256 账号键。不持久保存原始身份字段或响应，也不保存登录状态。不读取 Top Model Credits 或已购买钱包。
 - `https://api.elevenlabs.io/*`：仅在只读订阅请求中，将用户创建的 API 密钥作为 `xi-api-key` 请求头发送，然后标准化每月额度和受支持的语音限制。扩展不会请求 `https://elevenlabs.io/*`；设置页面按普通网页打开，不会获得扩展主机访问权限。
 - `https://api.deepseek.com/*`、`https://api.moonshot.ai/*`、`https://api.deepinfra.com/*`、`https://api.fireworks.ai/*`、`https://api.openai.com/*`、`https://api.groq.com/*`、`https://openrouter.ai/*`、`https://api.factory.ai/*`、`https://api.z.ai/*` 和 `https://app.warp.dev/*`：只会将所选服务已保存的密钥发送到该服务固定的只读余额、用量、指标或账单接口。对于 OpenRouter，扩展还会在不附带密钥的情况下读取已登录的 Credits 页面，并且只在已登录账号与密钥所属账号一致时显示促销赠送额度。
 - `https://*/*`：用于 New API、LiteLLM、ClawRouter、sub2api 和 LLM Proxy 实例的可选动态主机能力。扩展在运行时绝不会请求此通配符；在网址标准化后，Chrome 只会被请求该实例的精确 HTTPS 来源。
@@ -123,9 +124,9 @@ AI Limits 是 TiantianFlow 独立开发的项目，与任何已连接的服务�
 - 能够访问各服务来源的网络。私有端点行为和账号权益可能影响哪些用量窗口会显示。
 - 仓库公开之后、提交 Chrome 应用商店之前，请在未登录的浏览器中确认主页、隐私政策和支持网址均可访问。
 
-## 二十四个服务的测试流程
+## 二十五个服务的测试流程
 
-1. 安装提交的构建，或解压 ZIP 并将其根目录作为未打包扩展加载。如需要可固定 AI Limits，选择其工具栏操作，并确认首次运行界面列出二十四个可选服务行，且没有预填用量。
+1. 安装提交的构建，或解压 ZIP 并将其根目录作为未打包扩展加载。如需要可固定 AI Limits，选择其工具栏操作，并确认首次运行界面列出二十五个可选服务行，且没有预填用量。
 2. **ChatGPT：** 在 `chatgpt.com` 登录，在 ChatGPT 上点击 **连接**，只批准 ChatGPT 来源，并确认出现套餐以及可用的配额窗口或额度。使用该卡片的 **刷新** 操作一次。
 3. **Claude：** 在 `claude.ai` 登录，在 Claude 上点击 **连接**，只批准 Claude 来源，并确认出现组织套餐以及可用的用量窗口或额外用量额度。使用该卡片的 **刷新** 操作一次。
 4. **Kimi：** 在 `www.kimi.com` 登录，在 Kimi 上点击 **连接**，批准 Kimi 来源以及 `scripting`，并确认出现可用用量和订阅数据。如果在交互式刷新期间需要会话恢复，可能会出现一个不活动的 Kimi 标签页。确认恢复流程会等到 Kimi 页面加载完成，在 30 秒后停止等待凭据并尝试尽力清理；不要把关闭过程或浏览器 API 错误期间的延迟清理当作保证被违反。
@@ -150,4 +151,5 @@ AI Limits 是 TiantianFlow 独立开发的项目，与任何已连接的服务�
 23. **GLM：** 连接临时 Z.ai GLM Coding Plan API 密钥，只批准 `https://api.z.ai/*`，并确认显示 Coding Plan 的 5 小时和每周额度，以及服务报告时的 MCP 工具额度。不应打开 Z.ai 标签页。
 24. **Warp：** 连接临时 Warp API 密钥，只批准 `https://app.warp.dev/*`，并确认显示套餐包含的额度及重置时间，以及账户持有附加额度时的附加额度余额。不应打开 Warp 标签页。
 25. **Gumloop：** 在 `www.gumloop.com` 登录，在 Gumloop 上点击 **连接**，批准 `https://www.gumloop.com/*`、`https://api.gumloop.com/*` 和 `scripting`，并确认显示每月额度的已用量及计费周期重置时间。在没有打开 gumloop.com 标签页时，可能会短暂出现并关闭一个非活动的 Gumloop 标签页。关闭所有 gumloop.com 标签页，并确认之后的定时刷新仍会更新且不会打开标签页。
-26. 使用顶部刷新，并确认已连接的服务在刷新期间保留之前的可见数据。打开某个配额窗口的 **历史** 操作，确认出现独立界面，然后确认一次成功刷新会新增配额历史，而计数/支出样本仍不会被绘图。对于 OpenRouter 等以余额为主的服务，确认**历史**会绘制余额。在服务详情页，断开连接会先要求确认，然后再删除凭据、配置、用量和历史。在**设置**中关闭再打开自动刷新，断开一个服务时同样需要确认该删除，然后使用 **删除全部本地数据**，并确认卡片回到需要权限的状态。对于 API 密钥服务，在断开连接之后以及删除全部之后检查扩展存储，确认其凭据记录中不再包含密钥。
+26. **OpenDesign：** 在 `https://open-design.ai/cloud` 登录，在 OpenDesign 上点击 **连接**，只批准 `https://amr-api.open-design.ai/*`。确认 7 天 Coding Plan 配额是主要指标，并显示剩余 Credits 和报告的重置窗口；Go 账号还显示 5 小时窗口。确认 History 仅含观测值，不提供推算的重置或用量节奏。不会打开 OpenDesign 标签页，也不会提供保存的登录状态、Top Model Credits 或已购买钱包余额。
+27. 使用顶部刷新，并确认已连接的服务在刷新期间保留之前的可见数据。打开某个配额窗口的 **历史** 操作，确认出现独立界面，然后确认一次成功刷新会新增配额历史，而计数/支出样本仍不会被绘图。对于 OpenRouter 等以余额为主的服务，确认**历史**会绘制余额。在服务详情页，断开连接会先要求确认，然后再删除凭据、配置、用量和历史。在**设置**中关闭再打开自动刷新，断开一个服务时同样需要确认该删除，然后使用 **删除全部本地数据**，并确认卡片回到需要权限的状态。对于 API 密钥服务，在断开连接之后以及删除全部之后检查扩展存储，确认其凭据记录中不再包含密钥。

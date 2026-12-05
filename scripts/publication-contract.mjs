@@ -18,7 +18,7 @@ const repositoryOwnerPatterns = [
   /https:\/\/img\.shields\.io\/github\/(?:license|v\/release)\/([^/\s)]+)\/ai-limits\b/gi,
 ];
 const providerBrandPattern =
-  /\b(?:ChatGPT|Claude|Kimi|Cursor|Grok|Mistral|Perplexity|ElevenLabs|New API|LiteLLM|ClawRouter|sub2api|LLM Proxy|DeepSeek|Moonshot|DeepInfra|Fireworks|OpenAI|GroqCloud|OpenRouter|Droid|GLM|Z\.ai|Warp|Gumloop)\b/i;
+  /\b(?:ChatGPT|Claude|Kimi|Cursor|Grok|Mistral|Perplexity|ElevenLabs|New API|LiteLLM|ClawRouter|sub2api|LLM Proxy|DeepSeek|Moonshot|DeepInfra|Fireworks|OpenAI|GroqCloud|OpenRouter|Droid|GLM|Z\.ai|Warp|Gumloop|OpenDesign)\b/i;
 
 /**
  * Disclosures the Chrome Web Store review and the privacy policy rely on. Each
@@ -262,6 +262,21 @@ export const REQUIRED_DISCLOSURES = [
     key: "listing",
     facts: ["After the repository is public", "before Chrome Web Store submission", "homepage", "privacy policy", "support URLs", "signed-out browser"],
     error: "Store listing must defer public-route verification until after repository visibility is public.",
+  },
+  {
+    key: "supported",
+    facts: ["OpenDesign", "5-hour", "7-day", "remaining credits", "reset windows", "headline", "Go", "one live connection", "no saved sign-ins", "Top Model Credits", "purchased wallet", "https://amr-api.open-design.ai/*", "neutral bundled mark", "affiliation or endorsement"],
+    error: "Supported providers is missing the OpenDesign release and independence boundaries.",
+  },
+  {
+    key: "supportedZh",
+    facts: ["OpenDesign", "5 小时", "7 天", "剩余 Credits", "重置窗口", "主要指标", "Go", "一个实时连接", "不保存登录状态", "Top Model Credits", "已购买钱包", "https://amr-api.open-design.ai/*", "中性标记", "隶属或背书"],
+    error: "Simplified Chinese supported providers is missing the OpenDesign release and independence boundaries.",
+  },
+  {
+    key: "privacy",
+    facts: ["OpenDesign", "https://amr-api.open-design.ai/*", "/api/v1/workspaces/current", "/api/v1/workspaces/{workspaceId}/billing/snapshot", "remaining-credit string", "credit-limit string", "SHA-256", "no saved sign-in"],
+    error: "Privacy policy is missing the OpenDesign host, billing-snapshot fields, or account-key boundary.",
   },
 ];
 

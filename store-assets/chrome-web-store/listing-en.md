@@ -41,7 +41,7 @@ Regeneration and validation instructions are in
 
 AI Limits gives a user one Chrome side panel for viewing current subscription
 usage as Used or Left, reset timing, pace, and local quota-history
-graphs across twenty-four supported services. Browser-session services use an account
+graphs across twenty-five supported services. Browser-session services use an account
 already signed in within the user's browser profile; API-key services use a key
 the user connects through guided setup.
 
@@ -65,8 +65,8 @@ WHY AI LIMITS
 • Automatic refresh about every 15 minutes in the background for most services, even with the panel closed.
 • English and Simplified Chinese. The panel follows Chrome's language or can be pinned in Settings.
 
-24 SUPPORTED SERVICES
-AI Limits supports 24 AI services: chat and coding subscriptions, API platforms with credits or balances, and self-hosted API gateways. Connect only the ones you use; every connection is opt-in and only gets the Chrome access you approve for it. Subscription services use the account you're already signed in to in Chrome, while API services use a key you provide through a guided setup.
+25 SUPPORTED SERVICES
+AI Limits supports 25 AI services: chat and coding subscriptions, API platforms with credits or balances, and self-hosted API gateways. Connect only the ones you use; every connection is opt-in and only gets the Chrome access you approve for it. Subscription services use the account you're already signed in to in Chrome, while API services use a key you provide through a guided setup.
 
 See every supported service and what AI Limits shows for it:
 https://get-ai-limits.com/providers/
@@ -88,9 +88,10 @@ AI Limits is an independent project by TiantianFlow. It is not affiliated with, 
 - `storage`: saves display, language, refresh, and hide-used-up-plans preferences, provider order and
   Overview visibility, provider access state,
   normalized quota/counter/balance snapshots, up to 30 days of typed
-  per-instance History, sanitized refresh status, and for ChatGPT and Cursor a
-  SHA-256 hash of each connected login's user ID (for ChatGPT, with the
-  workspace ID) in
+  per-instance History, sanitized refresh status, and for ChatGPT, Cursor, and
+  OpenDesign an opaque SHA-256 account key (from the user ID, with the
+  workspace ID for ChatGPT, or from the app user ID and workspace ID for
+  OpenDesign) in
   `chrome.storage.local`. It also holds temporary Kimi, Cursor, Grok, and Gumloop
   tab-cleanup lease metadata in `chrome.storage.session`, plus the Kimi refresh
   tokens (current and the one read from the page) and latest Kimi access token,
@@ -168,6 +169,13 @@ These origins are requested one provider at a time after the user clicks
   month-to-date usage and credits from the signed-in Mistral session.
 - `https://www.perplexity.ai/*`: reads credit pools from the signed-in
   Perplexity session.
+- `https://amr-api.open-design.ai/*`: reads the signed-in user's current
+  workspace and shared Coding Plan billing snapshot through two read-only
+  background GET requests. It retains normalized plan and 5-hour/7-day quota
+  usage, remaining credits, and reported reset fields, plus a SHA-256 account
+  key derived from the app user ID and workspace ID. Raw identity fields and
+  responses are not persisted; no sign-in is saved. Top Model Credits and the
+  purchased wallet are not read.
 - `https://api.elevenlabs.io/*`: sends the user-created API key as the
   `xi-api-key` header only to the read-only subscription request, then
   normalizes monthly credits and supported voice limits. The extension does
@@ -387,7 +395,7 @@ The full policy is in [PRIVACY.md](../../PRIVACY.md).
 
 1. Install the submitted build, or extract the ZIP and load its root as an
    unpacked extension. Pin AI Limits if desired, select its toolbar action, and
-   confirm First Run opens with twenty-four opt-in provider rows and no prefilled usage.
+   confirm First Run opens with twenty-five opt-in provider rows and no prefilled usage.
 2. **ChatGPT:** sign in at `chatgpt.com`, click **Connect** on ChatGPT, approve
    only the ChatGPT origin, and confirm a plan plus available quota windows or
    credits appears. Use the card's **Refresh** action once.
@@ -520,7 +528,14 @@ The full policy is in [PRIVACY.md](../../PRIVACY.md).
     the billing-period reset. With no gumloop.com tab open, an inactive
     Gumloop tab may appear briefly and close. Close every gumloop.com tab and
     confirm a later scheduled refresh still updates without opening a tab.
-26. Use the header refresh and confirm connected providers retain their previous
+26. **OpenDesign:** sign in at `https://open-design.ai/cloud`, click **Connect**
+   on OpenDesign, and approve only `https://amr-api.open-design.ai/*`. Confirm
+   the 7-day Coding Plan quota is the headline, with remaining credits and its
+   reported reset window; a Go account also shows its 5-hour window. Confirm
+   History contains observations only and offers no projected resets or pace.
+   No OpenDesign tab opens, and no saved sign-in, Top Model Credits, or
+   purchased-wallet balance is offered.
+27. Use the header refresh and confirm connected providers retain their previous
    visible data while refreshing. Open a quota window's **History** action and
    confirm the dedicated screen appears, then confirm a successful refresh adds
    quota history while counter/spend samples remain ungraphed. For a

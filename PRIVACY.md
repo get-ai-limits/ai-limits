@@ -1,6 +1,6 @@
 # Privacy Policy
 
-Last updated: November 26, 2026
+Last updated: December 5, 2026
 
 AI Limits is a locally running browser extension for Chrome, Edge, and Firefox
 by TiantianFlow. This policy
@@ -30,10 +30,10 @@ extension reads and normalizes:
   quota, counter/spend, and balance fields;
 - refresh timestamps and sanitized success, retry, sign-in, challenge,
   temporary-error, response-change, or other-account status; and
-- for ChatGPT and Cursor connections, an opaque login key: a SHA-256 hash of
-  the provider's stable user ID (for ChatGPT, together with the workspace ID),
-  used only to keep each connection on its own
-  account when you connect more than one.
+- for ChatGPT, Cursor, and OpenDesign connections, an opaque login key: a SHA-256 hash of
+  the provider's stable user ID (for ChatGPT, together with the workspace ID)
+  or, for OpenDesign, the app user ID and workspace ID, used to keep each
+  connection on its own account.
 
 The extension also handles provider session, usage, subscription, and
 organization-response JSON in memory. A ChatGPT account identifier derived
@@ -49,6 +49,10 @@ discards email-shaped account labels and does not query the Claude email
 endpoint. To tell several accounts apart, the ChatGPT user ID (`sub` from the
 access credential, or the session reply's user ID) with the workspace ID and the Cursor user ID (`sub`) from `cursor.com/api/auth/me`
 are hashed into the login key described above; the raw IDs are not persisted.
+OpenDesign's app user, workspace, and workspace-member identifiers are used
+request-locally to bind its two reads to the same live connection. Only the
+SHA-256 hash of its app user ID and workspace ID is stored as the opaque login
+key; the raw identifiers are not persisted.
 That Cursor reply also contains the account's email, name, and picture, which
 are discarded in memory and never stored or shown. For ElevenLabs, the extension retains only normalized
 monthly credit and voice-capacity fields from the subscription response; it
@@ -67,7 +71,7 @@ data, or other relay keys.
 
 ## Provider authentication and requests
 
-ChatGPT, Claude, Kimi, Cursor, Grok, Mistral, Perplexity, and Gumloop use
+ChatGPT, Claude, Kimi, Cursor, Grok, Mistral, Perplexity, Gumloop, and OpenDesign use
 signed-in browser sessions. AI Limits sends read-only requests to those
 providers' own web-session services, plus the Kimi and Gumloop token-renewal
 calls described below, and browser cookies may accompany requests to the same
@@ -85,6 +89,23 @@ values are not written to persistent extension storage or included in saved
 refresh results. The Kimi session held in memory-backed session storage is
 described below. The selected Claude organization name may separately be
 stored as the visible plan label.
+
+After you sign in at `https://open-design.ai/cloud` and connect OpenDesign, the
+extension requests the optional `https://amr-api.open-design.ai/*` host. It
+makes two read-only background GET requests with browser-attached session
+cookies: `/api/v1/workspaces/current` and
+`/api/v1/workspaces/{workspaceId}/billing/snapshot`. The workspace read
+supplies request-local app user, workspace, workspace-member, role, status, and
+plan fields; the snapshot read supplies the shared billing mode, matching
+identity fields, optional plan tier/status, and Coding Plan windows. For each
+reported 5-hour or 7-day window, AI Limits reads only the window kind, start
+and reset timestamps, remaining-credit string, and credit-limit string. It
+keeps the normalized plan label, quota usage/remaining amounts, and reported
+reset fields locally, with Coding Plan availability and workspace type needed
+to explain empty or partial states. Raw workspace and billing responses are not
+persisted. It does not read Top Model Credits, wallet balances or breakdowns,
+payment records, prompts, or conversations. OpenDesign has one live connection
+and no saved sign-in; only the SHA-256 account key described above is persisted.
 
 For Kimi, AI Limits reads the exact `access_token` entry from an already-open
 matching Kimi page, and, when no page is open, uses the Kimi session it holds

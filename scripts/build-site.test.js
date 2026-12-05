@@ -47,6 +47,13 @@ describe("site build", () => {
     }
   });
 
+  it("describes OpenDesign's headline Coding Plan window in the subscription group", () => {
+    const subscriptions = PROVIDER_GROUPS.find(({ id }) => id === "subscriptions");
+    expect(subscriptions.providers.filter(([name]) => name === "OpenDesign")).toEqual([
+      ["OpenDesign", "Coding Plan 7-day headline quota and 5-hour Go window", "Coding Plan 7 天主要配额和 Go 的 5 小时窗口"],
+    ]);
+  });
+
   it("states the catalog's provider count in the marketing copy", async () => {
     const count = Object.keys(providerNames).length;
     expect(await page("/")).toContain(`Works with ${count} AI services`);
