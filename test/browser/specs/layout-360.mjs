@@ -123,7 +123,74 @@ export async function run({ page, fail }) {
     );
   }
 
-  // An expanded stale row at 360px keeps the reset off the chevron and Refresh.
+  // The full action bank is Refresh, Open and Pin. Value and Stale stay whole,
+  // and nothing overlaps the chevron or the buttons, at both panel widths.
+  const expectText = {
+    "en-US": { value: "97% used", stale: "Stale" },
+    "zh-CN": { value: "已用 97%", stale: "已过期" },
+  };
+  for (const width of [360, 420]) {
+    for (const [locale, copy] of Object.entries(expectText)) {
+      await page.evaluate((language) => {
+        const catalogs = window.__aiLimitsCatalogs;
+        window.browser.i18n.getMessage = (key) => catalogs[language]?.[key]?.message ?? catalogs.en[key]?.message ?? "";
+        document.documentElement.lang = language;
+        window.dispatchEvent(new CustomEvent("ai-limits-locale", { detail: language }));
+      }, locale);
+      await page.locator(`.stale-probe[data-locale="${locale}"]`).waitFor();
+      await page.evaluate((panelWidth) => {
+        document.querySelector(".stale-probe").style.width = `${panelWidth}px`;
+      }, width);
+      const stale = await page.evaluate((expected) => {
+        const row = document.querySelector(".stale-probe .compact-row");
+        const nodes = {
+          value: row?.querySelector(".compact-row__value"),
+          stale: row?.querySelector(".compact-row__stale"),
+          reset: row?.querySelector(".compact-row__reset"),
+          chevron: row?.querySelector(".compact-row__chevron"),
+        };
+        const actions = [...(row?.querySelectorAll(".compact-row__actions button") ?? [])];
+        if (!nodes.value || !nodes.stale || !nodes.reset || !nodes.chevron || actions.length < 3) return null;
+        const rect = (node) => {
+          const box = node.getBoundingClientRect();
+          return { left: box.left, right: box.right, top: box.top, bottom: box.bottom };
+        };
+        const overlaps = (a, b) => a.left < b.right - 0.5 && b.left < a.right - 0.5 && a.top < b.bottom - 0.5 && b.top < a.bottom - 0.5;
+        const value = rect(nodes.value);
+        const staleBox = rect(nodes.stale);
+        const reset = rect(nodes.reset);
+        const chevron = rect(nodes.chevron);
+        const actionBoxes = actions.map(rect);
+        const reading = [value, staleBox, reset];
+        return {
+          texts: { value: nodes.value.textContent, stale: nodes.stale.textContent, reset: nodes.reset.textContent },
+          value, stale: staleBox, reset, chevron,
+          actions: actionBoxes,
+          hitsChevron: reading.some((box) => overlaps(box, chevron)),
+          hitsAction: reading.some((box) => actionBoxes.some((action) => overlaps(box, action))),
+          valueCut: nodes.value.scrollWidth > nodes.value.clientWidth + 1,
+          staleCut: nodes.stale.scrollWidth > nodes.stale.clientWidth + 1,
+          expected,
+        };
+      }, copy);
+      if (!stale) {
+        fail(`${width}px ${locale} stale probe did not render the reading and three actions`);
+        continue;
+      }
+      console.log(
+        `${width} ${locale} value ${stale.texts.value} ${stale.value.left.toFixed(1)}-${stale.value.right.toFixed(1)} ` +
+          `stale ${stale.texts.stale} reset ${stale.reset.left.toFixed(1)}-${stale.reset.right.toFixed(1)} ` +
+          `chevron ${stale.chevron.left.toFixed(1)}-${stale.chevron.right.toFixed(1)}`,
+      );
+      if (stale.texts.value !== copy.value) fail(`${width}px ${locale} value is "${stale.texts.value}", expected "${copy.value}"`);
+      if (stale.texts.stale !== copy.stale) fail(`${width}px ${locale} stale cue is "${stale.texts.stale}", expected "${copy.stale}"`);
+      if (stale.valueCut) fail(`${width}px ${locale} value is truncated`);
+      if (stale.staleCut) fail(`${width}px ${locale} stale cue is truncated`);
+      if (stale.hitsChevron) fail(`${width}px ${locale} reading overlaps the chevron`);
+      if (stale.hitsAction) fail(`${width}px ${locale} reading overlaps an action`);
+    }
+  }
+
   const stale = await page.evaluate(() => {
     const row = document.querySelector(".stale-probe .compact-row");
     const disclosure = row?.querySelector(".compact-row__disclosure");
@@ -172,7 +239,8 @@ export async function run({ page, fail }) {
     if (stale.staleHitsChevron) {
       fail("stale label overlaps the chevron");
     }
-    if (stale.reset.right > stale.chevron.left + 0.5) {
+    const sameLine = stale.reset.top < stale.chevron.bottom - 0.5 && stale.chevron.top < stale.reset.bottom - 0.5;
+    if (sameLine && stale.reset.right > stale.chevron.left + 0.5) {
       fail(`reset ends at ${stale.reset.right.toFixed(1)}, past the chevron at ${stale.chevron.left.toFixed(1)}`);
     }
   }

@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 
 import "./setup";
@@ -41,6 +41,12 @@ const state: AppViewState = {
 function Page() {
   const [arranged, setArranged] = useState(false);
   const [staleOpen, setStaleOpen] = useState(true);
+  const [locale, setLocale] = useState("en");
+  useEffect(() => {
+    const onLocale = (event: Event) => setLocale(String((event as CustomEvent).detail));
+    window.addEventListener("ai-limits-locale", onLocale);
+    return () => window.removeEventListener("ai-limits-locale", onLocale);
+  }, []);
   return (
     <main>
       <div>
@@ -99,7 +105,7 @@ function Page() {
               onToggle={() => undefined}
             />
           </div>
-          <div className="stale-probe" style={{ width: 360 }}>
+          <div className="stale-probe" data-locale={locale} key={locale}>
             <CompactRow
               card={{
                 instanceId: "chatgpt:stale",
@@ -122,6 +128,7 @@ function Page() {
                   onClick: () => undefined,
                 },
                 onOpenDetails: () => undefined,
+                onTogglePinned: () => undefined,
               }}
               headline={{
                 id: "weekly",
@@ -134,6 +141,8 @@ function Page() {
               }}
               expanded={staleOpen}
               onToggle={() => setStaleOpen((open) => !open)}
+              onTogglePinned={() => undefined}
+              pinned={false}
             />
           </div>
         </div>

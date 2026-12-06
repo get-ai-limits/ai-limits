@@ -1466,15 +1466,15 @@ section[aria-labelledby="overview-title"] .provider-list {
      also refuses to take its own grid tracks, so the open button is not one. */
   grid-column: 1;
   grid-row: 1 / -1;
-  grid-template-columns: minmax(0, 1fr) auto;
-  grid-template-rows: auto 44px;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto auto;
   min-width: 0;
   padding: 0;
   container-type: normal;
 }
 
 .compact-row__main:has(.compact-row__actions) .compact-row__identity {
-  grid-column: 1 / -1;
+  grid-column: 1;
   grid-row: 1;
   padding: 4px 8px 0;
 }
@@ -1486,16 +1486,27 @@ section[aria-labelledby="overview-title"] .provider-list {
 .compact-row__main:has(.compact-row__actions) .compact-row__reading {
   grid-column: 1;
   grid-row: 2;
+  flex-wrap: wrap;
   min-width: 0;
-  padding: 0 4px 4px 8px;
+  padding: 0 8px 4px;
 }
 
+/* Three 44px actions leave no room for the chevron on the reading line.
+   It joins the name line while the row is open, and the reset wraps below
+   the value so neither is ellipsized. */
 .compact-row__main:has(.compact-row__actions) .compact-row__chevron {
   grid-column: 1;
-  grid-row: 2;
+  grid-row: 1;
   align-self: center;
   justify-self: end;
-  margin: 0 8px 0 4px;
+  margin: 4px 8px 0 4px;
+}
+
+.compact-row__main:has(.compact-row__actions) .compact-row__reset {
+  flex-basis: 100%;
+  overflow: visible;
+  text-align: left;
+  text-overflow: clip;
 }
 
 .compact-row__main:has(.compact-row__actions) .compact-row__actions {
@@ -1558,13 +1569,10 @@ section[aria-labelledby="overview-title"] .provider-list {
 .compact-row__value,
 .compact-row__reset,
 .compact-row__stale {
-  min-width: 0;
-  flex: 0 1 auto;
+  flex: 0 0 auto;
   color: var(--text);
   font-size: 12px;
   font-variant-numeric: tabular-nums;
-  overflow: hidden;
-  text-overflow: ellipsis;
   white-space: nowrap;
 }
 
@@ -1884,7 +1892,7 @@ section[aria-labelledby="overview-title"] .provider-list {
    padding) + 24px (mark) + 8px (gap) in, so the body uses the same 40px. */
 .provider-card__embedded-status {
   margin: 0;
-  padding: 8px 16px 0 calc(8px + 24px + 8px);
+  padding: 12px 16px 0 calc(8px + 24px + 8px);
 }
 
 .compact-row__panel .provider-card__quotas,
@@ -1895,10 +1903,17 @@ section[aria-labelledby="overview-title"] .provider-list {
   padding-inline: calc(8px + 24px + 8px) 16px;
 }
 
-/* The permission note and the failure banner use the same body inset as the
-   healthy quota path. The provider page keeps the card's own 16px inset. */
-.compact-row__panel .permission-disclosure,
-.compact-row__panel .interaction-banner {
+/* The empty section already carries the body inset. A banner inside it keeps
+   the section's own inset instead of adding a second one. */
+.compact-row__panel .provider-card__empty {
+  margin-top: 0;
+}
+
+.compact-row__panel .provider-card__empty .interaction-banner {
+  margin-inline: 0;
+}
+
+.compact-row__panel .permission-disclosure {
   margin-left: calc(8px + 24px + 8px);
 }
 

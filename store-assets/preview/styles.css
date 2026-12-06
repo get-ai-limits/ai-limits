@@ -230,10 +230,10 @@ body {
 }
 
 /* 680 left the last account crossing the frame once Overview gaps became 8.
-   740 finishes that card. The promo and social crops stay top-anchored, so
-   their windows still close between cards. */
+   740 finished it, then the open row's wrapped reset pushed ElevenLabs about
+   2px past the frame again. 748 finishes that card. */
 .capture-page--overview .extension-frame {
-  height: 740px;
+  height: 748px;
 }
 
 .panel-frame .cockpit {
@@ -286,9 +286,9 @@ body {
 
 .capture-page--social .extension-frame {
   width: 500px;
-  /* Ends in the gap after the ChatGPT row. The next row is Kimi, and 536px
-     sliced its usage line. Anchored to the top so the crop does not slide. */
-  height: 490px;
+  /* Measured on the fixed-clock capture: the placeholder's lower border
+     was still below a 490px frame. 500px clears it and stops before Kimi. */
+  height: 500px;
 }
 
 .social-notes {
@@ -361,10 +361,10 @@ body {
   justify-self: start;
   align-content: start;
   width: 196px;
-  /* Ends after the pinned placeholder's border. 205px clipped that
-     border (page y 242.5 vs the row at ~243). 206px is still the gap
-     before Kimi at the 0.426 frame scale. */
-  height: 206px;
+  /* Measured on the fixed-clock capture: the placeholder ends at page
+     y=245.81 and Kimi starts at 249.22, with the stage top at 37. 212px
+     ends at 249, which keeps the border and stops before Kimi. */
+  height: 212px;
   overflow: hidden;
   border-radius: 12px;
 }
