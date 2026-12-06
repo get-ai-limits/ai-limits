@@ -373,8 +373,8 @@ section[aria-labelledby="first-run-title"] > div:first-child > p:last-child {
 .provider-card__empty {
   display: grid;
   gap: 12px;
-  margin-top: 14px;
-  padding: 12px;
+  margin-top: 12px;
+  padding: 12px 16px;
 }
 
 .provider-card__empty p {
@@ -437,9 +437,9 @@ section[aria-labelledby="first-run-title"] > div:first-child > p:last-child {
 
 .permission-disclosure {
   display: grid;
-  gap: 6px;
-  margin-top: 12px;
-  padding: 10px;
+  gap: 8px;
+  margin: 12px 16px 0;
+  padding: 12px;
   border-radius: 8px;
   background: var(--surface-muted);
 }
@@ -604,12 +604,12 @@ section[aria-labelledby="first-run-title"] > div:first-child > p:last-child {
 .provider-card__quotas {
   display: grid;
   gap: 16px;
-  margin-top: 15px;
+  margin-top: 16px;
 }
 
 .provider-card__quota-group {
   display: grid;
-  gap: 16px;
+  gap: 12px;
 }
 
 .provider-card__group-description {
@@ -624,7 +624,7 @@ section[aria-labelledby="first-run-title"] > div:first-child > p:last-child {
 }
 
 .quota-row__heading {
-  margin-bottom: 7px;
+  margin-bottom: 8px;
 }
 
 .quota-row__value {
@@ -1105,7 +1105,7 @@ section[aria-labelledby="first-run-title"] > div:first-child > p:last-child {
 }
 
 .metric-values {
-  margin-top: 15px;
+  margin-top: 16px;
   padding-top: 12px;
   border-top: 1px solid var(--border);
 }
@@ -1191,6 +1191,10 @@ section[aria-labelledby="first-run-title"] > div:first-child > p:last-child {
   background-clip: content-box;
   color: var(--text-muted);
   place-items: center;
+}
+
+.compact-row__action {
+  padding: 14px;
 }
 
 .control-surface {
@@ -1312,15 +1316,15 @@ section[aria-labelledby="first-run-title"] > div:first-child > p:last-child {
 }
 
 section[aria-labelledby="overview-title"] .provider-list {
-  gap: 10px;
-  padding: 10px 12px 0;
+  gap: 8px;
+  padding: 12px 12px 0;
 }
 
 .provider-group__header {
   display: flex;
   align-items: center;
   min-height: 44px;
-  gap: 6px;
+  gap: 8px;
   margin: 0 0 4px;
   color: var(--text-muted);
   font-size: 11px;
@@ -1332,7 +1336,7 @@ section[aria-labelledby="overview-title"] .provider-list {
   align-items: center;
   min-width: 0;
   flex: 1 1 auto;
-  gap: 6px;
+  gap: 8px;
   margin: 0;
   font-size: inherit;
   font-weight: inherit;
@@ -1357,7 +1361,7 @@ section[aria-labelledby="overview-title"] .provider-list {
 
 .provider-group__rows {
   display: grid;
-  gap: 4px;
+  gap: 8px;
   margin-left: 16px;
 }
 
@@ -1435,15 +1439,57 @@ section[aria-labelledby="overview-title"] .provider-list {
   align-items: center;
   min-width: 0;
   flex: 1 1 auto;
-  gap: 6px;
+  gap: 8px;
 }
 
-/* The name takes the first line while the row is narrow. Wider than that,
-   the metrics sit beside it only when they fit; flex-wrap drops them otherwise. */
+/* The name takes the first line while the row is narrow, and again once the
+   row is open so the icon actions share the reading line instead of the name. */
 @container (max-width: 22.5rem) {
   .compact-row__identity {
     flex-basis: 100%;
   }
+}
+
+/* The open row is two lines: the name, then the reading with the icon pair
+   on the same line. The pair is not a row of its own. */
+.compact-row__main:has(.compact-row__actions) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-rows: auto 44px;
+}
+
+.compact-row__main:has(.compact-row__actions) .compact-row__disclosure {
+  display: contents;
+}
+
+.compact-row__main:has(.compact-row__actions) .compact-row__identity {
+  grid-column: 1 / -1;
+  grid-row: 1;
+  padding: 4px 8px 0;
+}
+
+.compact-row__main:has(.compact-row__actions) .compact-row__plan {
+  flex: 0 1000 auto;
+}
+
+.compact-row__main:has(.compact-row__actions) .compact-row__reading {
+  grid-column: 1;
+  grid-row: 2;
+  padding: 0 8px 4px;
+}
+
+.compact-row__main:has(.compact-row__actions) .compact-row__chevron {
+  grid-column: 1;
+  grid-row: 2;
+  align-self: center;
+  justify-self: end;
+  margin: 0 8px 0 4px;
+}
+
+.compact-row__main:has(.compact-row__actions) .compact-row__actions {
+  grid-column: 2;
+  grid-row: 2;
+  align-self: center;
 }
 
 .compact-row__name {
@@ -1540,8 +1586,8 @@ section[aria-labelledby="overview-title"] .provider-list {
 
 .pinned-group {
   display: grid;
-  gap: 6px;
-  padding: 10px 12px 0;
+  gap: 8px;
+  padding: 12px 12px 0;
 }
 
 .pinned-group .provider-card:focus {
@@ -1587,6 +1633,14 @@ section[aria-labelledby="overview-title"] .provider-list {
   transform: rotate(90deg);
 }
 
+/* Grouped at the header's right edge. They stay one line with the reading
+   so the account name keeps the line above them. */
+.compact-row__actions {
+  display: flex;
+  flex: 0 0 auto;
+  align-self: center;
+}
+
 .compact-row__panel {
   border-top: 1px solid var(--border);
 }
@@ -1619,7 +1673,7 @@ section[aria-labelledby="overview-title"] .provider-list {
 
 .provider-card__used-up {
   margin: 0;
-  padding: 12px 14px;
+  padding: 12px 16px;
   border-top: 1px solid color-mix(in srgb, var(--border) 70%, transparent);
   color: var(--text-muted);
   font-size: 13px;
@@ -1629,7 +1683,7 @@ section[aria-labelledby="overview-title"] .provider-list {
   display: flex;
   align-items: center;
   min-height: 16px;
-  gap: 6px;
+  gap: 8px;
 }
 
 .provider-card__role {
@@ -1671,8 +1725,8 @@ section[aria-labelledby="overview-title"] .provider-list {
   align-items: center;
   flex-wrap: nowrap;
   min-height: 44px;
-  gap: 2px;
-  padding: 0 4px 0 10px;
+  gap: 4px;
+  padding: 0 4px 0 8px;
 }
 
 .provider-card__details {
@@ -1681,8 +1735,8 @@ section[aria-labelledby="overview-title"] .provider-list {
   min-width: 0;
   min-height: 44px;
   flex: 1 1 auto;
-  gap: 6px;
-  padding: 0 2px;
+  gap: 8px;
+  padding: 0 4px;
   border-radius: 7px;
   text-align: left;
 }
@@ -1809,6 +1863,21 @@ section[aria-labelledby="overview-title"] .provider-list {
   margin: 0 8px 8px;
 }
 
+/* The expanded body shares the compact row. The row name starts 8px (row
+   padding) + 24px (mark) + 8px (gap) in, so the body uses the same 40px. */
+.provider-card__embedded-status {
+  margin: 0;
+  padding: 8px 16px 0 calc(8px + 24px + 8px);
+}
+
+.compact-row__panel .provider-card__quotas,
+.compact-row__panel .metric-values,
+.compact-row__panel .provider-card__used-up,
+.compact-row__panel .provider-card__empty {
+  /* Row padding 8 + mark 24 + identity gap 8, so the body lines up with the name. */
+  padding-inline: calc(8px + 24px + 8px) 16px;
+}
+
 /* A card repair shares the header with the star and a stale chip. Stack the
    identity the way the narrow card already does, or the account name collapses. */
 .provider-card__header:has(.provider-card__repair) .provider-card__details.provider-card__identity {
@@ -1820,8 +1889,8 @@ section[aria-labelledby="overview-title"] .provider-list {
     "mark status chevron";
   grid-template-columns: 24px minmax(0, 1fr) 14px;
   align-items: start;
-  gap: 1px 6px;
-  padding-block: 5px;
+  gap: 4px 8px;
+  padding-block: 4px;
 }
 
 .provider-card__header:has(.provider-card__repair) .provider-card__identity > .provider-mark-frame {
@@ -1848,6 +1917,10 @@ section[aria-labelledby="overview-title"] .provider-list {
   grid-area: status;
   margin-left: 0;
   padding-left: 0;
+}
+
+.provider-card__header:has(.provider-card__repair) .provider-card__details.provider-card__identity {
+  gap: 4px 8px;
 }
 
 .provider-card__header:has(.provider-card__repair) .provider-card__identity > .icon {
@@ -1891,14 +1964,14 @@ section[aria-labelledby="overview-title"] .provider-list {
 
 .provider-card__quotas {
   display: grid;
-  gap: 16px;
+  gap: 12px;
   margin: 0;
-  padding: 12px 14px;
+  padding: 12px 16px;
   border-top: 1px solid color-mix(in srgb, var(--border) 70%, transparent);
 }
 
 .provider-card__quota-group {
-  gap: 16px;
+  gap: 12px;
 }
 
 .quota-bars {
@@ -1946,7 +2019,7 @@ section[aria-labelledby="overview-title"] .provider-list {
   margin: 0 0 0 auto;
   flex: 0 0 auto;
   align-items: baseline;
-  gap: 6px;
+  gap: 8px;
   white-space: nowrap;
 }
 
@@ -1987,8 +2060,8 @@ section[aria-labelledby="overview-title"] .provider-list {
 }
 
 .meter--time {
-  height: 3px;
-  margin-top: 5px;
+  height: 4px;
+  margin-top: 4px;
   background: color-mix(in srgb, var(--surface-muted) 70%, transparent);
 }
 
@@ -2037,7 +2110,7 @@ section[aria-labelledby="overview-title"] .provider-list {
 
 .quota-bars__meta {
   display: block;
-  margin-top: 6px;
+  margin-top: 8px;
   color: var(--text-muted);
   font-size: 10px;
   font-variant-numeric: tabular-nums;
@@ -2060,14 +2133,14 @@ section[aria-labelledby="overview-title"] .provider-list {
 
 .quota-bars__reset {
   display: block;
-  margin-top: 2px;
+  margin-top: 4px;
   overflow-wrap: anywhere;
 }
 
 .pace {
   margin-left: auto;
   flex: 0 0 auto;
-  gap: 3px;
+  gap: 4px;
   font-size: 10px;
   font-weight: 550;
   white-space: nowrap;
@@ -2082,8 +2155,8 @@ section[aria-labelledby="overview-title"] .provider-list {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 2px 10px;
-  margin: 7px 0 0;
+  gap: 4px 8px;
+  margin: 8px 0 0;
   padding: 0;
   color: var(--text-muted);
   font-size: 10px;
@@ -2105,7 +2178,7 @@ section[aria-labelledby="overview-title"] .provider-list {
 
 .metric-values {
   margin: 0;
-  padding: 8px 14px;
+  padding: 8px 16px;
   border-top: 1px solid color-mix(in srgb, var(--border) 70%, transparent);
 }
 

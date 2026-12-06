@@ -144,10 +144,15 @@ describe("compact row", () => {
     expect(within(panel).queryByRole("heading", { name: "ChatGPT" })).not.toBeInTheDocument();
     expect(within(panel).queryByText("ChatGPT")).not.toBeInTheDocument();
 
-    const view = within(panel).getByRole("button", { name: "Open Personal details" });
-    const refresh = within(panel).getByRole("button", { name: "Refresh Personal" });
+    const row = panel.closest<HTMLElement>(".compact-row")!;
+    const view = within(row).getByRole("button", { name: "Open Personal details" });
+    const refresh = within(row).getByRole("button", { name: "Refresh Personal" });
     expect(view).toBeVisible();
     expect(refresh).toBeVisible();
+    expect(view.closest(".compact-row__actions")).toContainElement(refresh);
+    expect(view.closest(".compact-row__header")).not.toBeNull();
+    expect(view.closest(".compact-row__panel")).toBeNull();
+    expect(panel.querySelector(".provider-card__header")).toBeNull();
     view.focus();
     expect(view).toHaveFocus();
     refresh.focus();

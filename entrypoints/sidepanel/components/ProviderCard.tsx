@@ -233,20 +233,9 @@ export function ProviderCard({
                   }),
           })}
     >
+      {embedded ? null : (
       <header className="provider-card__header">
-        {embedded ? (
-          onOpenDetails ? (
-            <button
-              className="provider-card__details provider-card__view"
-              type="button"
-              aria-label={l10n.t("card.openDetails", { label: instanceLabel })}
-              data-focus-key={openDetailsFocusKey}
-              onClick={onOpenDetails}
-            >
-              <Icon name="external" />
-            </button>
-          ) : null
-        ) : onOpenDetails ? (
+        {onOpenDetails ? (
           <button
             className="provider-card__details provider-card__identity"
             type="button"
@@ -262,8 +251,7 @@ export function ProviderCard({
             {identity}
           </div>
         )}
-        {embedded ? statusChip : null}
-        {!embedded && onTogglePinned ? (
+        {onTogglePinned ? (
           <PinButton
             pinned={pinned}
             label={
@@ -276,7 +264,7 @@ export function ProviderCard({
         {action ? (
           action.repair !== true ? (
             <button
-              className="provider-card__refresh"
+              className="icon-button provider-card__refresh"
               type="button"
               aria-label={action.accessibleLabel}
               title={action.title ?? action.accessibleLabel}
@@ -305,6 +293,11 @@ export function ProviderCard({
           )
         ) : null}
       </header>
+      )}
+
+      {embedded && showStatus ? (
+        <p className="provider-card__embedded-status">{statusChip}</p>
+      ) : null}
 
       {!hasSnapshot ? (
         <section className="provider-card__empty">
