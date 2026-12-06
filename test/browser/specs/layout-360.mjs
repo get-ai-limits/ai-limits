@@ -148,9 +148,11 @@ export async function run({ page, fail }) {
           stale: row?.querySelector(".compact-row__stale"),
           reset: row?.querySelector(".compact-row__reset"),
           chevron: row?.querySelector(".compact-row__chevron"),
+          name: row?.querySelector(".compact-row__name"),
+          plan: row?.querySelector(".compact-row__plan"),
         };
         const actions = [...(row?.querySelectorAll(".compact-row__actions button") ?? [])];
-        if (!nodes.value || !nodes.stale || !nodes.reset || !nodes.chevron || actions.length < 3) return null;
+        if (!nodes.value || !nodes.stale || !nodes.reset || !nodes.chevron || !nodes.name || !nodes.plan || actions.length < 3) return null;
         const rect = (node) => {
           const box = node.getBoundingClientRect();
           return { left: box.left, right: box.right, top: box.top, bottom: box.bottom };
@@ -160,16 +162,21 @@ export async function run({ page, fail }) {
         const staleBox = rect(nodes.stale);
         const reset = rect(nodes.reset);
         const chevron = rect(nodes.chevron);
+        const name = rect(nodes.name);
+        const plan = rect(nodes.plan);
         const actionBoxes = actions.map(rect);
         const reading = [value, staleBox, reset];
         return {
-          texts: { value: nodes.value.textContent, stale: nodes.stale.textContent, reset: nodes.reset.textContent },
-          value, stale: staleBox, reset, chevron,
+          texts: { value: nodes.value.textContent, stale: nodes.stale.textContent, reset: nodes.reset.textContent, plan: nodes.plan.textContent },
+          value, stale: staleBox, reset, chevron, name, plan,
           actions: actionBoxes,
           hitsChevron: reading.some((box) => overlaps(box, chevron)),
           hitsAction: reading.some((box) => actionBoxes.some((action) => overlaps(box, action))),
+          planHitsName: overlaps(plan, name),
+          planHitsChevron: overlaps(plan, chevron),
           valueCut: nodes.value.scrollWidth > nodes.value.clientWidth + 1,
           staleCut: nodes.stale.scrollWidth > nodes.stale.clientWidth + 1,
+          planCut: nodes.plan.scrollWidth > nodes.plan.clientWidth + 1,
           expected,
         };
       }, copy);
@@ -188,6 +195,9 @@ export async function run({ page, fail }) {
       if (stale.staleCut) fail(`${width}px ${locale} stale cue is truncated`);
       if (stale.hitsChevron) fail(`${width}px ${locale} reading overlaps the chevron`);
       if (stale.hitsAction) fail(`${width}px ${locale} reading overlaps an action`);
+      if (stale.planHitsName) fail(`${width}px ${locale} plan overlaps the name`);
+      if (stale.planHitsChevron) fail(`${width}px ${locale} plan overlaps the chevron`);
+      if (stale.planCut) fail(`${width}px ${locale} plan "${stale.texts.plan}" is truncated`);
     }
   }
 

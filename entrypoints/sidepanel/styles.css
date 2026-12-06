@@ -1476,11 +1476,12 @@ section[aria-labelledby="overview-title"] .provider-list {
 .compact-row__main:has(.compact-row__actions) .compact-row__identity {
   grid-column: 1;
   grid-row: 1;
-  padding: 4px 8px 0;
+  /* 14px chevron + 4px gap + 8px edge, so the plan stops before it. */
+  padding: 4px 26px 0 8px;
 }
 
 .compact-row__main:has(.compact-row__actions) .compact-row__plan {
-  flex: 0 1000 auto;
+  flex: 0 1 auto;
 }
 
 .compact-row__main:has(.compact-row__actions) .compact-row__reading {
