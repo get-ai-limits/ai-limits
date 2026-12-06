@@ -176,7 +176,43 @@ export function CompactRow({
           {described ? <span className="visually-hidden">. {described}</span> : null}
           <Icon name="chevron-right" className={expanded ? "compact-row__chevron compact-row__chevron--open" : "compact-row__chevron"} />
         </button>
-        {onTogglePinned ? (
+        {expanded && (card.onOpenDetails || (card.action && card.action.repair !== true)) ? (
+          <div className="compact-row__actions">
+            {card.action && card.action.repair !== true ? (
+              <button
+                className="icon-button compact-row__action"
+                type="button"
+                aria-label={card.action.accessibleLabel}
+                title={card.action.title ?? card.action.accessibleLabel}
+                data-focus-key={card.action.focusKey}
+                disabled={card.operation !== undefined}
+                onClick={card.action.onClick}
+              >
+                <Icon name="refresh" className={card.operation ? "icon--spin" : ""} />
+              </button>
+            ) : null}
+            {card.onOpenDetails ? (
+              <button
+                className="icon-button compact-row__action"
+                type="button"
+                aria-label={l10n.t("card.openDetails", { label: card.instanceLabel })}
+                title={l10n.t("card.openDetails", { label: card.instanceLabel })}
+                data-focus-key={card.openDetailsFocusKey}
+                onClick={card.onOpenDetails}
+              >
+                <Icon name="external" />
+              </button>
+            ) : null}
+            {onTogglePinned ? (
+              <PinButton
+                pinned={pinned}
+                label={identity}
+                focusKey={`overview-pin-${card.instanceId}`}
+                onToggle={onTogglePinned}
+              />
+            ) : null}
+          </div>
+        ) : onTogglePinned ? (
           <PinButton
             pinned={pinned}
             label={identity}
