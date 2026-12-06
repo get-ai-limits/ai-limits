@@ -361,10 +361,10 @@ body {
   justify-self: start;
   align-content: start;
   width: 196px;
-  /* Ends in the gap after the ChatGPT row. The next row is Kimi, and a
-     taller stage slices it. 205px is that gap at the 0.426 frame scale,
-     measured from the top of the stage. */
-  height: 205px;
+  /* Ends after the pinned placeholder's border. 205px clipped that
+     border (page y 242.5 vs the row at ~243). 206px is still the gap
+     before Kimi at the 0.426 frame scale. */
+  height: 206px;
   overflow: hidden;
   border-radius: 12px;
 }

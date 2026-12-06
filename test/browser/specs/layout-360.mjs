@@ -122,4 +122,87 @@ export async function run({ page, fail }) {
       `name lost ${nameLost.toFixed(1)}px of ${yieldOrder.nameFull.toFixed(1)}px while the plan kept ${yieldOrder.planWidth.toFixed(1)}px of ${yieldOrder.planFull.toFixed(1)}px`,
     );
   }
+
+  // An expanded stale row at 360px keeps the reset off the chevron and Refresh.
+  const stale = await page.evaluate(() => {
+    const row = document.querySelector(".stale-probe .compact-row");
+    const disclosure = row?.querySelector(".compact-row__disclosure");
+    const reset = row?.querySelector(".compact-row__reset");
+    const staleText = row?.querySelector(".compact-row__stale");
+    const chevron = row?.querySelector(".compact-row__chevron");
+    const refresh = row?.querySelector(".compact-row__action");
+    if (!disclosure || !reset || !staleText || !chevron || !refresh) return null;
+    const rect = (node) => {
+      const box = node.getBoundingClientRect();
+      return { left: box.left, right: box.right, top: box.top, bottom: box.bottom, width: box.width, height: box.height };
+    };
+    const overlaps = (a, b) => a.left < b.right - 0.5 && b.left < a.right - 0.5 && a.top < b.bottom - 0.5 && b.top < a.bottom - 0.5;
+    const disclosureBox = rect(disclosure);
+    const resetBox = rect(reset);
+    const chevronBox = rect(chevron);
+    const refreshBox = rect(refresh);
+    return {
+      disclosure: disclosureBox,
+      reset: resetBox,
+      stale: rect(staleText),
+      chevron: chevronBox,
+      refresh: refreshBox,
+      resetHitsChevron: overlaps(resetBox, chevronBox),
+      resetHitsRefresh: overlaps(resetBox, refreshBox),
+      staleHitsChevron: overlaps(rect(staleText), chevronBox),
+    };
+  });
+  if (!stale) {
+    fail("stale probe did not render a reset, chevron, and refresh");
+  } else {
+    console.log(
+      `stale reset ${stale.reset.left.toFixed(1)}-${stale.reset.right.toFixed(1)} ` +
+        `chevron ${stale.chevron.left.toFixed(1)}-${stale.chevron.right.toFixed(1)} ` +
+        `refresh ${stale.refresh.left.toFixed(1)} disclosure ${stale.disclosure.width.toFixed(1)}x${stale.disclosure.height.toFixed(1)}`,
+    );
+    if (stale.disclosure.width < 1 || stale.disclosure.height < 1) {
+      fail(`expanded disclosure box is ${stale.disclosure.width}x${stale.disclosure.height}`);
+    }
+    if (stale.resetHitsChevron) {
+      fail(`reset ${stale.reset.left.toFixed(1)}-${stale.reset.right.toFixed(1)} overlaps chevron ${stale.chevron.left.toFixed(1)}-${stale.chevron.right.toFixed(1)}`);
+    }
+    if (stale.resetHitsRefresh) {
+      fail(`reset ${stale.reset.left.toFixed(1)}-${stale.reset.right.toFixed(1)} overlaps refresh ${stale.refresh.left.toFixed(1)}-${stale.refresh.right.toFixed(1)}`);
+    }
+    if (stale.staleHitsChevron) {
+      fail("stale label overlaps the chevron");
+    }
+    if (stale.reset.right > stale.chevron.left + 0.5) {
+      fail(`reset ends at ${stale.reset.right.toFixed(1)}, past the chevron at ${stale.chevron.left.toFixed(1)}`);
+    }
+  }
+
+  // Tab reaches the disclosure before the actions, and Enter collapses it.
+  // The page stand-in keeps the "{label}" token, so match the control itself.
+  const probe = page.locator(".stale-probe");
+  const disclosure = probe.locator(".compact-row__disclosure");
+  const refresh = probe.locator(".compact-row__action");
+  await disclosure.focus();
+  const focused = await page.evaluate(() => document.activeElement?.className ?? "");
+  if (!focused.includes("compact-row__disclosure")) {
+    fail(`disclosure did not take focus (active: ${focused})`);
+  }
+  await page.keyboard.press("Tab");
+  const afterTab = await page.evaluate(() => document.activeElement?.getAttribute("aria-label"));
+  if (afterTab !== "Refresh Personal") {
+    fail(`Tab from the disclosure landed on ${afterTab}, expected Refresh Personal`);
+  }
+  await page.keyboard.press("Shift+Tab");
+  const afterShift = await page.evaluate(() => document.activeElement?.className ?? "");
+  if (!afterShift.includes("compact-row__disclosure")) {
+    fail(`Shift+Tab from Refresh skipped the disclosure (active: ${afterShift})`);
+  }
+  await page.keyboard.press("Enter");
+  const expanded = await disclosure.getAttribute("aria-expanded");
+  if (expanded !== "false") {
+    fail(`Enter left the disclosure aria-expanded=${expanded}`);
+  }
+  if (await refresh.count()) {
+    fail("Enter did not remove the expanded actions");
+  }
 }
