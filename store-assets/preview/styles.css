@@ -229,8 +229,11 @@ body {
   display: none;
 }
 
+/* 680 left the last account crossing the frame once Overview gaps became 8.
+   740 finishes that card. The promo and social crops stay top-anchored, so
+   their windows still close between cards. */
 .capture-page--overview .extension-frame {
-  height: 680px;
+  height: 740px;
 }
 
 .panel-frame .cockpit {
