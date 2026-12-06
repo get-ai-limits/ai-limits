@@ -6,9 +6,15 @@
 import { generateChromeMessages, parseMessagesText, type ParsedMessage } from "@wxt-dev/i18n/build";
 
 import enSource from "../../../locales/en.yml?raw";
+import zhSource from "../../../locales/zh_CN.yml?raw";
 
 const parsed = parseMessagesText(enSource, "YAML");
 const messages = generateChromeMessages(parsed);
+const catalogs = {
+  en: messages,
+  "zh-CN": generateChromeMessages(parseMessagesText(zhSource, "YAML")),
+};
+Object.assign(globalThis, { __aiLimitsCatalogs: catalogs });
 
 function templateOf(message: ParsedMessage): string {
   if (message.type === "plural") return message.plurals.other ?? message.plurals.n ?? "";
