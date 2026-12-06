@@ -40,6 +40,11 @@ export interface ProviderInstanceRecord {
    */
   readSource?: "browser" | "saved";
   /**
+   * A refresh is still writing this connection's saved sign-in. Cleared when
+   * that write finishes, saved or not. Internal. Never projected as itself.
+   */
+  signInSaving?: true;
+  /**
    * Login email for a ChatGPT or Cursor account, kept only as the default
    * display name. Not an identifier, and absent for every other provider.
    * A later read that does not include one leaves it unchanged. Cleared when

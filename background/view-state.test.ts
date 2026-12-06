@@ -202,6 +202,28 @@ describe("public app view state", () => {
     });
     expect(view.instances[1]).not.toHaveProperty("readSource");
     expect(view.instances[1]).not.toHaveProperty("savedSignIn");
+    const saving = projectAppViewState(
+      {
+        ...state,
+        instances: state.instances.map((instance, index) =>
+          index === 0 ? { ...instance, signInSaving: true as const } : instance,
+        ),
+      },
+      new Set(),
+    );
+    expect(saving.instances[0]).toMatchObject({ signInSaving: true });
+    expect(saving.instances[0]).not.toHaveProperty("savedSignIn");
+    const settled = projectAppViewState(
+      {
+        ...state,
+        instances: state.instances.map((instance, index) =>
+          index === 0 ? { ...instance, signInSaving: true as const } : instance,
+        ),
+      },
+      new Set(["cursor:default"]),
+    );
+    expect(settled.instances[0]).toMatchObject({ savedSignIn: true });
+    expect(settled.instances[0]).not.toHaveProperty("signInSaving");
     const cookie = "synthetic-session-cookie";
     expect(JSON.stringify(view)).not.toContain(cookie);
     expect(JSON.stringify(view)).not.toContain("accountKey");

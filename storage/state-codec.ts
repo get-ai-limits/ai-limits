@@ -626,6 +626,10 @@ function normalizeInstance(
     (value.readSource === "browser" || value.readSource === "saved")
       ? { readSource: value.readSource }
       : {}),
+    ...(providerRegistry[value.providerKind].savedSession &&
+    value.signInSaving === true
+      ? { signInSaving: true as const }
+      : {}),
     ...(savedSignInEnds === undefined ? {} : { savedSignInEnds }),
     ...(providerRegistry[value.providerKind].savedSession &&
     value.savedSignInEndReported === true

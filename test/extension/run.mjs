@@ -1103,8 +1103,21 @@ async function driveAddAccountGuide(extensionDir, port, provider) {
         `${provider.name} name was not prefilled with ${provider.secondPlan} (${await name.inputValue()})`,
       );
     }
-    const listed = await panel.locator(".add-account-guide__accounts li").allTextContents();
-    if (listed.length !== 2 || !listed.every((line) => line.includes("Saved"))) {
+    // The new account's saved copy is written after its read commits, so Done
+    // can open while that row still says "Saving…". Wait for it to settle.
+    const accountRows = panel.locator(".add-account-guide__accounts li");
+    await accountRows.nth(1).waitFor({ timeout: 20_000 });
+    let listed = await accountRows.allTextContents();
+    const settled = listed.length === 2 && listed.every((line) => line.includes("Saved") && !line.includes("Saving"));
+    if (!settled) {
+      await panel
+        .locator(".add-account-guide__accounts li", { hasText: "Saving" })
+        .first()
+        .waitFor({ state: "detached", timeout: 20_000 })
+        .catch(() => undefined);
+      listed = await accountRows.allTextContents();
+    }
+    if (listed.length !== 2 || !listed.every((line) => line.includes("Saved") && !line.includes("Saving"))) {
       throw new Error(`${provider.name} Done did not list both saved accounts (${listed.join(" | ")})`);
     }
     await name.fill(`${provider.name} two`);

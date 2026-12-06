@@ -188,6 +188,12 @@ describe("public side-panel protocol", () => {
       parseAppViewState(instance({ savedSignIn: false })),
     ).toThrow("Missing application state");
     expect(
+      parseAppViewState(instance({ signInSaving: true })).instances[0],
+    ).toMatchObject({ signInSaving: true });
+    expect(() =>
+      parseAppViewState(instance({ signInSaving: false })),
+    ).toThrow("Missing application state");
+    expect(
       parseAppViewState(instance({ savedSignInEnds: 3 })).instances[0],
     ).toMatchObject({ savedSignInEnds: 3 });
     expect(() =>

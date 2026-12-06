@@ -16,6 +16,7 @@ function card(
   outcome: "signed_out" | "success" | "none",
   extras: {
     savedSignIn?: true;
+    signInSaving?: true;
     planLabel?: string;
     userLabel?: string;
     readSource?: "browser" | "saved";
@@ -28,6 +29,7 @@ function card(
     hidden: false,
     history: [],
     ...(extras.savedSignIn ? { savedSignIn: true } : {}),
+    ...(extras.signInSaving ? { signInSaving: true } : {}),
     ...(extras.readSource ? { readSource: extras.readSource } : {}),
     ...(extras.userLabel ? { userLabel: extras.userLabel } : {}),
     ...(extras.planLabel
@@ -210,6 +212,33 @@ describe("AddAccountView", () => {
     );
     expect(screen.getByText("Saved Cursor · work.")).toBeInTheDocument();
     expect(screen.queryByText("Saved Cursor · older.")).not.toBeInTheDocument();
+  });
+
+  it("says the save is in flight instead of Not saved, then settles to Saved", async () => {
+    const { props, view } = renderView({ kind: "added", instanceId: WAITING }, [
+      savedCurrent(),
+      card(WAITING, "success", { signInSaving: true, planLabel: "Pro" }),
+    ]);
+    fireEvent.click(screen.getByRole("button", { name: "Allow" }));
+    await screen.findByRole("textbox", { name: "Name" });
+    const row = () =>
+      [...view.container.querySelectorAll(".add-account-guide__accounts > li")].find(
+        (item) => item.querySelector("input"),
+      );
+    expect(row()?.textContent).toContain("Saving…");
+    expect(row()?.textContent).not.toContain("Not saved");
+    view.rerender(
+      <AddAccountView
+        {...props}
+        instances={[
+          savedCurrent(),
+          card(WAITING, "success", { savedSignIn: true, planLabel: "Pro" }),
+        ]}
+      />,
+    );
+    expect(row()?.textContent).toContain("Saved");
+    expect(row()?.textContent).not.toContain("Saving…");
+    expect(row()?.textContent).not.toContain("Not saved");
   });
 
   it("lists every account and marks only the ones with a saved sign-in", async () => {

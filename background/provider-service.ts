@@ -307,14 +307,23 @@ export function createProviderService(
       if (!instance || !spec || instance.accountKey === undefined) {
         continue;
       }
-      await saveLiveSession(
-        spec,
-        instance,
-        // A hung check must not hold the site's lock for later reads.
-        { fetch, signal: AbortSignal.timeout(SAVE_SIGN_IN_TIMEOUT_MS), now: clock() },
-        savedSessionEnvironment,
-        async () => (await connectionRepository.get(instance.id)) !== undefined,
-      ).catch(() => false);
+      // The read is already committed, so the panel can open Done before this
+      // write finishes. Mark the gap, or a missing copy reads as "Not saved".
+      await connectionRepository.setSignInSaving(instance.id, true).catch(() => undefined);
+      try {
+        await saveLiveSession(
+          spec,
+          instance,
+          // A hung check must not hold the site's lock for later reads.
+          { fetch, signal: AbortSignal.timeout(SAVE_SIGN_IN_TIMEOUT_MS), now: clock() },
+          savedSessionEnvironment,
+          async () => (await connectionRepository.get(instance.id)) !== undefined,
+        );
+      } catch {
+        // A failed save settles the same way as one that found nothing to save.
+      } finally {
+        await connectionRepository.setSignInSaving(instance.id, false).catch(() => undefined);
+      }
     }
     return report;
   }
