@@ -162,6 +162,41 @@ describe("compact row", () => {
     expect(refresh.closest("button.compact-row__disclosure")).toBeNull();
   });
 
+  test("Enter collapses the expanded disclosure and it stays before the actions", () => {
+    render(
+      <Row
+        reading={card({
+          action: {
+            label: "Refresh",
+            accessibleLabel: "Refresh Personal",
+            focusKey: "overview-refresh-chatgpt:default",
+            onClick: () => undefined,
+          },
+          onOpenDetails: () => undefined,
+        })}
+      />,
+    );
+    const disclosure = screen.getByRole("button", { name: /Expand ChatGPT Personal/ });
+    disclosure.focus();
+    expect(disclosure).toHaveFocus();
+    fireEvent.keyDown(disclosure, { key: "Enter" });
+    fireEvent.click(disclosure);
+
+    const collapse = screen.getByRole("button", { name: /Collapse ChatGPT Personal/ });
+    const refresh = screen.getByRole("button", { name: "Refresh Personal" });
+    expect(collapse).toHaveAttribute("aria-expanded", "true");
+    // jsdom does not lay the grid out. The browser spec measures the box.
+    expect(collapse.compareDocumentPosition(refresh) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(refresh.closest("button.compact-row__disclosure")).toBeNull();
+
+    collapse.focus();
+    fireEvent.keyDown(collapse, { key: " " });
+    fireEvent.click(collapse);
+    expect(collapse).toHaveAttribute("aria-expanded", "false");
+    expect(collapse).toHaveFocus();
+    expect(screen.queryByRole("button", { name: "Refresh Personal" })).not.toBeInTheDocument();
+  });
+
   test("the star pins and unpins without leaving the button", async () => {
     const onTogglePinned = vi.fn();
     function Starred() {

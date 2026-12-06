@@ -40,6 +40,7 @@ const state: AppViewState = {
 
 function Page() {
   const [arranged, setArranged] = useState(false);
+  const [staleOpen, setStaleOpen] = useState(true);
   return (
     <main>
       <div>
@@ -96,6 +97,43 @@ function Page() {
               }}
               expanded={false}
               onToggle={() => undefined}
+            />
+          </div>
+          <div className="stale-probe" style={{ width: 360 }}>
+            <CompactRow
+              card={{
+                instanceId: "chatgpt:stale",
+                instanceLabel: "Personal",
+                providerId: "chatgpt",
+                name: "ChatGPT",
+                plan: "Plus",
+                mode: "used",
+                values: [],
+                usageGroups: [],
+                stale: true,
+                access: "granted",
+                hasSnapshot: true,
+                emptyDescription: "No usage stored.",
+                now: NOW,
+                action: {
+                  label: "Refresh",
+                  accessibleLabel: "Refresh Personal",
+                  focusKey: "overview-refresh-chatgpt:stale",
+                  onClick: () => undefined,
+                },
+                onOpenDetails: () => undefined,
+              }}
+              headline={{
+                id: "weekly",
+                label: "Weekly",
+                quotaPercent: 97,
+                usedPercent: 97,
+                paceLabel: "",
+                resetAt: NOW + 6 * 60 * 60 * 1000,
+                resetLabel: "resets later",
+              }}
+              expanded={staleOpen}
+              onToggle={() => setStaleOpen((open) => !open)}
             />
           </div>
         </div>
