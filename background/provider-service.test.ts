@@ -2012,8 +2012,27 @@ describe("generic provider instance service", () => {
           }];
         };
         signIn(KEY_A);
+        let holdSave = false;
+        let releaseSave: () => void = () => undefined;
+        let saveHeld: (() => void) | undefined;
         const cookies: CookiesApi = {
-          getAll: async () => jar,
+          getAll: async () => {
+            // Collection reads cookies before the save is marked. Only the
+            // read that happens while a save is in flight is the one to hold.
+            if (holdSave) {
+              const saving = (await loadInstanceAppState()).instances.some(
+                (instance) => instance.signInSaving === true,
+              );
+              if (saving) {
+                holdSave = false;
+                await new Promise<void>((resolve) => {
+                  saveHeld = resolve;
+                  releaseSave = resolve;
+                });
+              }
+            }
+            return jar;
+          },
           remove: async ({ name }) => {
             jar = jar.filter((cookie) => cookie.name !== name);
             browserState.key = undefined;
@@ -2061,7 +2080,21 @@ describe("generic provider instance service", () => {
           siteTabStillSignedIn: async () => tabSignedIn,
           removeSavedSessionPermission: async () => undefined,
         });
-        return { service, signIn, openSignInTab, browserState };
+        return {
+          service,
+          signIn,
+          openSignInTab,
+          browserState,
+          holdNextSave: () => {
+            holdSave = true;
+          },
+          saveHeld: () =>
+            new Promise<void>((resolve) => {
+              const wait = () => (saveHeld ? resolve() : setTimeout(wait, 1));
+              wait();
+            }),
+          releaseSave: () => releaseSave(),
+        };
       }
 
       test("adding an account saves the current sign-in, signs the browser out, and opens sign-in", async () => {
@@ -2265,6 +2298,28 @@ describe("generic provider instance service", () => {
           [first!.id, "success"],
           [second!.id, "success"],
         ]);
+      });
+
+      test("a second account's save is marked in flight until the copy exists", async () => {
+        const { service, signIn, holdNextSave, saveHeld, releaseSave } =
+          savedSignInService();
+        await connectChatGpt(service);
+        await connectChatGpt(service);
+        const [first, waiting] = (await loadInstanceAppState()).instances;
+        expect(first?.accountKey).toBe(KEY_A);
+        signIn(KEY_B);
+        holdNextSave();
+        const refresh = service.refreshAll("manual_all");
+        await saveHeld();
+        const mid = await loadInstanceAppState();
+        const saving = mid.instances.find(({ id }) => id === waiting?.id);
+        expect(saving?.signInSaving).toBe(true);
+        expect(await readSavedSession(waiting!.id)).toBeUndefined();
+        releaseSave();
+        await refresh;
+        const done = await loadInstanceAppState();
+        expect(done.instances.find(({ id }) => id === waiting?.id)?.signInSaving).toBeUndefined();
+        await expect(readSavedSession(waiting!.id)).resolves.toBeDefined();
       });
 
       test("with the cookies permission, accounts stay saved from one to two and back to one", async () => {

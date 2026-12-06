@@ -194,6 +194,27 @@ export const connectionRepository = {
     });
   },
 
+  /**
+   * Marks a saved-sign-in write that is still running, so a reader does not
+   * treat the missing copy as a failed save. Cleared when the write settles.
+   */
+  setSignInSaving(id: ProviderInstanceId, saving: boolean): Promise<void> {
+    return mutateState(async (state, now) => {
+      if (!state.instances.some((instance) => instance.id === id)) return;
+      await writeNormalizedState(
+        {
+          ...state,
+          instances: state.instances.map((instance) =>
+            instance.id === id
+              ? { ...instance, signInSaving: saving ? true : undefined }
+              : instance,
+          ),
+        },
+        now,
+      );
+    });
+  },
+
   setPinned(id: ProviderInstanceId, pinned: boolean): Promise<void> {
     return mutateState(async (state, now) => {
       // Checked inside the write queue so a provider disconnected just before

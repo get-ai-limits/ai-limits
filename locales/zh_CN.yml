@@ -139,6 +139,7 @@ addAccount:
   step3Title: 为新账号命名
   step3Copy: 已列出此服务的每个账号。
   savedMark: 已保存
+  savingMark: 正在保存…
   unsavedMark: 未保存
   nameLabel: 名称
   nameFailed: "无法保存这个名称。请重试。"

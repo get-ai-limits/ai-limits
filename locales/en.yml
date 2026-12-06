@@ -139,6 +139,7 @@ addAccount:
   step3Title: Name the new account
   step3Copy: Every account of this provider is listed.
   savedMark: Saved
+  savingMark: Saving…
   unsavedMark: Not saved
   nameLabel: Name
   nameFailed: "Couldn't save that name. Try again."

@@ -398,7 +398,9 @@ export function AddAccountView({
                             {l10n.t(
                               instance.savedSignIn === true
                                 ? "addAccount.savedMark"
-                                : "addAccount.unsavedMark",
+                                : instance.signInSaving === true
+                                  ? "addAccount.savingMark"
+                                  : "addAccount.unsavedMark",
                             )}
                           </span>
                           {isNew ? (

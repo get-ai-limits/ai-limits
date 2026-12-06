@@ -224,6 +224,10 @@ export function projectAppViewState(
           ? { readSource: instance.readSource }
           : {}),
         ...(savedSignInIds.has(instance.id) ? { savedSignIn: true as const } : {}),
+        // A copy wins. The flag only covers the gap before that copy exists.
+        ...(instance.signInSaving === true && !savedSignInIds.has(instance.id)
+          ? { signInSaving: true as const }
+          : {}),
         ...(savedSignInEnds === undefined
           ? {}
           : { savedSignInEnds: savedSignInEnds.length }),
