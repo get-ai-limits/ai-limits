@@ -440,9 +440,10 @@ The full policy is in [PRIVACY.md](../../PRIVACY.md).
    automatic refresh): base monthly/on-demand usage should remain available,
    and no Cursor tab should open. Previously
    collected Grok Bot values may remain visible as earlier page values until
-   Grok Bot's weekly reset. Extra-credit and usage-detail values can expire on
-   their own cycles and may be missing or out of date. The card should explain
-   why they were not refreshed.
+   Grok Bot's weekly reset. Usage-detail values can expire on their own cycle.
+   A previously read extra-credit balance is carried until a new page read
+   replaces it. Without a tab these values may be missing or out of date. The
+   card should explain why they were not refreshed.
    **Second account (optional `cookies`):** with a second reviewer-owned
    Cursor account, open **Add provider** and choose **Add account** next to
    Cursor. A step-by-step guide opens: read step 1, choose **Allow and continue**,
