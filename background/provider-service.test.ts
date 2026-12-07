@@ -12,7 +12,7 @@ import {
   type SavedSessionEnvironment,
   type SavedSessionSpec,
 } from "../providers/saved-session";
-import { deleteSavedSession, readSavedSession } from "../storage/saved-sessions";
+import { deleteSavedSession, readSavedSession, savedSignInInstanceIds } from "../storage/saved-sessions";
 import {
   initializeCredentialVault,
   readCredentialWithRevision,
@@ -21,6 +21,7 @@ import {
 import {
   connectionRepository,
   loadInstanceAppState,
+  usageRepository,
 } from "../storage/repository";
 import { migrateLegacyStorageInPlace } from "../storage/migration";
 import {
@@ -2012,7 +2013,9 @@ describe("generic provider instance service", () => {
           }];
         };
         signIn(KEY_A);
+        let cookiesGranted = granted;
         let holdSave = false;
+        let failSave = false;
         let releaseSave: () => void = () => undefined;
         let saveHeld: (() => void) | undefined;
         const cookies: CookiesApi = {
@@ -2031,6 +2034,12 @@ describe("generic provider instance service", () => {
                 });
               }
             }
+            if (failSave) {
+              const saving = (await loadInstanceAppState()).instances.some(
+                (instance) => instance.signInSaving === true,
+              );
+              if (saving) throw new Error("save failed");
+            }
             return jar;
           },
           remove: async ({ name }) => {
@@ -2040,7 +2049,7 @@ describe("generic provider instance service", () => {
           },
         };
         const savedSessionEnvironment: SavedSessionEnvironment = {
-          cookies: async () => (granted ? cookies : undefined),
+          cookies: async () => (cookiesGranted ? cookies : undefined),
           rules: { updateSessionRules: async () => undefined },
           extensionHost: () => "extension-id",
         };
@@ -2094,6 +2103,15 @@ describe("generic provider instance service", () => {
               wait();
             }),
           releaseSave: () => releaseSave(),
+          rejectCookies: () => {
+            jar = [];
+          },
+          revokeCookies: () => {
+            cookiesGranted = false;
+          },
+          failNextSave: () => {
+            failSave = true;
+          },
         };
       }
 
@@ -2332,6 +2350,77 @@ describe("generic provider instance service", () => {
           await refresh;
           setter.mockRestore();
         }
+      });
+
+      test.each(["empty capture", "permission revoked after commit"])(
+        "review: %s settles Not saved",
+        async (scenario) => {
+          const { service, signIn, rejectCookies, revokeCookies } = savedSignInService();
+          await connectChatGpt(service);
+          await connectChatGpt(service);
+          const [, waiting] = (await loadInstanceAppState()).instances;
+          signIn(KEY_B);
+          if (scenario === "empty capture") {
+            rejectCookies();
+          }
+          const commit = usageRepository.commit.bind(usageRepository);
+          const commitSpy = vi.spyOn(usageRepository, "commit").mockImplementation(async (id, update) => {
+            const result = await commit(id, update);
+            if (id === waiting?.id && scenario === "permission revoked after commit") {
+              revokeCookies();
+            }
+            return result;
+          });
+          try {
+            const report = await service.refreshAll("manual_all");
+            expect(report.results.find(({ instanceId }) => instanceId === waiting?.id)?.outcome.kind).toBe("success");
+            expect(await readSavedSession(waiting!.id)).toBeUndefined();
+            const state = await loadInstanceAppState();
+            const row = projectAppViewState(state, new Set(), NOW).instances.find(({ id }) => id === waiting?.id);
+            expect(row?.signInStatus).toBe("not-saved");
+          } finally {
+            commitSpy.mockRestore();
+          }
+        },
+      );
+
+      test("a save that throws settles to Not saved", async () => {
+        const { service, signIn, failNextSave } = savedSignInService();
+        await connectChatGpt(service);
+        await connectChatGpt(service);
+        const [, waiting] = (await loadInstanceAppState()).instances;
+        signIn(KEY_B);
+        failNextSave();
+        const report = await service.refreshAll("manual_all");
+        expect(
+          report.results.find(({ instanceId }) => instanceId === waiting?.id)?.outcome.kind,
+        ).toBe("success");
+        const row = projectAppViewState(await loadInstanceAppState(), new Set(), NOW)
+          .instances.find(({ id }) => id === waiting?.id);
+        expect(row?.signInStatus).toBe("not-saved");
+        expect(await readSavedSession(waiting!.id)).toBeUndefined();
+      });
+
+      test("a service restart clears a saving marker no save is still writing", async () => {
+        const { service } = savedSignInService();
+        await connectChatGpt(service);
+        const [first] = (await loadInstanceAppState()).instances;
+        await connectionRepository.setSignInSaving(first!.id, true);
+        expect(
+          (await loadInstanceAppState()).instances[0]?.signInSaving,
+        ).toBe(true);
+        await savedSignInService().service.getState();
+        expect(
+          (await loadInstanceAppState()).instances.find(({ id }) => id === first!.id)
+            ?.signInSaving,
+        ).toBeUndefined();
+        expect(
+          projectAppViewState(
+            await loadInstanceAppState(),
+            new Set(await savedSignInInstanceIds(NOW)),
+            NOW,
+          ).instances.find(({ id }) => id === first!.id)?.signInStatus,
+        ).toBe("saved");
       });
 
       test("a second account's save is marked in flight until the copy exists", async () => {

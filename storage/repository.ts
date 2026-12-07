@@ -198,6 +198,29 @@ export const connectionRepository = {
    * Marks a saved-sign-in write that is still running, so a reader does not
    * treat the missing copy as a failed save. Cleared when the write settles.
    */
+  /**
+   * Drops every in-flight marker. A save cannot still be running after the
+   * service starts again, and a marker left behind would read as Saving.
+   */
+  clearSignInSaving(): Promise<void> {
+    return mutateState(async (state, now) => {
+      if (!state.instances.some((instance) => instance.signInSaving === true)) {
+        return;
+      }
+      await writeNormalizedState(
+        {
+          ...state,
+          instances: state.instances.map((instance) =>
+            instance.signInSaving === true
+              ? { ...instance, signInSaving: undefined }
+              : instance,
+          ),
+        },
+        now,
+      );
+    });
+  },
+
   setSignInSaving(id: ProviderInstanceId, saving: boolean): Promise<void> {
     return mutateState(async (state, now) => {
       if (!state.instances.some((instance) => instance.id === id)) return;
