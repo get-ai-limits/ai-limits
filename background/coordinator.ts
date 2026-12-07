@@ -200,6 +200,12 @@ function applyGatedOutcome(
   finishedAt: number,
   loginEmail?: string,
   savedCopyRemains?: SavedCopyState,
+  /**
+   * This success has no saved copy and a save will be attempted. The marker
+   * has to land in this same write: the panel opens Done on the success, and
+   * a later write can be observed as "Not saved".
+   */
+  markSaving = false,
 ): { instance: ProviderInstanceRecord; outcome: ProviderRefreshOutcome } {
   const gated = gateAccountOutcome(instance, outcome, siblings);
   // A reading that the gate rejects is not this account's copy. Keep an
@@ -217,11 +223,21 @@ function applyGatedOutcome(
     gated.outcome.kind === "success" ? loginEmail : undefined,
     copyState,
   );
+  const withAccount =
+    gated.accountKey === undefined
+      ? applied
+      : { ...applied, accountKey: gated.accountKey };
+  // Only a success that this refresh will actually save is marked. A rejected
+  // read, a copy that already exists, and a save that will not be attempted
+  // stay unmarked, so they settle to Saved or Not saved on their own.
+  const saving =
+    markSaving &&
+    gated.outcome.kind === "success" &&
+    (gated.accountKey ?? instance.accountKey) !== undefined;
   return {
-    instance:
-      gated.accountKey === undefined
-        ? applied
-        : { ...applied, accountKey: gated.accountKey },
+    instance: saving
+      ? { ...withAccount, signInSaving: true as const }
+      : { ...withAccount, signInSaving: undefined },
     outcome: gated.outcome,
   };
 }
@@ -342,6 +358,11 @@ export async function commitProviderOutcome(
   shouldCommit: () => boolean,
   loginEmail?: string,
   savedCopyRemains?: SavedCopyState,
+  /**
+   * Persist the in-flight save on the same write as a successful read.
+   * False for a success whose copy already exists or that will not be saved.
+   */
+  markSaving = false,
 ): Promise<ProviderRefreshOutcome> {
   if (!shouldCommit()) return { kind: "skipped", reason: "superseded" };
   let committedOutcome = outcome;
@@ -356,6 +377,7 @@ export async function commitProviderOutcome(
       finishedAt,
       loginEmail,
       savedCopyRemains,
+      markSaving,
     );
     committedOutcome = applied.outcome;
     return applied.instance;
@@ -373,6 +395,14 @@ export async function refreshProviderInstance(
   shouldCommit: () => boolean,
   credentialOverride?: ProviderCredential,
   clock: () => number = Date.now,
+  /**
+   * Whether this successful read has no saved copy and a save will be
+   * attempted. Called before the commit, so the marker shares that write.
+   */
+  willSaveSignIn: (
+    candidate: ProviderInstanceRecord,
+    outcome: ProviderRefreshOutcome,
+  ) => boolean | Promise<boolean> = () => false,
 ): Promise<ProviderRefreshOutcome> {
   const collected = await collectProviderOutcome(
     providerPackage,
@@ -382,6 +412,9 @@ export async function refreshProviderInstance(
     credentialOverride,
     clock,
   );
+  const markSaving =
+    collected.outcome.kind === "success" &&
+    (await willSaveSignIn(instance, collected.outcome));
   return commitProviderOutcome(
     instance.id,
     collected.outcome,
@@ -391,6 +424,7 @@ export async function refreshProviderInstance(
     shouldCommit,
     collected.loginEmail,
     collected.savedCopyRemains,
+    markSaving,
   );
 }
 

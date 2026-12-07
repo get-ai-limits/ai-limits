@@ -188,10 +188,14 @@ describe("public side-panel protocol", () => {
       parseAppViewState(instance({ savedSignIn: false })),
     ).toThrow("Missing application state");
     expect(
-      parseAppViewState(instance({ signInSaving: true })).instances[0],
-    ).toMatchObject({ signInSaving: true });
+      parseAppViewState(instance({ signInStatus: "saving" })).instances[0],
+    ).toMatchObject({ signInStatus: "saving" });
     expect(() =>
-      parseAppViewState(instance({ signInSaving: false })),
+      parseAppViewState(instance({ signInStatus: "pending" })),
+    ).toThrow("Missing application state");
+    // The internal marker is not a public field.
+    expect(() =>
+      parseAppViewState(instance({ signInSaving: true })),
     ).toThrow("Missing application state");
     expect(
       parseAppViewState(instance({ savedSignInEnds: 3 })).instances[0],

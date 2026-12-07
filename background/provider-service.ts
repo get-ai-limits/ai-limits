@@ -69,6 +69,7 @@ import {
 import {
   deleteAllSavedSessions,
   deleteSavedSession,
+  readSavedSession,
 } from "../storage/saved-sessions";
 import { markAwaitingSignIn } from "./saved-session-sign-in";
 import { siteTabStillSignedIn } from "./page-sign-in";
@@ -295,6 +296,20 @@ export function createProviderService(
    * refreshing however the browser later moves to another account, not only
    * when Add account moved it.
    */
+  async function willSaveSignIn(
+    instance: ProviderInstanceRecord,
+    outcome: ProviderRefreshOutcome,
+  ): Promise<boolean> {
+    // Decided from the collected read, before it is committed, so the commit
+    // can carry the marker. The account key may be learned by this read.
+    if (outcome.kind !== "success") return false;
+    if (!packages[instance.providerKind].savedSession) return false;
+    if (!(await savedSessionEnvironment.cookies())) return false;
+    const accountKey = instance.accountKey ?? outcome.snapshot.accountKey;
+    if (accountKey === undefined) return false;
+    return (await readSavedSession(instance.id, clock())) === undefined;
+  }
+
   async function saveNewSignIns(report: RefreshReport): Promise<RefreshReport> {
     const read = report.results.filter(({ outcome }) => outcome.kind === "success");
     if (read.length === 0) return report;
@@ -307,8 +322,9 @@ export function createProviderService(
       if (!instance || !spec || instance.accountKey === undefined) {
         continue;
       }
-      // The read is already committed, so the panel can open Done before this
-      // write finishes. Mark the gap, or a missing copy reads as "Not saved".
+      // The success commit already carries the saving marker when this save
+      // was going to be attempted. Setting it again covers a read committed
+      // before that decision (nothing to mark is a no-op on the same value).
       await connectionRepository.setSignInSaving(instance.id, true).catch(() => undefined);
       try {
         await saveLiveSession(
@@ -585,6 +601,7 @@ export function createProviderService(
             ? { kind: "api-key", value: boundCredential.value }
             : undefined,
           clock,
+          willSaveSignIn,
         );
         if (boundCredential) {
           await markCredentialRejectedIfRevisionForOutcome(

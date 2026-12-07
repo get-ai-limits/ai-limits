@@ -396,9 +396,11 @@ export function AddAccountView({
                           <span>{labelForInstance(instance.id)}</span>
                           <span className="add-account-guide__saved-mark">
                             {l10n.t(
-                              instance.savedSignIn === true
+                              instance.signInStatus === "saved" ||
+                              (instance.signInStatus === undefined &&
+                                instance.savedSignIn === true)
                                 ? "addAccount.savedMark"
-                                : instance.signInSaving === true
+                                : instance.signInStatus === "saving"
                                   ? "addAccount.savingMark"
                                   : "addAccount.unsavedMark",
                             )}

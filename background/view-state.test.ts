@@ -211,8 +211,9 @@ describe("public app view state", () => {
       },
       new Set(),
     );
-    expect(saving.instances[0]).toMatchObject({ signInSaving: true });
+    expect(saving.instances[0]).toMatchObject({ signInStatus: "saving" });
     expect(saving.instances[0]).not.toHaveProperty("savedSignIn");
+    expect(saving.instances[0]).not.toHaveProperty("signInSaving");
     const settled = projectAppViewState(
       {
         ...state,
@@ -222,7 +223,10 @@ describe("public app view state", () => {
       },
       new Set(["cursor:default"]),
     );
-    expect(settled.instances[0]).toMatchObject({ savedSignIn: true });
+    expect(settled.instances[0]).toMatchObject({
+      savedSignIn: true,
+      signInStatus: "saved",
+    });
     expect(settled.instances[0]).not.toHaveProperty("signInSaving");
     const cookie = "synthetic-session-cookie";
     expect(JSON.stringify(view)).not.toContain(cookie);

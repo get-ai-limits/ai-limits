@@ -16,7 +16,7 @@ function card(
   outcome: "signed_out" | "success" | "none",
   extras: {
     savedSignIn?: true;
-    signInSaving?: true;
+    signInStatus?: "saving" | "saved" | "not-saved";
     planLabel?: string;
     userLabel?: string;
     readSource?: "browser" | "saved";
@@ -29,7 +29,7 @@ function card(
     hidden: false,
     history: [],
     ...(extras.savedSignIn ? { savedSignIn: true } : {}),
-    ...(extras.signInSaving ? { signInSaving: true } : {}),
+    ...(extras.signInStatus ? { signInStatus: extras.signInStatus } : {}),
     ...(extras.readSource ? { readSource: extras.readSource } : {}),
     ...(extras.userLabel ? { userLabel: extras.userLabel } : {}),
     ...(extras.planLabel
@@ -217,7 +217,7 @@ describe("AddAccountView", () => {
   it("says the save is in flight instead of Not saved, then settles to Saved", async () => {
     const { props, view } = renderView({ kind: "added", instanceId: WAITING }, [
       savedCurrent(),
-      card(WAITING, "success", { signInSaving: true, planLabel: "Pro" }),
+      card(WAITING, "success", { signInStatus: "saving", planLabel: "Pro" }),
     ]);
     fireEvent.click(screen.getByRole("button", { name: "Allow" }));
     await screen.findByRole("textbox", { name: "Name" });

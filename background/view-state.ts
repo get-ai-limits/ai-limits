@@ -224,10 +224,17 @@ export function projectAppViewState(
           ? { readSource: instance.readSource }
           : {}),
         ...(savedSignInIds.has(instance.id) ? { savedSignIn: true as const } : {}),
-        // A copy wins. The flag only covers the gap before that copy exists.
-        ...(instance.signInSaving === true && !savedSignInIds.has(instance.id)
-          ? { signInSaving: true as const }
-          : {}),
+        // Derived. The internal marker is never copied onto the public view.
+        // A copy wins over a marker that has not been cleared yet.
+        ...(!providerRegistry[instance.providerKind].savedSession
+          ? {}
+          : {
+              signInStatus: (savedSignInIds.has(instance.id)
+                ? "saved"
+                : instance.signInSaving === true
+                  ? "saving"
+                  : "not-saved") as "saving" | "saved" | "not-saved",
+            }),
         ...(savedSignInEnds === undefined
           ? {}
           : { savedSignInEnds: savedSignInEnds.length }),
