@@ -238,7 +238,8 @@ These origins are requested one provider at a time after the user clicks
   `_cfuvid`, `__cflb`; ChatGPT `oai-did`) to send alongside a saved sign-in;
   those are not saved. For a saved Cursor account, Grok Bot, extra-credit
   and usage-detail values are read through an already-open cursor.com tab
-  (see `scripting`); without one they keep their last values.
+  (see `scripting`). Without one they can be missing or out of date: earlier
+  Grok Bot values stop at the weekly reset, and older usage detail expires.
 - `scripting`: requested with Kimi, Cursor, Grok, or Gumloop access. For Kimi, it reads only
   the exact `access_token` and `refresh_token` browser-storage entries from an already-open or
   recovery-created matching Kimi page. If a credential is missing or rejected,
@@ -438,9 +439,10 @@ The full policy is in [PRIVACY.md](../../PRIVACY.md).
    Then close all Cursor tabs and start a **scheduled** cycle (or wait for
    automatic refresh): base monthly/on-demand usage should remain available,
    and no Cursor tab should open. Previously
-   collected Grok Bot, extra-credit, and detail values may remain visible as
-   earlier page values until Grok Bot's weekly reset, and the card should
-   explain why they were not refreshed.
+   collected Grok Bot values may remain visible as earlier page values until
+   Grok Bot's weekly reset. Extra-credit and usage-detail values can expire on
+   their own cycles and may be missing or out of date. The card should explain
+   why they were not refreshed.
    **Second account (optional `cookies`):** with a second reviewer-owned
    Cursor account, open **Add provider** and choose **Add account** next to
    Cursor. A step-by-step guide opens: read step 1, choose **Allow and continue**,

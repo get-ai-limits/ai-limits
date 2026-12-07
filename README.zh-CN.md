@@ -96,8 +96,9 @@ Cursor Connect 或手动 Refresh 会优先使用一个已经打开的 `cursor.co
 显示 Cursor 模型与其他模型的月度限额，以及 Grok Bot 每周用量。明细视图按
 Cursor Models 和 Other Models 分组列出各模型的包含用量，并显示输入、输出、
 费用以及服务商合计。该明细界面是通用的，其他服务以后也可以接入；目前只有
-Cursor 会填充它。上次有效的 Grok Bot、额外 Credits 和明细会保留到 Grok Bot
-的每周重置，而不会把它们记成新的观测。
+Cursor 会填充它。没有打开的 `cursor.com` 标签页时，这些值可能缺失或过时。更早的
+Grok Bot 数值可能会保留到它的每周重置；额外 Credits 和用量明细会按各自的周期过期。
+它们都不会被记成新的观测。
 
 ElevenLabs 设置流程会在普通标签页中打开其官方 API 密钥页面。如果你需要先
 登录，指南会保持打开，并允许再次打开该页面。指南要求创建仅含 **User → Read**
