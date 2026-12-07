@@ -8,7 +8,9 @@ test flow — lives in:
 - [English listing pack](store-assets/chrome-web-store/listing-en.md)
 - [简体中文 listing pack](store-assets/chrome-web-store/listing-zh_CN.md)
 
-Chrome Web Store review is conducted against the English pack.
+Chrome Web Store review is conducted against the English pack. Each pack's
+detailed description includes the 0.7.0 account, overview, and provider-page
+wording, plus a short "What's new in 0.7.0" block (简体中文: "0.7.0 的更新").
 
 ## Microsoft Edge Add-ons and Firefox Add-ons
 

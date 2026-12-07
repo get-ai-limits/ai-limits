@@ -107,6 +107,10 @@ WHY AI LIMITS
 • Pace: for quota windows with a reliable reset time plus either a start time or window duration, a pace signal compares quota consumed with elapsed time, so you see early if you'll run out before the reset.
 • History: open any quota window to see how usage climbed and reset, with up to 30 days kept on your device. Prepaid balances are charted too, with top-ups marked.
 • Your layout: drag providers into the order you want, or hide one without disconnecting it. Hidden providers stay connected and keep refreshing.
+• Several accounts of one service: where a service allows it, each account has its own card, history, and name. A short Add account guide walks you through a second browser sign-in; API accounts each get their own key. Every saved account keeps refreshing, whichever account the browser is signed in to. AI Limits does not switch the browser's account for you. When that account was signed in somewhere else, or its saved sign-in is missing or has ended, Manage offers Sign in to this account again. That keeps the card and its history.
+• Overview groups accounts by service. Pin a service to keep its group at the top. A plan whose every usage pool is at its limit, with no extra credits or spend left, stays visible and dimmed. A pool read earlier than the card shows its own age.
+• Open a service's page for its accounts, with a link you can return to. Manage on an account holds that account's actions. Settings is the shorter set of panel preferences, and Add provider can search by name.
+• For an account with a saved sign-in, Manage shows how many times that saved sign-in ended in the last 30 days. The panel shows only the count. Those timestamps stay on your device, are cleared with the account or with Delete all local data, and are never sent.
 • Automatic refresh about every 15 minutes in the background for most services, even with the panel closed.
 • English and Simplified Chinese. The panel follows Edge's language or can be pinned in Settings.
 
@@ -123,6 +127,14 @@ PRIVATE BY DESIGN
 • Free and open source under the MIT license: https://get-ai-limits.com/source/
 
 Questions, bugs, or a service you'd like supported: https://get-ai-limits.com/support/
+
+WHAT'S NEW IN 0.7.0
+• Several accounts of one service, each with its own card, history, and saved sign-in where the service supports it.
+• A step-by-step Add account guide for a second browser sign-in. Every saved account keeps refreshing, whichever account the browser is signed in to.
+• Sign in to this account again when that account was signed in somewhere else, or its saved sign-in is missing or has ended. The card and its history stay.
+• Overview groups accounts by service, with services you can pin, used-up plans dimmed, and each pool's own age.
+• A page per service, with a return link, Manage on each account, a shorter Settings, and search when adding a service.
+• A local count of how many times a saved sign-in ended in the last 30 days. Only the count is shown. Nothing from it is sent.
 
 AI Limits is an independent project by TiantianFlow. It is not affiliated with, endorsed by, or authorized by any of the connected service providers, their parent companies, or their affiliates.
 
