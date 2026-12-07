@@ -41,7 +41,7 @@ A browser holds one sign-in per site, so AI Limits keeps one for each Cursor or 
 
 Each account on its provider page says where the last good read came from: "In this browser" when it used the browser's own sign-in, or "Saved sign-in" when it used the copy kept on this device. An account with no recorded source shows neither. The tag stays off the Overview.
 
-If an account's saved sign-in stops working (it ended or the service signed it out) and another account of the same service is connected, Manage offers **Sign in to this account again** with that reason in one line. A healthy saved sign-in, and the only account of that service, do not show it. It keeps the card and its history, and signs this account in again. AI Limits does not switch the browser to another account on its own. It is a labelled button, not the Refresh icon. Log out on the site ends the saved copy, so the next read needs that sign-in again.
+If that account's refresh finds the browser signed out or signed in to another account, and another account of the same service is connected, Manage offers **Sign in to this account again** with that reason in one line. A healthy read, and the only account of that service, do not show it. It keeps the card and its history, and signs this account in again. AI Limits does not switch the browser to another account on its own. It is a labelled button, not the Refresh icon. Log out on the site ends the saved copy, so the next read needs that sign-in again.
 
 When adding an account stops:
 

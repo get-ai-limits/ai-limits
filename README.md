@@ -50,10 +50,12 @@ its affiliates.
   saved, it keeps refreshing whichever account the browser is signed in to.
   AI Limits does not switch the browser to another account for you. For
   Cursor, Grok Bot, extra-credit, and usage-detail values refresh while a
-  `cursor.com` tab is open; otherwise they keep their last values. If an
-  account's saved sign-in stops working (it ended or the service signed it
-  out) and you have another account of the same service, **Manage** offers
-  **Sign in to this account again**. That keeps the card and its History.
+  `cursor.com` tab is open. Without one they can be missing or out of date:
+  earlier Grok Bot values stop at the weekly reset, and older usage detail
+  expires. If that account's refresh finds the browser signed out or signed
+  in to another account, and you have another account of the same service,
+  **Manage** offers **Sign in to this account again**. The card and its
+  History stay.
   Don't use **Log out** on the provider's site: that ends the saved sign-in
   too.
 - **Overview.** Connections are grouped by provider. Pin an account to keep
