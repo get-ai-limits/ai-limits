@@ -236,9 +236,8 @@ values directly (saved sign-ins, described below, are separate from this
 page function). Chrome does attach the signed-in Cursor cookies to these
 fixed same-origin requests. AI Limits never activates a Cursor tab. Scheduled
 refresh may run the same function in an already-open `cursor.com` tab and never
-opens a new one. If no tab is open or the read does not finish, page-only Grok Bot and extra-credit
-metrics are refreshed only by Connect or manual Refresh; last-good normalized
-values may remain visible until Grok Bot's weekly reset. Raw dashboard JSON is request-local and is not persisted.
+opens a new one. If no tab is open or the read does not finish, page-only Grok Bot, extra-credit, and usage-detail
+metrics are refreshed only by Connect or manual Refresh. Without an open cursor.com tab those values can be missing or out of date. Earlier Grok Bot values may remain until its weekly reset; usage-detail values can expire on their own cycle; a previously read extra-credit balance is carried until a new page read replaces it. The card says why they could not be refreshed. Raw dashboard JSON is request-local and is not persisted.
 
 While that owned Cursor tab is active, the extension stores only a generated
 lease identifier with the temporary tab ID and creation timestamp in
@@ -407,8 +406,7 @@ about nine seconds). The values are used only if `/api/auth/me` names that conne
 account. Only the identity's `sub` (hashed, never stored) and the three
 dashboard answers leave the page. These requests run in the page's own
 context, like the other Cursor page reads, so scripts that cursor.com loads in
-that tab can see them and their answers. Without an open cursor.com tab, they
-stay at their last values.
+that tab can see them and their answers. Without an open cursor.com tab, those values can be missing or out of date. Earlier Grok Bot values may remain until its weekly reset; usage-detail values can expire on their own cycle; a previously read extra-credit balance is carried until a new page read replaces it. The card says why they could not be refreshed.
 
 Saved sign-ins are stored in `chrome.storage.local` under a separate record
 from usage state. In Chromium builds they have the same trusted-context

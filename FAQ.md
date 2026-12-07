@@ -48,8 +48,10 @@ respects it. Kimi manual refresh may additionally perform interactive session
 recovery. Any Cursor refresh may request Grok Bot and extra-credit JSON
 through an already-open Cursor page; only manual refresh may briefly open one
 inactive spending tab when none is open. If no tab is open or the read does
-not finish, scheduled refresh keeps last-good page values until Grok Bot's weekly
-reset and explains when they could not be refreshed. Grok
+not finish, those values can be missing or out of date. Earlier Grok Bot
+values may remain until its weekly reset; usage-detail values can expire on
+their own cycle; a previously read extra-credit balance is carried until a new
+page read replaces it. The card says why they could not be refreshed. Grok
 Connect or manual Refresh read grok.com from a page because extension-background
 requests are rejected; they prefer an already-open grok.com tab and may briefly
 open one inactive tab if none is open. Scheduled Grok refresh may inject into
@@ -79,10 +81,12 @@ requests and returns their JSON for schema validation in the extension. It
 does not inspect rendered content, browser storage, or cookie values directly;
 Chrome attaches the signed-in Cursor cookies to those fixed same-origin
 requests. It never activates a Cursor tab, and scheduled refresh never opens
-one. Last-good Grok Bot and extra-credit values stay
-on the card until Grok Bot's weekly reset; the card says why they could not be
-refreshed. Other Cursor accounts read these through an open cursor.com tab
-with their own saved sign-in; without an open tab they keep their last values.
+one. Without an open cursor.com tab those values can be missing or out of
+date. Earlier Grok Bot values may remain until its weekly reset; usage-detail
+values can expire on their own cycle; a previously read extra-credit balance
+is carried until a new page read replaces it. The card says why they could not
+be refreshed. Other Cursor accounts read these through an open cursor.com tab
+with their own saved sign-in, and follow the same rule without one.
 
 ## Why does Grok need a grok.com page?
 
