@@ -279,6 +279,14 @@ export function createProviderService(
    */
   const connectingInstanceIds = new Set<string>();
 
+  // A marker cannot outlive the service: nothing is mid-save at startup.
+  const settledOnStart = connectionRepository.clearSignInSaving().catch(() => undefined);
+
+  /** Drops the in-flight marker. A missing connection has nothing to clear. */
+  function settleSignInSaving(id: string): Promise<void> {
+    return connectionRepository.setSignInSaving(id, false).catch(() => undefined);
+  }
+
   /** A connection that never read an account: nothing on it would be lost. */
   function isEmptyConnection(instance: ProviderInstanceRecord): boolean {
     return (
@@ -312,19 +320,28 @@ export function createProviderService(
 
   async function saveNewSignIns(report: RefreshReport): Promise<RefreshReport> {
     const read = report.results.filter(({ outcome }) => outcome.kind === "success");
+    // Every successful read may already carry the marker. A path that does
+    // not finish a save has to clear it, or the row stays Saving.
+    const settleUnread = async () => {
+      await Promise.all(read.map(({ instanceId }) => settleSignInSaving(instanceId)));
+    };
     if (read.length === 0) return report;
     // No permission: nothing is saved, however many connections there are.
-    if (!(await savedSessionEnvironment.cookies())) return report;
+    // Checked again here because it can be revoked after the commit.
+    if (!(await savedSessionEnvironment.cookies())) {
+      await settleUnread();
+      return report;
+    }
     const instances = await connectionRepository.list();
     for (const { instanceId } of read) {
       const instance = instances.find(({ id }) => id === instanceId);
       const spec = instance && packages[instance.providerKind].savedSession;
       if (!instance || !spec || instance.accountKey === undefined) {
+        await settleSignInSaving(instanceId);
         continue;
       }
-      // The success commit already carries the saving marker when this save
-      // was going to be attempted. Setting it again covers a read committed
-      // before that decision (nothing to mark is a no-op on the same value).
+      // The success commit already carries the marker. This write is the one
+      // a paused setter can observe, and it does not open a gap before it.
       await connectionRepository.setSignInSaving(instance.id, true).catch(() => undefined);
       try {
         await saveLiveSession(
@@ -338,7 +355,7 @@ export function createProviderService(
       } catch {
         // A failed save settles the same way as one that found nothing to save.
       } finally {
-        await connectionRepository.setSignInSaving(instance.id, false).catch(() => undefined);
+        await settleSignInSaving(instance.id);
       }
     }
     return report;
@@ -1288,7 +1305,10 @@ export function createProviderService(
         }
       });
     },
-    getState: loadInstanceAppState,
+    getState: async () => {
+      await settledOnStart;
+      return loadInstanceAppState();
+    },
     setDisplayMode: (mode) => preferencesRepository.setDisplayMode(mode),
     setAutoRefresh: (enabled) => preferencesRepository.setAutoRefresh(enabled),
   };
