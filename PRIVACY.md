@@ -236,8 +236,7 @@ values directly (saved sign-ins, described below, are separate from this
 page function). Chrome does attach the signed-in Cursor cookies to these
 fixed same-origin requests. AI Limits never activates a Cursor tab. Scheduled
 refresh may run the same function in an already-open `cursor.com` tab and never
-opens a new one. If no tab is open or the read does not finish, page-only Grok Bot, extra-credit, and usage-detail
-metrics are refreshed only by Connect or manual Refresh. Without an open cursor.com tab those values can be missing or out of date. Earlier Grok Bot values may remain until its weekly reset; usage-detail values can expire on their own cycle; a previously read extra-credit balance is carried until a new page read replaces it. The card says why they could not be refreshed. Raw dashboard JSON is request-local and is not persisted.
+opens a new one. If no tab is open or the read does not finish, only Connect or manual Refresh may open an inactive cursor.com tab to read the page-only Grok Bot, extra-credit, and usage-detail metrics; scheduled refresh reads them only from an already-open cursor.com tab. Without a usable tab those values can be missing or out of date. Earlier Grok Bot values may remain until its weekly reset; usage-detail values can expire on their own cycle; a previously read extra-credit balance is carried until a new page read replaces it. The card says why they could not be refreshed. Raw dashboard JSON is request-local and is not persisted.
 
 While that owned Cursor tab is active, the extension stores only a generated
 lease identifier with the temporary tab ID and creation timestamp in
