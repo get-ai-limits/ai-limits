@@ -157,9 +157,10 @@ already-open `cursor.com` tab the same way and never opens a new one. The card s
 Other-model limits plus weekly Grok Bot usage. A detail view lists included
 usage by model, grouped into Cursor Models and Other Models, with input,
 output, and cost plus provider totals. That detail surface is generic so other
-providers can adopt it later; today only Cursor fills it. Last-good Grok Bot,
-extra-credit, and detail values stay until Grok Bot's weekly reset, without
-presenting them as a new observation.
+providers can adopt it later; today only Cursor fills it. Without an open
+`cursor.com` tab those values can be missing or out of date. Earlier Grok Bot
+values may remain until its weekly reset; extra-credit and usage-detail values
+can expire on their own cycles. None of them is presented as a new observation.
 
 ElevenLabs setup opens its official API-keys page in a normal tab. If you need
 to sign in first, the guide remains open and lets you reopen that page. It asks
