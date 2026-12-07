@@ -206,10 +206,10 @@ export interface ProviderInstanceView {
   /** A saved sign-in copy exists for this connection. Absent otherwise. */
   savedSignIn?: true;
   /**
-   * This connection's saved sign-in is still being written. Absent once the
-   * write settles. Never set together with a copy that already exists.
+   * Derived from the copy and the internal saving marker. The internal
+   * boolean itself is not part of this view.
    */
-  signInSaving?: true;
+  signInStatus?: "saving" | "saved" | "not-saved";
   /**
    * How many times this account's saved sign-in ended in the last 30 days.
    * A count only. Present when it is at least one.
@@ -967,7 +967,7 @@ function parseProviderInstanceView(value: unknown): ProviderInstanceView {
     !hasExactKeys(
       value,
       ["id", "providerKind", "access", "createdAt", "history"],
-      ["userLabel", "hidden", "pinned", "readSource", "savedSignIn", "signInSaving", "savedSignInEnds", "loginEmail", "baseUrl", "origin", "snapshot", "lastAttempt"],
+      ["userLabel", "hidden", "pinned", "readSource", "savedSignIn", "signInStatus", "savedSignInEnds", "loginEmail", "baseUrl", "origin", "snapshot", "lastAttempt"],
     ) ||
     !isProviderInstanceId(value.id) ||
     !isProviderKind(value.providerKind) ||
@@ -983,7 +983,10 @@ function parseProviderInstanceView(value: unknown): ProviderInstanceView {
       value.readSource !== "browser" &&
       value.readSource !== "saved") ||
     (Object.hasOwn(value, "savedSignIn") && value.savedSignIn !== true) ||
-    (Object.hasOwn(value, "signInSaving") && value.signInSaving !== true) ||
+    (Object.hasOwn(value, "signInStatus") &&
+      value.signInStatus !== "saving" &&
+      value.signInStatus !== "saved" &&
+      value.signInStatus !== "not-saved") ||
     (Object.hasOwn(value, "savedSignInEnds") &&
       (!Number.isSafeInteger(value.savedSignInEnds) ||
         (value.savedSignInEnds as number) < 1 ||
@@ -1009,7 +1012,11 @@ function parseProviderInstanceView(value: unknown): ProviderInstanceView {
       ? { readSource: value.readSource }
       : {}),
     ...(value.savedSignIn === true ? { savedSignIn: true as const } : {}),
-    ...(value.signInSaving === true ? { signInSaving: true as const } : {}),
+    ...(value.signInStatus === "saving" ||
+    value.signInStatus === "saved" ||
+    value.signInStatus === "not-saved"
+      ? { signInStatus: value.signInStatus }
+      : {}),
     ...(typeof value.savedSignInEnds === "number"
       ? { savedSignInEnds: value.savedSignInEnds }
       : {}),

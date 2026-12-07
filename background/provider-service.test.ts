@@ -2300,6 +2300,40 @@ describe("generic provider instance service", () => {
         ]);
       });
 
+      test("review probe: successful read must already project saving before the copy write", async () => {
+        const { service, signIn } = savedSignInService();
+        await connectChatGpt(service);
+        await connectChatGpt(service);
+        const [, waiting] = (await loadInstanceAppState()).instances;
+        signIn(KEY_B);
+
+        const set = connectionRepository.setSignInSaving.bind(connectionRepository);
+        const gate = Promise.withResolvers<void>();
+        const reached = Promise.withResolvers<void>();
+        const setter = vi.spyOn(connectionRepository, "setSignInSaving").mockImplementation(async (id, saving) => {
+          if (id === waiting?.id && saving) {
+            reached.resolve();
+            await gate.promise;
+          }
+          return set(id, saving);
+        });
+        const refresh = service.refreshAll("manual_all");
+        try {
+          await reached.promise;
+          const state = await loadInstanceAppState();
+          expect(await readSavedSession(waiting!.id)).toBeUndefined();
+          const candidate = projectAppViewState(state, new Set(), NOW).instances.find(({ id }) => id === waiting?.id);
+          expect(candidate?.lastAttempt?.outcome.kind).toBe("success");
+          expect(candidate?.savedSignIn).toBeUndefined();
+          expect(candidate?.signInStatus).toBe("saving");
+          expect(candidate).not.toHaveProperty("signInSaving");
+        } finally {
+          gate.resolve();
+          await refresh;
+          setter.mockRestore();
+        }
+      });
+
       test("a second account's save is marked in flight until the copy exists", async () => {
         const { service, signIn, holdNextSave, saveHeld, releaseSave } =
           savedSignInService();

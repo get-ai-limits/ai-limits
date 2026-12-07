@@ -230,8 +230,13 @@ body {
 }
 
 /* 680 left the last account crossing the frame once Overview gaps became 8.
-   740 finished it, then the open row's wrapped reset pushed ElevenLabs about
-   2px past the frame again. 748 finishes that card. */
+   740 finished the frame, then the wrapped reset pushed ElevenLabs past it.
+   The 1280x800 shot clips the page, not the frame: Edge's last row ended at
+   y=802.36. 8px less stage padding keeps that row inside the output. */
+.capture-page--overview {
+  padding-block: 30px;
+}
+
 .capture-page--overview .extension-frame {
   height: 748px;
 }
