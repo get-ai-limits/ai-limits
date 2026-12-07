@@ -38,33 +38,37 @@ its affiliates.
 - **More than one account of the same provider.** ChatGPT, Cursor, and every
   API-key provider can each have several connections. Each one keeps its own
   card, History, and name. Claude, Kimi, Grok, Mistral, Perplexity, and
-  Gumloop still connect one account.
+  Gumloop still connect one account. In **Add provider**, a self-hosted API
+  gateway is listed as its own site, not as **Add account**.
 - **Add account.** Open **Add provider** and choose **Add account** next to a
-  provider you already use. For ChatGPT and Cursor, a short guide walks you
-  through it: AI Limits asks for the optional `cookies` permission, saves the
-  current sign-in for its card, signs the browser out of that site on this
-  device, and opens the sign-in page for the next account. API-key accounts
-  each get their own key through the same guided setup as the first.
+  fixed-site provider you already use. For ChatGPT and Cursor, a short guide
+  walks you through it: AI Limits asks for the optional `cookies` permission,
+  saves the current sign-in for its card, signs the browser out of that site
+  on this device, and opens the sign-in page for the next account. API-key
+  accounts each get their own key through the same guided setup as the first.
 - **Every account keeps refreshing.** After a ChatGPT or Cursor account is
   saved, it keeps refreshing whichever account the browser is signed in to.
-  AI Limits does not switch the browser to another account for you. When the
-  browser is signed in to a different account, or the saved sign-in is missing
-  or has ended, that card's **Manage** section offers **Sign in to this
-  account again**. That keeps the card and its History and signs that account
-  in again. Don't use **Log out** on the provider's site: that ends the saved
-  sign-in too.
-- **Overview.** Connections are grouped by provider. You can pin a provider so
-  its group stays at the top. A plan stays on the Overview, dimmed, while every
-  one of its usage pools is at its limit and no extra credits or spend are
-  left. Each pool can show its own age when it was read earlier than the card.
+  AI Limits does not switch the browser to another account for you. For
+  Cursor, Grok Bot, extra-credit, and usage-detail values refresh while a
+  `cursor.com` tab is open; otherwise they keep their last values. If an
+  account's saved sign-in stops working (it ended or the service signed it
+  out) and you have another account of the same service, **Manage** offers
+  **Sign in to this account again**. That keeps the card and its History.
+  Don't use **Log out** on the provider's site: that ends the saved sign-in
+  too.
+- **Overview.** Connections are grouped by provider. Pin an account to keep
+  it at the top; its provider group stays in the list. A plan stays on the
+  Overview, dimmed, while every one of its usage pools is at its limit and no
+  extra credits or spend are left. A pool shows its own age when it was read
+  earlier than the card.
 - **Provider pages.** Open a provider for its accounts, with a link you can
-  return to. **Manage** on an account holds that account's actions, including
-  signing in again. Settings is the shorter set of panel preferences, and
-  **Add provider** can search by name.
-- **Saved sign-in health.** For a ChatGPT or Cursor account, Manage shows how
-  many times that account's saved sign-in ended in the last 30 days. The panel
-  shows only the count. Those timestamps stay on this device, are cleared with
-  the account or with **Delete all local data**, and are never sent.
+  return to. **Manage** on an account holds that account's actions. Settings
+  is shorter, and each account's actions are in Manage. **Add provider** can
+  search by name.
+- **Saved sign-in health.** When a saved sign-in has ended, Manage shows how
+  many times that happened in the last 30 days. The panel shows only the
+  count. Those timestamps stay on this device, are cleared with the account
+  or with **Delete all local data**, and are never sent.
 
 ## How it works
 
