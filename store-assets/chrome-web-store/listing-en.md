@@ -1,6 +1,6 @@
 # Chrome Web Store listing
 
-This document describes AI Limits version 0.7.0. It is the complete
+This document describes AI Limits version 0.7.1. It is the complete
 Chrome Web Store submission pack, including the paste-ready listing copy
 and the reviewer reference material. It is not a claim that any provider
 has approved the extension.
@@ -83,13 +83,8 @@ PRIVATE BY DESIGN
 
 Questions, bugs, or a service you'd like supported: https://get-ai-limits.com/support/
 
-WHAT'S NEW IN 0.7.0
-• Several accounts of one service, each with its own card, history, and saved sign-in where the service supports it.
-• A step-by-step Add account guide for a second browser sign-in. Every saved account keeps refreshing, whichever account the browser is signed in to.
-• If that account's refresh finds the browser signed out or signed in to another account, and you have another account of the same service, Manage offers Sign in to this account again. The card and its history stay.
-• Overview groups accounts by service, with accounts you can pin, used-up plans dimmed, and an earlier pool's own age.
-• A page per service, with a return link, Manage on each account, shorter Settings, and search when adding a service.
-• When a saved sign-in has ended, a local count of how many times in the last 30 days. Only the count is shown. Nothing from it is sent.
+WHAT'S NEW IN 0.7.1
+• After a saved account refreshes successfully, the panel no longer shows a confirmation warning. A refresh that really fails still shows it.
 
 AI Limits is an independent project by TiantianFlow. It is not affiliated with, endorsed by, or authorized by any of the connected service providers, their parent companies, or their affiliates.
 
@@ -395,7 +390,7 @@ The full policy is in [PRIVACY.md](../../PRIVACY.md).
 ## Reviewer prerequisites
 
 - Chrome 116 or newer.
-- The validated `ai-limits-0.7.0-chrome.zip` upload artifact.
+- The validated `ai-limits-0.7.1-chrome.zip` upload artifact.
 - Reviewer-owned test accounts signed in to the desired browser-session
   provider sites in the same Chrome profile, plus temporary reviewer-created
   keys for each API-key provider under test. ElevenLabs should use
