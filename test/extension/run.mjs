@@ -5,10 +5,11 @@
  * Run: pnpm test:extension [--only <scenario>]
  *
  *   --only <scenario>  first-connect, add-account, replay, log-out,
- *                      still-signed-in, or add-account-guide. The first four
- *                      are one story; an earlier one runs the story up to
- *                      that point. still-signed-in and add-account-guide run
- *                      on their own.
+ *                      still-signed-in, add-account-guide, or
+ *                      refresh-confirmation. The first four are one story; an
+ *                      earlier one runs the story up to that point.
+ *                      still-signed-in, add-account-guide, and
+ *                      refresh-confirmation run on their own.
  *
  * Chromium comes from playwright-core (`pnpm exec playwright-core install
  * chromium`) or AI_LIMITS_CHROME_PATH (Chrome for Testing; branded Chrome
@@ -20,6 +21,9 @@
  * openbox, ImageMagick, and tesseract.
  * Set AI_LIMITS_EXTENSION_HEADLESS=1 to force headless.
  * --prove-refuse reads that label and does not click it.
+ * If playwright-core is missing, Chromium cannot launch, or DISPLAY is
+ * missing without headless, the suite prints that it was skipped and exits 0,
+ * unless CI is set.
  */
 import { execFile, spawn } from "node:child_process";
 import fs from "node:fs";
@@ -31,15 +35,26 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { promisify } from "node:util";
 
 import { publicRequestLog, startStandIn } from "./stand-in.mjs";
+import {
+  extensionDisplayMissing,
+  loadPlaywrightChromium,
+  playwrightMissingReason,
+  skipBrowserSuite,
+  skipIfChromiumDidNotStart,
+} from "../skip-browser.mjs";
 
 const execFileAsync = promisify(execFile);
 const here = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(here, "../..");
 const require = createRequire(import.meta.url);
-const { chromium } = require("playwright-core");
+const playwright = loadPlaywrightChromium(require);
+const chromium = playwright.chromium;
 
 const STORY = ["first-connect", "add-account", "replay", "log-out"];
-const SCENARIOS = [...STORY, "still-signed-in", "add-account-guide"];
+const STANDALONE = ["still-signed-in", "add-account-guide", "refresh-confirmation"];
+const SCENARIOS = [...STORY, ...STANDALONE];
+const REFRESH_SUCCESS = "Updated 1 provider.";
+const CONFIRMATION_WARNING = /Couldn.t confirm the .+ result/;
 const CURSOR_ORIGINS = ["https://cursor.com/*"];
 const CHATGPT_ORIGINS = ["https://chatgpt.com/*"];
 const CONNECT_PERMISSIONS = { origins: CURSOR_ORIGINS, permissions: ["scripting"] };
@@ -306,6 +321,9 @@ function resolverRules(port) {
 }
 
 async function launchExtension(extensionDir, port) {
+  if (!chromium) {
+    skipBrowserSuite(playwrightMissingReason(playwright.error));
+  }
   const userDataDir = fs.mkdtempSync(path.join(os.tmpdir(), "ai-limits-ext-"));
   const executablePath = process.env.AI_LIMITS_CHROME_PATH;
   const headless = process.env.AI_LIMITS_EXTENSION_HEADLESS === "1";
@@ -328,7 +346,7 @@ async function launchExtension(extensionDir, port) {
   } catch (error) {
     fs.rmSync(userDataDir, { recursive: true, force: true });
     const reason = error instanceof Error ? error.message : String(error);
-    throw new Error(
+    skipIfChromiumDidNotStart(
       `Chromium did not start (${reason}). Install it with: pnpm exec playwright-core install chromium, or set AI_LIMITS_CHROME_PATH to Chrome for Testing.`,
     );
   }
@@ -1156,6 +1174,100 @@ const GUIDE_PROVIDERS = [
   },
 ];
 
+async function panelStatusText(panel) {
+  return (await panel.locator("[role=status]").allTextContents()).join("\n");
+}
+
+async function waitForRefreshSettled(panel) {
+  await panel.getByRole("button", { name: "Refresh usage" }).waitFor({ timeout: 45_000 });
+}
+
+async function assertSuccessfulRefresh(panel, label) {
+  const deadline = Date.now() + 45_000;
+  let text = "";
+  while (Date.now() < deadline) {
+    text = await panelStatusText(panel);
+    if (CONFIRMATION_WARNING.test(text)) {
+      throw new Error(`${label} still showed a confirmation warning: ${text}`);
+    }
+    if (text.includes(REFRESH_SUCCESS)) return;
+    await sleep(200);
+  }
+  throw new Error(`${label} status was ${JSON.stringify(text)}`);
+}
+
+async function rejectRefreshMessages(panel) {
+  await panel.evaluate(() => {
+    const rejectRefresh = (message) =>
+      message &&
+      typeof message === "object" &&
+      (message.type === "REFRESH_INSTANCE" || message.type === "REFRESH_ALL");
+    const wrap = (original) =>
+      function sendMessage(...args) {
+        if (rejectRefresh(args[0])) {
+          return Promise.reject(new Error("response channel closed"));
+        }
+        return original.apply(this, args);
+      };
+    if (globalThis.chrome?.runtime?.sendMessage) {
+      chrome.runtime.sendMessage = wrap(chrome.runtime.sendMessage.bind(chrome.runtime));
+    }
+    if (globalThis.browser?.runtime?.sendMessage) {
+      browser.runtime.sendMessage = wrap(browser.runtime.sendMessage.bind(browser.runtime));
+    }
+  });
+}
+
+async function runRefreshConfirmation(extensionDir, port) {
+  const launched = await launchExtension(extensionDir, port);
+  let panel;
+  try {
+    const opened = await openPanel(launched.context, extensionDir);
+    panel = opened.panel;
+    const { errors } = opened;
+    const skipped = watchSkippedRules(launched.context);
+    await signIn(launched.context);
+    await closeSiteTabs(launched.context);
+    await panel.bringToFront();
+    await panel.getByRole("button", { name: "Connect Cursor" }).waitFor({ timeout: 20_000 });
+    await clickAndAllow(
+      launched.context,
+      panel.getByRole("button", { name: "Connect Cursor" }),
+      CONNECT_PERMISSIONS,
+    );
+    await panel.getByText(/\d+% used/).first().waitFor({ timeout: 45_000 });
+    await waitForRefreshSettled(panel);
+
+    await panel.getByRole("button", { name: "Refresh usage" }).click();
+    await waitForRefreshSettled(panel);
+    await assertSuccessfulRefresh(panel, "global refresh");
+
+    const card = panel.locator("article", { hasText: "Cursor" }).first();
+    await expandCard(card);
+    await card.getByRole("button", { name: "Refresh Cursor" }).click();
+    await card.getByRole("button", { name: "Refresh Cursor" }).waitFor({ timeout: 45_000 });
+    await assertSuccessfulRefresh(panel, "single-account refresh");
+
+    await rejectRefreshMessages(panel);
+    await panel.getByRole("button", { name: "Refresh usage" }).click();
+    await panel.getByText(CONFIRMATION_WARNING).waitFor({ timeout: 15_000 });
+    const failureText = await panelStatusText(panel);
+    if (!CONFIRMATION_WARNING.test(failureText)) {
+      throw new Error(`real refresh failure did not show the confirmation warning: ${failureText}`);
+    }
+
+    if (errors.length > 0) throw new Error(`side panel error: ${errors[0]}`);
+    await skipped.assertClear(panel);
+    return { name: "refresh-confirmation", pass: true };
+  } catch (error) {
+    await shot(panel, "refresh-confirmation").catch(() => undefined);
+    throw error;
+  } finally {
+    await launched.context.close().catch(() => undefined);
+    fs.rmSync(launched.userDataDir, { recursive: true, force: true });
+  }
+}
+
 async function runAddAccountGuide(extensionDir, port) {
   const results = [];
   for (const provider of GUIDE_PROVIDERS) {
@@ -1205,8 +1317,9 @@ async function proveRefuse(extensionDir, standIn) {
 
 async function main() {
   const options = parseArgs(process.argv.slice(2));
-  if (process.platform !== "darwin" && !process.env.DISPLAY && process.env.AI_LIMITS_EXTENSION_HEADLESS !== "1") {
-    throw new Error("No DISPLAY. Run under xvfb-run so the permission prompt can be accepted, or set AI_LIMITS_EXTENSION_HEADLESS=1.");
+  if (!chromium) skipBrowserSuite(playwrightMissingReason(playwright.error));
+  if (extensionDisplayMissing()) {
+    skipBrowserSuite("DISPLAY is missing. Run under xvfb-run, or set AI_LIMITS_EXTENSION_HEADLESS=1.");
   }
   console.log("building the extension");
   await runCommand("pnpm", ["exec", "wxt", "build"]);
@@ -1224,7 +1337,7 @@ async function main() {
       await proveRefuse(extensionDir, standIn);
       return;
     }
-    const through = !options.only || options.only === "still-signed-in" || options.only === "add-account-guide"
+    const through = !options.only || STANDALONE.includes(options.only)
       ? (options.only ? undefined : "log-out")
       : options.only;
     if (through) {
@@ -1250,6 +1363,18 @@ async function main() {
         const message = error instanceof Error ? error.message : String(error);
         results.push({ name: "still-signed-in", pass: false, message });
         console.log("✗ still-signed-in");
+        console.log(`    ${message.split("\n").join("\n    ")}`);
+      }
+    }
+    if (!options.only || options.only === "refresh-confirmation") {
+      try {
+        const result = await runRefreshConfirmation(extensionDir, standIn.port);
+        results.push(result);
+        console.log(`✓ ${result.name}`);
+      } catch (error) {
+        const message = error instanceof Error ? error.message : String(error);
+        results.push({ name: "refresh-confirmation", pass: false, message });
+        console.log("✗ refresh-confirmation");
         console.log(`    ${message.split("\n").join("\n    ")}`);
       }
     }

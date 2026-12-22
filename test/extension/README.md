@@ -39,6 +39,12 @@ That needs `xvfb`, `xauth`, `xdotool`, `openbox`, `imagemagick`, and
 `AI_LIMITS_EXTENSION_HEADLESS=1` forces headless; the prompt then cannot be
 accepted.
 
+If `playwright-core` is missing, Chromium cannot launch, or `DISPLAY` is
+missing and headless was not requested, `pnpm test:extension` prints that the
+browser suite was skipped and exits 0. `pnpm test:run` and `pnpm verify` stay
+unchanged. CI installs Chromium before this suite, and a missing browser on CI
+still fails.
+
 ```bash
 pnpm test:extension
 pnpm test:extension --only first-connect
@@ -46,13 +52,14 @@ pnpm test:extension --only still-signed-in
 ```
 
 `--only` takes `first-connect`, `add-account`, `replay`, `log-out`,
-`still-signed-in`, or `add-account-guide`. The first four are one story, so
-naming one of them runs from the start through that scenario.
-`still-signed-in` and `add-account-guide` run on their own.
+`still-signed-in`, `add-account-guide`, or `refresh-confirmation`. The first
+four are one story, so naming one of them runs from the start through that
+scenario. `still-signed-in`, `add-account-guide`, and `refresh-confirmation`
+run on their own.
 
 A failing scenario writes `artifacts/extension/<scenario>.png`.
 
-## What the five scenarios cover
+## What the scenarios cover
 
 1. **first-connect.** Sign in on the cursor.com stand-in, connect Cursor from
    the side panel, accept the permission prompt, and read usage.
@@ -81,6 +88,10 @@ A failing scenario writes `artifacts/extension/<scenario>.png`.
    Allow, sign in to the other account (the saved account shows as a done
    line), and Done. Done lists both saved accounts and prefills the new
    account's name with its plan. The name is saved and shows on Overview.
+7. **refresh-confirmation.** Connect Cursor, then refresh globally and from
+   the expanded card. A successful refresh must announce `Updated 1 provider.`
+   and must not show the confirmation warning. A rejected refresh message
+   must still show that warning.
 
 The stand-ins are a real HTTPS server. Usage endpoints reject a website
 Origin other than the site itself or the extension. A cursor usage read

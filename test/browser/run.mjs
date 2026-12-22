@@ -12,16 +12,26 @@
  * A failing spec always writes `<spec>-failure.png` to the screenshot folder.
  * AI_LIMITS_CHROME_PATH points at a Chromium binary when the one bundled
  * with playwright-core is not installed.
+ * If playwright-core is missing or Chromium cannot launch, the suite prints
+ * that it was skipped and exits 0, unless CI is set.
  */
 import fs from "node:fs";
 import path from "node:path";
 import { createRequire } from "node:module";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
+import {
+  loadPlaywrightChromium,
+  playwrightMissingReason,
+  skipBrowserSuite,
+  skipIfChromiumDidNotStart,
+} from "../skip-browser.mjs";
+
 const here = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(here, "../..");
 const require = createRequire(path.join(root, "node_modules/vite/package.json"));
-const { chromium } = require("playwright-core");
+const playwright = loadPlaywrightChromium(require);
+const chromium = playwright.chromium;
 const { createServer } = require("vite");
 
 function parseArgs(argv) {
@@ -65,18 +75,15 @@ export async function startPageServer() {
 }
 
 export async function launchBrowser() {
-  const executable = process.env.AI_LIMITS_CHROME_PATH;
-  try {
-    return await chromium.launch(executable ? { executablePath: executable, headless: true } : { headless: true });
-  } catch (error) {
-    const reason = error instanceof Error ? error.message : String(error);
-    console.error(`Chromium is not installed (${reason})`);
-    console.error("Install it with: pnpm exec playwright-core install chromium, or set AI_LIMITS_CHROME_PATH");
-    process.exit(1);
+  if (!chromium) {
+    throw playwright.error ?? new Error("playwright-core is missing");
   }
+  const executable = process.env.AI_LIMITS_CHROME_PATH;
+  return await chromium.launch(executable ? { executablePath: executable, headless: true } : { headless: true });
 }
 
 async function main() {
+  if (!chromium) skipBrowserSuite(playwrightMissingReason(playwright.error));
   const options = parseArgs(process.argv.slice(2));
   const specDir = path.join(here, "specs");
   const names = fs.readdirSync(specDir)
@@ -86,7 +93,12 @@ async function main() {
     .sort();
   if (names.length === 0) throw new Error(`No spec matches ${options.only ?? "specs/*.mjs"}`);
 
-  const browser = await launchBrowser();
+  let browser;
+  try {
+    browser = await launchBrowser();
+  } catch (error) {
+    skipIfChromiumDidNotStart(error);
+  }
   const { server, pageUrl } = await startPageServer();
   const failed = [];
   try {

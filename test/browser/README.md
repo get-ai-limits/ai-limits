@@ -10,7 +10,10 @@ AI Limits has two test suites.
 The browser suite is not part of `pnpm verify` or CI yet. It needs a local
 Chromium: the one bundled with `playwright-core`
 (`pnpm exec playwright-core install chromium`), or any Chromium binary named
-by `AI_LIMITS_CHROME_PATH`.
+by `AI_LIMITS_CHROME_PATH`. If `playwright-core` is missing or Chromium cannot
+launch, `pnpm test:browser` prints that the browser suite was skipped and
+exits 0. `pnpm test:run` and `pnpm verify` stay unchanged. CI still fails if a
+required browser run cannot start.
 
 ## Running
 
