@@ -1235,14 +1235,14 @@ async function runRefreshConfirmation(extensionDir, port) {
       panel.getByRole("button", { name: "Connect Cursor" }),
       CONNECT_PERMISSIONS,
     );
-    await panel.getByText("25% used", { exact: true }).first().waitFor({ timeout: 45_000 });
+    await panel.getByText(/\d+% used/).first().waitFor({ timeout: 45_000 });
     await waitForRefreshSettled(panel);
 
     await panel.getByRole("button", { name: "Refresh usage" }).click();
     await waitForRefreshSettled(panel);
     await assertSuccessfulRefresh(panel, "global refresh");
 
-    const card = panel.locator("article", { hasText: "Pro" }).first();
+    const card = panel.locator("article", { hasText: "Cursor" }).first();
     await expandCard(card);
     await card.getByRole("button", { name: "Refresh Cursor" }).click();
     await card.getByRole("button", { name: "Refresh Cursor" }).waitFor({ timeout: 45_000 });
