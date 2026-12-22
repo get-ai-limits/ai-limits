@@ -1,6 +1,6 @@
 # Microsoft Edge Add-ons listing
 
-This document describes AI Limits version 0.7.0 for Microsoft Edge Add-ons
+This document describes AI Limits version 0.7.1 for Microsoft Edge Add-ons
 (Partner Center). It is the paste-ready listing copy and reviewer material for
 the Edge package built with `pnpm zip:edge`. It is not a claim that any provider
 has approved the extension.
@@ -13,7 +13,7 @@ flow; read "Chrome" there as "Edge". The writing rules in
 
 ## Package
 
-- Upload `.output/ai-limits-0.7.0-edge.zip`, built and checked with
+- Upload `.output/ai-limits-0.7.1-edge.zip`, built and checked with
   `pnpm verify:zip && pnpm verify:targets`.
 - Extension name and short description come from the package manifest
   (`manifest.name` and `manifest.descriptionEdge` in `locales/*.yml`). They can
@@ -128,13 +128,8 @@ PRIVATE BY DESIGN
 
 Questions, bugs, or a service you'd like supported: https://get-ai-limits.com/support/
 
-WHAT'S NEW IN 0.7.0
-• Several accounts of one service, each with its own card, history, and saved sign-in where the service supports it.
-• A step-by-step Add account guide for a second browser sign-in. Every saved account keeps refreshing, whichever account the browser is signed in to.
-• If that account's refresh finds the browser signed out or signed in to another account, and you have another account of the same service, Manage offers Sign in to this account again. The card and its history stay.
-• Overview groups accounts by service, with accounts you can pin, used-up plans dimmed, and an earlier pool's own age.
-• A page per service, with a return link, Manage on each account, shorter Settings, and search when adding a service.
-• When a saved sign-in has ended, a local count of how many times in the last 30 days. Only the count is shown. Nothing from it is sent.
+WHAT'S NEW IN 0.7.1
+• After a saved account refreshes successfully, the panel no longer shows a confirmation warning. A refresh that really fails still shows it.
 
 AI Limits is an independent project by TiantianFlow. It is not affiliated with, endorsed by, or authorized by any of the connected service providers, their parent companies, or their affiliates.
 
