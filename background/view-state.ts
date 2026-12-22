@@ -170,8 +170,10 @@ function projectAttempt(attempt: ProviderAttempt): ProviderAttempt {
 }
 
 /**
- * A refresh report as the side panel may see it: without the opaque account
- * key, which stays in the background (the panel's protocol rejects it).
+ * A refresh report as the side panel may see it. The opaque account key stays
+ * in the background, and so does the saved-session read path: the panel's
+ * protocol accepts only `kind` and `snapshot` on a success, and the instance
+ * view already carries `readSource` after the refresh writes it.
  */
 export function projectRefreshReport(report: RefreshReport): RefreshReport {
   return {
@@ -179,7 +181,7 @@ export function projectRefreshReport(report: RefreshReport): RefreshReport {
     results: report.results.map(({ instanceId, outcome }) => {
       if (outcome.kind !== "success") return { instanceId, outcome };
       const { accountKey: _accountKey, ...snapshot } = outcome.snapshot;
-      return { instanceId, outcome: { ...outcome, snapshot } };
+      return { instanceId, outcome: { kind: "success", snapshot } };
     }),
   };
 }

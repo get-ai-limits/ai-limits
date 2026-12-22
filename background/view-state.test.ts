@@ -260,4 +260,46 @@ describe("public app view state", () => {
     expect(projected.results[0]?.outcome).not.toHaveProperty("snapshot.accountKey");
     expect(() => parseRefreshReport(projected)).not.toThrow();
   });
+
+  test("a successful Cursor or ChatGPT report parses after the read path is left out", () => {
+    for (const [instanceId, providerKind, readSource] of [
+      ["cursor:8d0fec33-3f1f-4637-93a5-4e9f976dc204", "cursor", "browser"],
+      ["chatgpt:default", "chatgpt", "saved"],
+    ] as const) {
+      const report = {
+        trigger: "manual_provider" as const,
+        startedAt: 1,
+        finishedAt: 2,
+        results: [
+          {
+            instanceId,
+            outcome: {
+              kind: "success" as const,
+              readSource,
+              snapshot: {
+                providerKind,
+                accountKey: "a".repeat(64),
+                source: "web-session" as const,
+                fetchedAt: 2,
+                metrics: [],
+              },
+            },
+          },
+        ],
+      };
+
+      expect(() => parseRefreshReport(report)).toThrow();
+      const projected = projectRefreshReport(report);
+      expect(projected.results[0]?.outcome).toEqual({
+        kind: "success",
+        snapshot: {
+          providerKind,
+          source: "web-session",
+          fetchedAt: 2,
+          metrics: [],
+        },
+      });
+      expect(() => parseRefreshReport(projected)).not.toThrow();
+    }
+  });
 });

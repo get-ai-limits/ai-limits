@@ -1250,6 +1250,41 @@ describe("side-panel App", () => {
     );
   });
 
+  test("announces a successful Cursor refresh instead of a confirmation failure", async () => {
+    const fixture = createFixtureState(NOW);
+    const cursor = fixture.instances.find(({ providerKind }) => providerKind === "cursor")!;
+    const state: AppViewState = { ...fixture, instances: [cursor] };
+    installMessageHandler((message, respond) => {
+      respond(
+        message.type === "REFRESH_INSTANCE" || message.type === "REFRESH_ALL"
+          ? {
+              state,
+              report: report(
+                { cursor: { kind: "success", snapshot: cursor.snapshot! } },
+                message.type === "REFRESH_ALL" ? "manual_all" : "manual_provider",
+              ),
+            }
+          : state,
+      );
+    });
+
+    render(<App />);
+    fireEvent.click(await screen.findByRole("button", { name: "Refresh usage" }));
+    expect(await screen.findByRole("status")).toHaveTextContent("Updated 1 provider.");
+    expect(screen.getByRole("status")).not.toHaveTextContent(
+      "Couldn’t confirm the refresh result.",
+    );
+
+    await expandOverview("Cursor");
+    fireEvent.click(screen.getByRole("button", { name: "Refresh Cursor" }));
+    await waitFor(() =>
+      expect(screen.getByRole("status")).toHaveTextContent("Updated 1 provider."),
+    );
+    expect(screen.getByRole("status")).not.toHaveTextContent(
+      "Couldn’t confirm the Cursor refresh result.",
+    );
+  });
+
   test("uses confirmation-failure copy when global refresh transport fails", async () => {
     const state = createFixtureState(NOW);
     vi.spyOn(browser.runtime, "sendMessage").mockImplementation(
