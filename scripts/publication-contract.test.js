@@ -290,7 +290,7 @@ describe("Edge and Firefox store listings", () => {
     expect(
       validate({
         edgeListing: real.edgeListing.replace(
-          "AI Limits supports 24 AI services",
+          "AI Limits supports 25 AI services",
           "AI Limits supports 23 AI services",
         ),
       }),

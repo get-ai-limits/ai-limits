@@ -12,7 +12,7 @@
 Chrome 应用商店版本可能因审核或发布流程而滞后；应用商店徽章显示当前已发布的版本。
 GitHub Releases 会保留对应的源代码和已验证上传包。
 
-AI Limits 支持二十四个服务：ChatGPT、Claude、Kimi、Cursor、Grok、Mistral、Perplexity、ElevenLabs、New API、LiteLLM、ClawRouter、sub2api、LLM Proxy、DeepSeek、Moonshot、DeepInfra、Fireworks、OpenAI、GroqCloud、OpenRouter、Droid、GLM、Warp 和 Gumloop。
+AI Limits 支持二十五个服务：ChatGPT、Claude、Kimi、Cursor、Grok、Mistral、Perplexity、ElevenLabs、New API、LiteLLM、ClawRouter、sub2api、LLM Proxy、DeepSeek、Moonshot、DeepInfra、Fireworks、OpenAI、GroqCloud、OpenRouter、Droid、GLM、Warp、MiniMax CN 和 Gumloop。
 它是一款 Chrome 侧边栏扩展，可在一个紧凑的界面中查看这些服务的当前订阅用量
 及本地配额历史图表。它会将不同服务商的用量统一为“已用”或“剩余”视图；当
 服务商提供完整的重置周期信息时，还会将配额消耗与已过时间比较，显示用量节奏。

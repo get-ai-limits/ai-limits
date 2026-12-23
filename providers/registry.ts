@@ -8,6 +8,7 @@ import { elevenLabsAdapter } from "./elevenlabs/adapter";
 import { factoryAdapter } from "./factory/adapter";
 import { zaiAdapter } from "./zai/adapter";
 import { warpAdapter } from "./warp/adapter";
+import { minimaxCnAdapter } from "./minimax-cn/adapter";
 import { installWarpOriginRule } from "./warp/origin-rule";
 import { chatGptSavedSession } from "./saved-session-specs";
 import { fireworksAdapter } from "./fireworks/adapter";
@@ -257,6 +258,17 @@ export const providerRegistry = {
       providerDefinitions.warp.optionalPermissions,
     ),
     startup: () => installWarpOriginRule(),
+  }),
+  minimaxCn: createApiKeyPackage({
+    kind: "minimaxCn",
+    adapter: minimaxCnAdapter,
+    cardinality: providerDefinitions.minimaxCn.cardinality,
+    configKind: providerDefinitions.minimaxCn.configKind,
+    normalizeConfig: normalizeFixedConfig,
+    requiredPermissions: fixedPermissions(
+      providerDefinitions.minimaxCn.optionalOrigins,
+      providerDefinitions.minimaxCn.optionalPermissions,
+    ),
   }),
   gumloop: gumloopPackage,
 } satisfies { [Kind in ProviderKind]: ProviderPackage };

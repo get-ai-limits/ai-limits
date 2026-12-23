@@ -285,7 +285,7 @@ the selected provider. Each configured instance keeps independent
 credentials, nonsecret configuration, normalized usage, and History.
 
 DeepSeek, Moonshot, DeepInfra, Fireworks, OpenAI, GroqCloud, OpenRouter,
-Droid, GLM, and Warp use user-created API keys at fixed provider API origins. OpenAI here is
+Droid, GLM, Warp, and MiniMax CN use user-created API keys at fixed provider API origins. OpenAI here is
 the Platform organization and developer billing API, not the ChatGPT consumer
 session. Droid is Factory's coding product, not an organization-admin credits
 API. AI Limits sends those keys
@@ -297,8 +297,9 @@ endpoints, Fireworks' `api.fireworks.ai/v1/accounts` and selected-account
 endpoints or legacy credit-grants fallback, GroqCloud's Prometheus query
 endpoint, OpenRouter's `/api/v1/credits` and `/api/v1/key` endpoints,
 Droid's `api.factory.ai/api/billing/limits` request, GLM's
-`api.z.ai/api/monitor/usage/quota/limit` request, or Warp's
-`app.warp.dev/graphql/v2?op=GetRequestLimitInfo` request. When that Droid response
+`api.z.ai/api/monitor/usage/quota/limit` request, Warp's
+`app.warp.dev/graphql/v2?op=GetRequestLimitInfo` request, or MiniMax CN's
+`api.minimax.cn/backend/account/token_plan/remains_percent` request. When that Droid response
 is not a token-rate-limits payload, AI Limits instead reads
 `api.factory.ai/api/organization/subscription/usage`. It may also read
 `api.factory.ai/api/app/auth/me` for a plan label and does not store the
@@ -318,7 +319,11 @@ header, so a session rule removes that header from this one request and no
 other. The query asks only whether the plan is unlimited, for credit
 counts, refresh timing, add-on credit amounts, types, and expirations, and for
 any error message. Warp API keys cannot be limited to read-only
-access, so AI Limits suggests creating a dedicated key with an expiry.
+access, so AI Limits suggests creating a dedicated key with an expiry. The
+MiniMax CN key is an M Plan subscription key and is sent only as an
+Authorization bearer token to
+`api.minimax.cn/backend/account/token_plan/remains_percent`, the documented
+read-only usage query. A pay-as-you-go MiniMax API key is not used.
 OpenRouter's public API does not report promotional credit grants. When the
 key is a personal key and the user is signed in to openrouter.ai in the same
 browser, AI Limits also reads the signed-in `openrouter.ai/settings/credits`

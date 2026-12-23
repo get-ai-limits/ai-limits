@@ -137,6 +137,10 @@ Uses your GLM Coding Plan API key from Z.ai, stores it locally in AI Limits, sen
 
 Uses a Warp API key you create, stores it locally in AI Limits, sends it only to app.warp.dev, and refreshes about every 15 minutes. Warp keys cannot be limited to read-only access and can start agent runs billed to you, so create a dedicated key with an expiry.
 
+### MiniMax CN
+
+Uses the MiniMax CN M Plan subscription key from platform.minimax.cn, stores it locally in AI Limits, sends it only to api.minimax.cn, and refreshes about every 15 minutes. Use that subscription key, not a pay-as-you-go API key. It shows the documented 5-hour and weekly used percentages. A window MiniMax marks as having no such limit is left out. It does not show a plan name, credit packs, or a percentage that the response did not report.
+
 ### New API
 
 Supports multiple independent connections. Each stores its own New API instance URL, relay key, label, usage, and History locally; same-origin connections share only the browser's host permission.

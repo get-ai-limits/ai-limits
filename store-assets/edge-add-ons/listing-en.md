@@ -7,7 +7,7 @@ has approved the extension.
 
 The Edge package runs the same code as the Chrome Web Store package. The
 [Chrome Web Store pack](../chrome-web-store/listing-en.md) holds the full
-permission and data-handling reference and the twenty-four-provider test
+permission and data-handling reference and the twenty-five-provider test
 flow; read "Chrome" there as "Edge". The writing rules in
 [`AGENTS.md`](../chrome-web-store/AGENTS.md) apply to this listing too.
 
@@ -35,7 +35,7 @@ flow; read "Chrome" there as "Edge". The writing rules in
 
 ### Single purpose description
 
-AI Limits gives a user one Edge side panel for viewing current subscription usage as Used or Left, reset timing, pace, and local quota-history graphs across twenty-four supported services. Browser-session services use an account already signed in within the user's browser profile; API-key services use a key the user connects through guided setup.
+AI Limits gives a user one Edge side panel for viewing current subscription usage as Used or Left, reset timing, pace, and local quota-history graphs across twenty-five supported services. Browser-session services use an account already signed in within the user's browser profile; API-key services use a key the user connects through guided setup.
 
 ### Permission justifications
 
@@ -115,7 +115,7 @@ WHY AI LIMITS
 • English and Simplified Chinese. The panel follows Edge's language or can be pinned in Settings.
 
 24 SUPPORTED SERVICES
-AI Limits supports 24 AI services: chat and coding subscriptions, API platforms with credits or balances, and self-hosted API gateways. Connect only the ones you use; every connection is opt-in and only gets the Edge access you approve for it. Subscription services use the account you're already signed in to in Edge, while API services use a key you provide through a guided setup.
+AI Limits supports 25 AI services: chat and coding subscriptions, API platforms with credits or balances, and self-hosted API gateways. Connect only the ones you use; every connection is opt-in and only gets the Edge access you approve for it. Subscription services use the account you're already signed in to in Edge, while API services use a key you provide through a guided setup.
 
 See every supported service and what AI Limits shows for it:
 https://get-ai-limits.com/providers/

@@ -919,6 +919,9 @@ metrics:
   warp:
     included: Included credits
     addOn: Add-on credits
+  minimaxCn:
+    fiveHour: 5-hour
+    weekly: Weekly
   gumloop:
     monthlyCredits: Monthly credits
   grok:
@@ -1108,6 +1111,12 @@ providers:
     capabilities:
       includedCredits: Included credits
       addOnCredits: Add-on credits
+  minimaxCn:
+    name: MiniMax CN
+    connect: Connect MiniMax CN
+    connectNote: "Use the M Plan subscription key from platform.minimax.cn, not a pay-as-you-go API key."
+    capabilities:
+      planWindows: Plan windows
   gumloop:
     name: Gumloop
     connect: Connect Gumloop

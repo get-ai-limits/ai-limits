@@ -41,7 +41,7 @@ Regeneration and validation instructions are in
 
 AI Limits gives a user one Chrome side panel for viewing current subscription
 usage as Used or Left, reset timing, pace, and local quota-history
-graphs across twenty-four supported services. Browser-session services use an account
+graphs across twenty-five supported services. Browser-session services use an account
 already signed in within the user's browser profile; API-key services use a key
 the user connects through guided setup.
 
@@ -70,7 +70,7 @@ WHY AI LIMITS
 • English and Simplified Chinese. The panel follows Chrome's language or can be pinned in Settings.
 
 24 SUPPORTED SERVICES
-AI Limits supports 24 AI services: chat and coding subscriptions, API platforms with credits or balances, and self-hosted API gateways. Connect only the ones you use; every connection is opt-in and only gets the Chrome access you approve for it. Subscription services use the account you're already signed in to in Chrome, while API services use a key you provide through a guided setup.
+AI Limits supports 25 AI services: chat and coding subscriptions, API platforms with credits or balances, and self-hosted API gateways. Connect only the ones you use; every connection is opt-in and only gets the Chrome access you approve for it. Subscription services use the account you're already signed in to in Chrome, while API services use a key you provide through a guided setup.
 
 See every supported service and what AI Limits shows for it:
 https://get-ai-limits.com/providers/
@@ -190,7 +190,7 @@ These origins are requested one provider at a time after the user clicks
 - `https://api.deepseek.com/*`, `https://api.moonshot.ai/*`,
   `https://api.deepinfra.com/*`, `https://api.fireworks.ai/*`,
   `https://api.openai.com/*`, `https://api.groq.com/*`,
-  `https://openrouter.ai/*`, `https://api.factory.ai/*`, `https://api.z.ai/*`, and `https://app.warp.dev/*`: send the selected provider's saved key only to its
+  `https://openrouter.ai/*`, `https://api.factory.ai/*`, `https://api.z.ai/*`, `https://app.warp.dev/*`, and `https://api.minimax.cn/*`: send the selected provider's saved key only to its
   fixed read-only balance, usage, metrics, or billing endpoints. For
   OpenRouter, the extension also reads the signed-in Credits page, without the
   key, to show promotional credit grants when the signed-in account matches
@@ -402,11 +402,11 @@ The full policy is in [PRIVACY.md](../../PRIVACY.md).
   the homepage, privacy policy, and support URLs are reachable in a signed-out
   browser.
 
-## Twenty-four-provider test flow
+## Twenty-five-provider test flow
 
 1. Install the submitted build, or extract the ZIP and load its root as an
    unpacked extension. Pin AI Limits if desired, select its toolbar action, and
-   confirm First Run opens with twenty-four opt-in provider rows and no prefilled usage.
+   confirm First Run opens with twenty-five opt-in provider rows and no prefilled usage.
 2. **ChatGPT:** sign in at `chatgpt.com`, click **Connect** on ChatGPT, approve
    only the ChatGPT origin, and confirm a plan plus available quota windows or
    credits appears. Use the card's **Refresh** action once.
@@ -542,13 +542,17 @@ The full policy is in [PRIVACY.md](../../PRIVACY.md).
     `https://app.warp.dev/*`, and confirm included credits with the reset time,
     plus the add-on credit balance when the account holds add-on credits. No
     Warp tab should open.
-25. **Gumloop:** sign in at `www.gumloop.com`, click **Connect** on Gumloop,
+25. **MiniMax CN:** connect a temporary MiniMax CN M Plan subscription key,
+    approve only `https://api.minimax.cn/*`, and confirm the documented 5-hour
+    and weekly used percentages, plus reset times when reported. No MiniMax tab
+    should open.
+26. **Gumloop:** sign in at `www.gumloop.com`, click **Connect** on Gumloop,
     approve `https://www.gumloop.com/*`, `https://api.gumloop.com/*`, and
     `scripting`, and confirm monthly credits used against the allotment with
     the billing-period reset. With no gumloop.com tab open, an inactive
     Gumloop tab may appear briefly and close. Close every gumloop.com tab and
     confirm a later scheduled refresh still updates without opening a tab.
-26. Use the header refresh and confirm connected providers retain their previous
+27. Use the header refresh and confirm connected providers retain their previous
    visible data while refreshing. Open a quota window's **History** action and
    confirm the dedicated screen appears, then confirm a successful refresh adds
    quota history while counter/spend samples remain ungraphed. For a

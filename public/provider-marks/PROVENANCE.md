@@ -264,6 +264,16 @@ are used only to identify the corresponding provider beside its visible name.
 - Ownership: AI Limits contributors.
 - Conditions: available under this repository's MIT license.
 
+## `minimax-cn.svg`
+
+- Source: original AI Limits mark for the MiniMax CN provider: a plain "M"
+  letterform authored for this project, not a copy of MiniMax's logo.
+- Retrieved: not applicable.
+- Modified: not applicable.
+- SHA-256: `a57513675207949ebaabe6b3ede28b96f6533b99a57a76b17a77978988be2afd`.
+- Ownership: AI Limits contributors.
+- Conditions: available under this repository's MIT license.
+
 ## `gumloop.svg`
 
 - Source: original AI Limits mark for the Gumloop provider: a plain "G"

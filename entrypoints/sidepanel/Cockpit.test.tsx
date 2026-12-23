@@ -1737,7 +1737,7 @@ describe("Cockpit", () => {
     ).toBeVisible();
     expect(screen.getByText("Nothing is read until you connect a provider.")).toBeVisible();
     expect(screen.queryByText(/no auto-discovery or demo usage/)).not.toBeInTheDocument();
-    expect(screen.getByText("Supported providers · 24")).toBeVisible();
+    expect(screen.getByText("Supported providers · 25")).toBeVisible();
     expect(screen.queryByRole("button", { name: "Refresh usage" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Settings" })).not.toBeInTheDocument();
   });
@@ -2888,7 +2888,7 @@ describe("Cockpit", () => {
     expect(screen.getByRole("button", { name: "Connect Kimi" })).toBeVisible();
     expect(screen.getByRole("button", { name: "Connect Cursor" })).toBeVisible();
     expect(screen.queryByText(/^(Browser session|API key) · /)).not.toBeInTheDocument();
-    expect(screen.getAllByRole("link", { name: /^How .+ connects$/ })).toHaveLength(24);
+    expect(screen.getAllByRole("link", { name: /^How .+ connects$/ })).toHaveLength(25);
     expect(screen.queryByText(/Connect asks for permission for that provider only/)).not.toBeInTheDocument();
   });
 
@@ -2897,7 +2897,7 @@ describe("Cockpit", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Add provider" }));
 
-    expect(screen.getByText("Available · 21")).toBeVisible();
+    expect(screen.getByText("Available · 22")).toBeVisible();
     expect(screen.getByRole("button", { name: "Connect New API" })).toBeVisible();
     expect(
       screen.getByRole("button", { name: "Add another ElevenLabs account" }),

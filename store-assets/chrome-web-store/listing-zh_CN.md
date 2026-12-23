@@ -28,7 +28,7 @@
 
 ## 单一用途
 
-AI Limits 在 Chrome 侧边栏中为你提供一个统一视图，用来跟踪已连接 AI 服务的订阅用量（已用或剩余）、重置时间、消耗节奏和本地用量历史，覆盖二十四个受支持的服务。基于浏览器会话的服务使用你在浏览器配置中已经登录的账号；基于 API 密钥的服务通过引导流程连接你自己创建的密钥。
+AI Limits 在 Chrome 侧边栏中为你提供一个统一视图，用来跟踪已连接 AI 服务的订阅用量（已用或剩余）、重置时间、消耗节奏和本地用量历史，覆盖二十五个受支持的服务。基于浏览器会话的服务使用你在浏览器配置中已经登录的账号；基于 API 密钥的服务通过引导流程连接你自己创建的密钥。
 
 ## 简短说明
 
@@ -54,8 +54,8 @@ AI Limits 在 Chrome 侧边栏中为你提供一个统一视图，用来跟踪�
 • 大多数服务在后台约每 15 分钟自动刷新一次，关闭侧边栏也不受影响。
 • 支持简体中文和英文。侧边栏默认跟随 Chrome 语言，也可以在设置中固定。
 
-支持 24 个服务
-AI Limits 支持 24 个 AI 服务，涵盖聊天与编程订阅、按额度或余额计费的 API 平台，以及自建 API 网关。只连接你在用的服务；每项连接都需要主动启用，并且只获得你为它批准的 Chrome 访问权限。订阅类服务使用你已在 Chrome 中登录的账号；API 类服务通过引导流程使用你自行提供的密钥。
+支持 25 个服务
+AI Limits 支持 25 个 AI 服务，涵盖聊天与编程订阅、按额度或余额计费的 API 平台，以及自建 API 网关。只连接你在用的服务；每项连接都需要主动启用，并且只获得你为它批准的 Chrome 访问权限。订阅类服务使用你已在 Chrome 中登录的账号；API 类服务通过引导流程使用你自行提供的密钥。
 
 查看全部支持的服务，以及 AI Limits 为每个服务显示的内容：
 https://get-ai-limits.com/zh-CN/providers/
@@ -95,7 +95,7 @@ AI Limits 是 TiantianFlow 独立开发的项目，与任何已连接的服务�
 - `https://admin.mistral.ai/*` 和 `https://console.mistral.ai/*`：从已登录的 Mistral 会话读取本月用量和额度。
 - `https://www.perplexity.ai/*`：从已登录的 Perplexity 会话读取额度池。
 - `https://api.elevenlabs.io/*`：仅在只读订阅请求中，将用户创建的 API 密钥作为 `xi-api-key` 请求头发送，然后标准化每月额度和受支持的语音限制。扩展不会请求 `https://elevenlabs.io/*`；设置页面按普通网页打开，不会获得扩展主机访问权限。
-- `https://api.deepseek.com/*`、`https://api.moonshot.ai/*`、`https://api.deepinfra.com/*`、`https://api.fireworks.ai/*`、`https://api.openai.com/*`、`https://api.groq.com/*`、`https://openrouter.ai/*`、`https://api.factory.ai/*`、`https://api.z.ai/*` 和 `https://app.warp.dev/*`：只会将所选服务已保存的密钥发送到该服务固定的只读余额、用量、指标或账单接口。对于 OpenRouter，扩展还会在不附带密钥的情况下读取已登录的 Credits 页面，并且只在已登录账号与密钥所属账号一致时显示促销赠送额度。
+- `https://api.deepseek.com/*`、`https://api.moonshot.ai/*`、`https://api.deepinfra.com/*`、`https://api.fireworks.ai/*`、`https://api.openai.com/*`、`https://api.groq.com/*`、`https://openrouter.ai/*`、`https://api.factory.ai/*`、`https://api.z.ai/*`、`https://app.warp.dev/*` 和 `https://api.minimax.cn/*`：只会将所选服务已保存的密钥发送到该服务固定的只读余额、用量、指标或账单接口。对于 OpenRouter，扩展还会在不附带密钥的情况下读取已登录的 Credits 页面，并且只在已登录账号与密钥所属账号一致时显示促销赠送额度。
 - `https://*/*`：用于 New API、LiteLLM、ClawRouter、sub2api 和 LLM Proxy 实例的可选动态主机能力。扩展在运行时绝不会请求此通配符；在网址标准化后，Chrome 只会被请求该实例的精确 HTTPS 来源。
 - `http://localhost/*` 和 `http://127.0.0.1/*`：用于本地 New API 开发的可选动态能力。运行时权限仍仅限于用户输入的精确 localhost 来源和端口。公共 HTTP 来源会被拒绝。
 
@@ -130,9 +130,9 @@ AI Limits 是 TiantianFlow 独立开发的项目，与任何已连接的服务�
 - 能够访问各服务来源的网络。私有端点行为和账号权益可能影响哪些用量窗口会显示。
 - 仓库公开之后、提交 Chrome 应用商店之前，请在未登录的浏览器中确认主页、隐私政策和支持网址均可访问。
 
-## 二十四个服务的测试流程
+## 二十五个服务的测试流程
 
-1. 安装提交的构建，或解压 ZIP 并将其根目录作为未打包扩展加载。如需要可固定 AI Limits，选择其工具栏操作，并确认首次运行界面列出二十四个可选服务行，且没有预填用量。
+1. 安装提交的构建，或解压 ZIP 并将其根目录作为未打包扩展加载。如需要可固定 AI Limits，选择其工具栏操作，并确认首次运行界面列出二十五个可选服务行，且没有预填用量。
 2. **ChatGPT：** 在 `chatgpt.com` 登录，在 ChatGPT 上点击 **连接**，只批准 ChatGPT 来源，并确认出现套餐以及可用的配额窗口或额度。使用该卡片的 **刷新** 操作一次。
 3. **Claude：** 在 `claude.ai` 登录，在 Claude 上点击 **连接**，只批准 Claude 来源，并确认出现组织套餐以及可用的用量窗口或额外用量额度。使用该卡片的 **刷新** 操作一次。
 4. **Kimi：** 在 `www.kimi.com` 登录，在 Kimi 上点击 **连接**，批准 Kimi 来源以及 `scripting`，并确认出现可用用量和订阅数据。如果在交互式刷新期间需要会话恢复，可能会出现一个不活动的 Kimi 标签页。确认恢复流程会等到 Kimi 页面加载完成，在 30 秒后停止等待凭据并尝试尽力清理；不要把关闭过程或浏览器 API 错误期间的延迟清理当作保证被违反。
@@ -156,5 +156,6 @@ AI Limits 是 TiantianFlow 独立开发的项目，与任何已连接的服务�
 22. **Droid：** 连接临时 Factory API 密钥，只批准 `https://api.factory.ai/*`，并确认显示 5 小时、每周和每月 Standard 限制。账户报告时确认 Droid Core 窗口和额外用量余额。不应打开 Factory 标签页。
 23. **GLM：** 连接临时 Z.ai GLM Coding Plan API 密钥，只批准 `https://api.z.ai/*`，并确认显示 Coding Plan 的 5 小时和每周额度，以及服务报告时的 MCP 工具额度。不应打开 Z.ai 标签页。
 24. **Warp：** 连接临时 Warp API 密钥，只批准 `https://app.warp.dev/*`，并确认显示套餐包含的额度及重置时间，以及账户持有附加额度时的附加额度余额。不应打开 Warp 标签页。
-25. **Gumloop：** 在 `www.gumloop.com` 登录，在 Gumloop 上点击 **连接**，批准 `https://www.gumloop.com/*`、`https://api.gumloop.com/*` 和 `scripting`，并确认显示每月额度的已用量及计费周期重置时间。在没有打开 gumloop.com 标签页时，可能会短暂出现并关闭一个非活动的 Gumloop 标签页。关闭所有 gumloop.com 标签页，并确认之后的定时刷新仍会更新且不会打开标签页。
-26. 使用顶部刷新，并确认已连接的服务在刷新期间保留之前的可见数据。打开某个配额窗口的 **历史** 操作，确认出现独立界面，然后确认一次成功刷新会新增配额历史，而计数/支出样本仍不会被绘图。对于 OpenRouter 等以余额为主的服务，确认**历史**会绘制余额。在服务详情页，断开连接会先要求确认，然后再删除凭据、配置、用量和历史。在**设置**中关闭再打开自动刷新，断开一个服务时同样需要确认该删除，然后使用 **删除全部本地数据**，并确认卡片回到需要权限的状态。对于 API 密钥服务，在断开连接之后以及删除全部之后检查扩展存储，确认其凭据记录中不再包含密钥。
+25. **MiniMax CN：** 连接临时的 MiniMax 中国站 M Plan 订阅 Key，只批准 `https://api.minimax.cn/*`，并确认显示文档中的 5 小时和每周已用百分比，以及服务报告时的重置时间。不应打开 MiniMax 标签页。
+26. **Gumloop：** 在 `www.gumloop.com` 登录，在 Gumloop 上点击 **连接**，批准 `https://www.gumloop.com/*`、`https://api.gumloop.com/*` 和 `scripting`，并确认显示每月额度的已用量及计费周期重置时间。在没有打开 gumloop.com 标签页时，可能会短暂出现并关闭一个非活动的 Gumloop 标签页。关闭所有 gumloop.com 标签页，并确认之后的定时刷新仍会更新且不会打开标签页。
+27. 使用顶部刷新，并确认已连接的服务在刷新期间保留之前的可见数据。打开某个配额窗口的 **历史** 操作，确认出现独立界面，然后确认一次成功刷新会新增配额历史，而计数/支出样本仍不会被绘图。对于 OpenRouter 等以余额为主的服务，确认**历史**会绘制余额。在服务详情页，断开连接会先要求确认，然后再删除凭据、配置、用量和历史。在**设置**中关闭再打开自动刷新，断开一个服务时同样需要确认该删除，然后使用 **删除全部本地数据**，并确认卡片回到需要权限的状态。对于 API 密钥服务，在断开连接之后以及删除全部之后检查扩展存储，确认其凭据记录中不再包含密钥。
