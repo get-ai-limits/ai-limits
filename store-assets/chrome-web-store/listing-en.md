@@ -1,6 +1,6 @@
 # Chrome Web Store listing
 
-This document describes AI Limits version 0.7.1. It is the complete
+This document describes AI Limits version 0.7.2. It is the complete
 Chrome Web Store submission pack, including the paste-ready listing copy
 and the reviewer reference material. It is not a claim that any provider
 has approved the extension.
@@ -83,8 +83,8 @@ PRIVATE BY DESIGN
 
 Questions, bugs, or a service you'd like supported: https://get-ai-limits.com/support/
 
-WHAT'S NEW IN 0.7.1
-• After a saved account refreshes successfully, the panel no longer shows a confirmation warning. A refresh that really fails still shows it.
+WHAT'S NEW IN 0.7.2
+• A new AI service is now supported, with plan usage read from its documented remains percent API.
 
 AI Limits is an independent project by TiantianFlow. It is not affiliated with, endorsed by, or authorized by any of the connected service providers, their parent companies, or their affiliates.
 
@@ -390,7 +390,7 @@ The full policy is in [PRIVACY.md](../../PRIVACY.md).
 ## Reviewer prerequisites
 
 - Chrome 116 or newer.
-- The validated `ai-limits-0.7.1-chrome.zip` upload artifact.
+- The validated `ai-limits-0.7.2-chrome.zip` upload artifact.
 - Reviewer-owned test accounts signed in to the desired browser-session
   provider sites in the same Chrome profile, plus temporary reviewer-created
   keys for each API-key provider under test. ElevenLabs should use
