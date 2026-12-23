@@ -173,6 +173,14 @@ export const providerCatalog = {
       apiKeySetupUrl: "https://oz.warp.dev/settings",
     },
   },
+  minimaxCn: {
+    displayName: "MiniMax CN",
+    presentation: {
+      markPath: "/provider-marks/minimax-cn.svg",
+      apiKeySetupUrl: "https://platform.minimax.cn/console/plan",
+      usagePageUrl: "https://platform.minimax.cn/console/usage",
+    },
+  },
   gumloop: {
     displayName: "Gumloop",
     presentation: {
@@ -211,6 +219,7 @@ export const providerBalanceCategories = {
   factory: "pool-primary",
   zai: "none",
   warp: "pool-primary",
+  minimaxCn: "none",
   gumloop: "pool-primary",
 } as const satisfies Record<ProviderKind, ProviderBalanceCategory>;
 
@@ -320,6 +329,8 @@ export const providerPoolSpecs = {
   // MCP tool calls are a side allowance; the coding windows gate the plan.
   zai: { pools: generalPool, overflowMetricIds: [] },
   warp: { pools: onePool, overflowMetricIds: ["add-on"] },
+  // The documented general pool gates the 5-hour and weekly windows together.
+  minimaxCn: { pools: generalPool, overflowMetricIds: [] },
   gumloop: { pools: onePool, overflowMetricIds: [] },
 } as const satisfies Record<ProviderKind, ProviderPoolSpec | null>;
 

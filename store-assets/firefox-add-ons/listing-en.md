@@ -9,7 +9,7 @@ The Firefox package runs the same code as the Chrome Web Store package, except
 that the panel opens as a Firefox sidebar and the API-key and saved sign-in
 records are not restricted with `storage.setAccessLevel`, which Firefox lacks. The
 [Chrome Web Store pack](../chrome-web-store/listing-en.md) holds the full
-permission and data-handling reference and the twenty-four-provider test
+permission and data-handling reference and the twenty-five-provider test
 flow; read "Chrome side panel" there as "Firefox sidebar". The writing rules in
 [`AGENTS.md`](../chrome-web-store/AGENTS.md) apply to this listing too.
 
@@ -70,7 +70,7 @@ WHY AI LIMITS
 • English and Simplified Chinese. The sidebar follows Firefox's language or can be pinned in Settings.
 
 24 SUPPORTED SERVICES
-AI Limits supports 24 AI services: chat and coding subscriptions, API platforms with credits or balances, and self-hosted API gateways. Connect only the ones you use; every connection is opt-in and only gets the Firefox access you approve for it. Subscription services use the account you're already signed in to in Firefox, while API services use a key you provide through a guided setup.
+AI Limits supports 25 AI services: chat and coding subscriptions, API platforms with credits or balances, and self-hosted API gateways. Connect only the ones you use; every connection is opt-in and only gets the Firefox access you approve for it. Subscription services use the account you're already signed in to in Firefox, while API services use a key you provide through a guided setup.
 
 See every supported service and what AI Limits shows for it:
 https://get-ai-limits.com/providers/

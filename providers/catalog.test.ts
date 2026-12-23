@@ -43,6 +43,7 @@ describe("provider catalog", () => {
       "factory",
       "zai",
       "warp",
+      "minimaxCn",
     ];
     const allKinds: ProviderKind[] = [
       ...browserSessionKinds,
@@ -193,6 +194,12 @@ describe("provider catalog", () => {
         apiKeySetupUrl: "https://oz.warp.dev/settings",
       },
       {
+        providerId: "minimaxCn",
+        markPath: "/provider-marks/minimax-cn.svg",
+        apiKeySetupUrl: "https://platform.minimax.cn/console/plan",
+        usagePageUrl: "https://platform.minimax.cn/console/usage",
+      },
+      {
         providerId: "gumloop",
         markPath: "/provider-marks/gumloop.svg",
         usagePageUrl: "https://www.gumloop.com/settings/profile/usage-limits",
@@ -285,6 +292,7 @@ describe("provider catalog", () => {
     expect(isApiKeyProviderKind("factory")).toBe(true);
     expect(isApiKeyProviderKind("zai")).toBe(true);
     expect(isApiKeyProviderKind("warp")).toBe(true);
+    expect(isApiKeyProviderKind("minimaxCn")).toBe(true);
     expect(isApiKeyProviderKind("gumloop")).toBe(false);
     expect(isApiKeyProviderKind("chatgpt")).toBe(false);
     expect(isApiKeyProviderKind("unknown")).toBe(false);

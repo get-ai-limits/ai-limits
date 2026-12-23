@@ -13,6 +13,7 @@ import { elevenLabsAdapter } from "./elevenlabs/adapter";
 import { factoryAdapter } from "./factory/adapter";
 import { zaiAdapter } from "./zai/adapter";
 import { warpAdapter } from "./warp/adapter";
+import { minimaxCnAdapter } from "./minimax-cn/adapter";
 import { fireworksAdapter } from "./fireworks/adapter";
 import { grokAdapter } from "./grok/adapter";
 import { groqCloudAdapter } from "./groqcloud/adapter";
@@ -145,6 +146,7 @@ describe("provider registry", () => {
       "factory",
       "zai",
       "warp",
+      "minimaxCn",
       "gumloop",
     ]);
     expect(Object.keys(providerRegistry)).toEqual(providerKinds);
@@ -403,6 +405,15 @@ describe("provider registry", () => {
         permissions: { origins: ["https://app.warp.dev/*"] },
       },
       {
+        kind: "minimaxCn",
+        cardinality: "multiple",
+        credentialKind: "api-key",
+        configKind: "fixed",
+        accepted: fixed,
+        rejected: undefined,
+        permissions: { origins: ["https://api.minimax.cn/*"] },
+      },
+      {
         kind: "gumloop",
         cardinality: "single",
         credentialKind: "none",
@@ -609,6 +620,13 @@ describe("provider registry", () => {
         optionalOrigins: ["https://app.warp.dev/*"],
         optionalPermissions: [],
       },
+      minimaxCn: {
+        cardinality: "multiple",
+        credentialKind: "api-key",
+        configKind: "fixed",
+        optionalOrigins: ["https://api.minimax.cn/*"],
+        optionalPermissions: [],
+      },
       gumloop: {
         cardinality: "single",
         credentialKind: "none",
@@ -643,6 +661,7 @@ describe("provider registry", () => {
       factory: factoryAdapter,
       zai: zaiAdapter,
       warp: warpAdapter,
+      minimaxCn: minimaxCnAdapter,
     };
     const adapterSpies = Object.fromEntries(
       Object.entries(adapters).map(([kind, adapter]) => [

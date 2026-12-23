@@ -140,6 +140,10 @@ const KNOWN_METRIC_KEYS: Partial<
     included: "metrics.warp.included",
     "add-on": "metrics.warp.addOn",
   },
+  minimaxCn: {
+    "five-hour": "metrics.minimaxCn.fiveHour",
+    weekly: "metrics.minimaxCn.weekly",
+  },
   gumloop: {
     "monthly-credits": "metrics.gumloop.monthlyCredits",
   },
@@ -235,6 +239,7 @@ const CAPABILITY_IDS: Record<ProviderKind, readonly string[]> = {
   factory: ["rateLimits", "extraUsage"],
   zai: ["rateLimits", "mcpTools"],
   warp: ["includedCredits", "addOnCredits"],
+  minimaxCn: ["planWindows"],
   gumloop: ["monthlyCredits"],
 };
 
@@ -274,6 +279,7 @@ const CONNECT_NOTE_PROVIDERS = new Set<ProviderKind>([
   "openrouter",
   "zai",
   "warp",
+  "minimaxCn",
 ]);
 
 const MULTI_INSTANCE_PROVIDERS = new Set<ProviderKind>([
@@ -325,6 +331,7 @@ export const CONNECTION_HELP_ANCHORS: Record<ProviderKind, string> = {
   factory: "droid",
   zai: "glm",
   warp: "warp",
+  minimaxCn: "minimax-cn",
   gumloop: "gumloop",
 };
 

@@ -919,6 +919,9 @@ metrics:
   warp:
     included: 包含的额度
     addOn: 附加额度
+  minimaxCn:
+    fiveHour: 5 小时
+    weekly: 每周
   gumloop:
     monthlyCredits: 每月额度
   grok:
@@ -1108,6 +1111,12 @@ providers:
     capabilities:
       includedCredits: 包含的额度
       addOnCredits: 附加额度
+  minimaxCn:
+    name: MiniMax CN
+    connect: 连接 MiniMax CN
+    connectNote: "请使用 platform.minimax.cn 上的 M Plan 订阅 Key，不要使用按量计费的 API Key。"
+    capabilities:
+      planWindows: 套餐窗口
   gumloop:
     name: Gumloop
     connect: 连接 Gumloop

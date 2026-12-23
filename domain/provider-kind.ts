@@ -22,6 +22,7 @@ export const providerKinds = [
   "factory",
   "zai",
   "warp",
+  "minimaxCn",
   "gumloop",
 ] as const;
 
@@ -52,6 +53,7 @@ export const apiKeyProviderKinds = [
   "factory",
   "zai",
   "warp",
+  "minimaxCn",
 ] as const;
 export type ApiKeyProviderKind = (typeof apiKeyProviderKinds)[number];
 

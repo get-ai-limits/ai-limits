@@ -193,6 +193,13 @@ export const providerDefinitions = {
     optionalOrigins: ["https://app.warp.dev/*"],
     optionalPermissions: [],
   },
+  minimaxCn: {
+    cardinality: "multiple",
+    credentialKind: "api-key",
+    configKind: "fixed",
+    optionalOrigins: ["https://api.minimax.cn/*"],
+    optionalPermissions: [],
+  },
   gumloop: {
     cardinality: "single",
     credentialKind: "none",
