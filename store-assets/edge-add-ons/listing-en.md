@@ -1,6 +1,6 @@
 # Microsoft Edge Add-ons listing
 
-This document describes AI Limits version 0.7.1 for Microsoft Edge Add-ons
+This document describes AI Limits version 0.7.2 for Microsoft Edge Add-ons
 (Partner Center). It is the paste-ready listing copy and reviewer material for
 the Edge package built with `pnpm zip:edge`. It is not a claim that any provider
 has approved the extension.
@@ -13,7 +13,7 @@ flow; read "Chrome" there as "Edge". The writing rules in
 
 ## Package
 
-- Upload `.output/ai-limits-0.7.1-edge.zip`, built and checked with
+- Upload `.output/ai-limits-0.7.2-edge.zip`, built and checked with
   `pnpm verify:zip && pnpm verify:targets`.
 - Extension name and short description come from the package manifest
   (`manifest.name` and `manifest.descriptionEdge` in `locales/*.yml`). They can
@@ -128,8 +128,8 @@ PRIVATE BY DESIGN
 
 Questions, bugs, or a service you'd like supported: https://get-ai-limits.com/support/
 
-WHAT'S NEW IN 0.7.1
-• After a saved account refreshes successfully, the panel no longer shows a confirmation warning. A refresh that really fails still shows it.
+WHAT'S NEW IN 0.7.2
+• A new AI service is now supported, with plan usage read from its documented remains percent API.
 
 AI Limits is an independent project by TiantianFlow. It is not affiliated with, endorsed by, or authorized by any of the connected service providers, their parent companies, or their affiliates.
 

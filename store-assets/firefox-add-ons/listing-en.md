@@ -1,6 +1,6 @@
 # Firefox Add-ons listing
 
-This document describes AI Limits version 0.7.1 for Firefox Add-ons (AMO). It
+This document describes AI Limits version 0.7.2 for Firefox Add-ons (AMO). It
 is the paste-ready listing copy and reviewer material for the Firefox package
 built with `pnpm zip:firefox`. It is not a claim that any provider has approved
 the extension.
@@ -15,11 +15,11 @@ flow; read "Chrome side panel" there as "Firefox sidebar". The writing rules in
 
 ## Upload
 
-- Add-on file: `.output/ai-limits-0.7.1-firefox.zip`, built and checked with
+- Add-on file: `.output/ai-limits-0.7.2-firefox.zip`, built and checked with
   `pnpm verify:zip && pnpm verify:targets`.
 - Compatibility: Firefox for desktop only. Leave Firefox for Android
   unchecked; Android has no sidebar.
-- Source code: Yes. Upload `.output/ai-limits-0.7.1-sources.zip`. The build
+- Source code: Yes. Upload `.output/ai-limits-0.7.2-sources.zip`. The build
   output is bundled and minified, not obfuscated.
 - The add-on ID `ai-limits@get-ai-limits.com` is permanent. Never change it.
 - At install, Firefox shows the data collection declared in the manifest
@@ -83,8 +83,8 @@ WHAT IT SENDS, AND WHERE
 
 Questions, bugs, or a service you'd like supported: https://get-ai-limits.com/support/
 
-WHAT'S NEW IN 0.7.1
-• After a saved account refreshes successfully, the panel no longer shows a confirmation warning. A refresh that really fails still shows it.
+WHAT'S NEW IN 0.7.2
+• A new AI service is now supported, with plan usage read from its documented remains percent API.
 
 AI Limits is an independent project by TiantianFlow. It is not affiliated with, endorsed by, or authorized by any of the connected service providers, their parent companies, or their affiliates.
 
